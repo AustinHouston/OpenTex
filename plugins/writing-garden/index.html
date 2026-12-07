@@ -8,7 +8,7 @@
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; background: var(--panel); color: var(--text); font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; }
       body { display: flex; flex-direction: column; overflow: hidden auto; }
-      .scene { position: relative; flex: 1 1 0; min-height: 150px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+      .scene { position: relative; flex: 1 1 0; min-height: 60px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
       canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
       .info { flex: none; padding: 6px 12px 10px; display: flex; gap: 8px; align-items: flex-start; }
       .text { flex: 1; min-width: 0; }
@@ -37,11 +37,23 @@
       .pop li { display: flex; gap: 6px; font-size: 12px; margin: 3px 0; }
       .pop li.locked { color: var(--muted); }
       .pop hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
+      /* Short panels: the windowsill shrinks first, then the quieter lines go, keeping the word count and the gear. */
+      @media (max-height: 240px) {
+        #streak { display: none; }
+        .info { padding: 4px 10px 6px; }
+      }
+      @media (max-height: 170px) {
+        #stage { display: none; }
+        .words { font-size: 13px; }
+        .words b { font-size: 16px; }
+        .gear { width: 24px; height: 24px; font-size: 13px; }
+        .info { align-items: center; }
+      }
       /* Wide, short panels (docked along the bottom): windowsill on the left, words on the right. */
       @media (min-aspect-ratio: 2/1) {
         body { flex-direction: row; overflow: hidden; }
         .scene { min-height: 0; align-items: center; }
-        .info { width: 42%; max-width: 260px; flex-direction: column-reverse; align-self: center; }
+        .info { width: 42%; max-width: 260px; flex-direction: column-reverse; align-self: center; align-items: flex-start; }
         .gear { align-self: flex-end; }
         .pop { bottom: auto; top: 10px; }
       }

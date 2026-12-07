@@ -850,8 +850,11 @@
       return
     }
     // Whole device pixels per art pixel keeps the pixels crisp; the scene is about 105 art pixels across.
+    // Two device pixels at least, unless the smallest scene (80 art pixels) would not fit that way:
+    // then one, so a short panel shows the whole windowsill instead of scrolling.
     const dpr = devicePixelRatio || 1
-    const dev = Math.max(2, Math.min(8, Math.floor(Math.min((cw * dpr) / 105, (ch * dpr) / 96))))
+    const tiny = Math.min(cw, ch) * dpr < 160
+    const dev = tiny ? 1 : Math.max(2, Math.min(8, Math.floor(Math.min((cw * dpr) / 105, (ch * dpr) / 96))))
     scale = dev / dpr
     LW = Math.max(80, Math.floor(cw / scale))
     LH = Math.max(80, Math.min(Math.floor(ch / scale), Math.round(LW * 1.15), 170))

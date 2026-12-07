@@ -6,9 +6,13 @@
     <style>
       :root { --bg: #fff; --panel: #f4f4f2; --panelAlt: #e8e8e4; --border: #dcdcd6; --text: #24292f; --muted: #6e7781; --accent: #2f6feb; --accentText: #fff; }
       * { box-sizing: border-box; }
-      html, body { margin: 0; background: var(--panel); color: var(--text); font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; }
-      .wrap { padding: 8px 10px 14px; display: flex; flex-direction: column; gap: 10px; }
-      canvas { width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 6px; border: 1px solid var(--border); display: block; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: var(--panel); color: var(--text); font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      /* The page never scrolls as a whole: the scene shrinks to leave room for the time and the
+         buttons, and the quieter lines (phase, dots, today, settings) drop out as the panel gets short.
+         .wrap is a size container so the scene can be sized from the panel's width and height. */
+      .wrap { height: 100%; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 10px; container-type: size; overflow: hidden auto; }
+      .scene { flex: 1 1 0; min-height: 36px; max-height: calc(100cqw / 1.6); container-type: size; display: flex; justify-content: center; }
+      canvas { width: min(100cqw, 100cqh * 1.6); height: auto; aspect-ratio: 96 / 60; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 6px; border: 1px solid var(--border); display: block; }
       .time { font: 600 38px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; text-align: center; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
       .phase { text-align: center; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
       .dots { display: flex; justify-content: center; gap: 6px; }
@@ -16,7 +20,7 @@
       .dot.done { background: var(--accent); border-color: var(--accent); }
       .dot.now { border-color: var(--accent); }
       .row { display: flex; gap: 6px; justify-content: center; }
-      button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+      button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
       button:hover { background: var(--panelAlt); }
       button.primary { background: var(--accent); color: var(--accentText); border-color: var(--accent); font-weight: 600; min-width: 90px; }
       details { border-top: 1px solid var(--border); padding-top: 8px; color: var(--muted); font-size: 12px; }
@@ -24,19 +28,48 @@
       .grid { display: grid; grid-template-columns: 1fr 64px; gap: 6px 8px; align-items: center; margin-top: 8px; }
       input[type='number'] { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
       .today { text-align: center; color: var(--muted); font-size: 12px; }
-      .controls { display: flex; flex-direction: column; gap: 10px; }
+      .controls { flex: none; display: flex; flex-direction: column; gap: 10px; }
+      /* Narrow panels: smaller buttons keep to one row; only the narrowest let them wrap. */
+      @media (max-width: 240px) {
+        .wrap { padding-left: 6px; padding-right: 6px; }
+        .row { gap: 4px; }
+        button { font-size: 12px; padding: 3px 6px; }
+        button.primary { min-width: 0; }
+      }
+      @media (max-width: 185px) { .row { gap: 3px; } button { padding-left: 4px; padding-right: 4px; } }
+      @media (max-width: 168px) { .row { flex-wrap: wrap; } }
+      /* Short panels: tighten, then drop the quieter lines, keeping the scene, the time and the buttons. */
+      @media (max-height: 340px) {
+        .wrap, .controls { gap: 7px; }
+        .wrap { padding-top: 6px; padding-bottom: 8px; }
+        .today { display: none; }
+      }
+      @media (max-height: 260px) {
+        .phase, .dots, details { display: none; }
+        .time { font-size: 30px; }
+      }
+      @media (max-height: 170px) {
+        .wrap, .controls { gap: 5px; }
+        .wrap { padding-top: 5px; padding-bottom: 5px; }
+        .time { font-size: 24px; }
+        button { padding-top: 3px; padding-bottom: 3px; }
+      }
       /* Wide, short panels (e.g. docked along the bottom): scene on the left, controls on the right. */
       @media (min-aspect-ratio: 9/5) {
-        .wrap { flex-direction: row; align-items: flex-start; height: 100vh; padding: 8px 12px; }
-        canvas { width: auto; height: calc(100vh - 16px); max-width: 60vw; aspect-ratio: 96 / 60; }
-        .controls { flex: 1; min-width: 200px; max-width: 360px; overflow: auto; max-height: calc(100vh - 16px); }
+        .wrap { flex-direction: row; align-items: center; padding: 8px 12px; gap: 12px; overflow: hidden; }
+        .scene { flex: none; min-height: 0; max-height: none; height: 100cqh; width: min(60cqw, 100cqh * 1.6); align-items: center; }
+        .controls { flex: 1; min-width: 180px; max-width: 360px; max-height: 100cqh; overflow: hidden auto; }
         .time { font-size: 32px; }
+      }
+      @media (min-aspect-ratio: 9/5) and (max-height: 170px) {
+        .wrap { padding: 5px 10px; }
+        .time { font-size: 26px; }
       }
     </style>
   </head>
   <body>
     <div class="wrap">
-      <canvas id="scene" width="96" height="60"></canvas>
+      <div class="scene"><canvas id="scene" width="96" height="60"></canvas></div>
       <div class="controls">
       <div class="phase" id="phase">Focus</div>
       <div class="time" id="time">25:00</div>

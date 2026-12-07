@@ -269,7 +269,7 @@ footer nav a:hover { color: var(--accent); }
 .ai-term { font-size: 13.5px; line-height: 1.7; }
 .ai-you { color: var(--accent); font-weight: 600; }
 .ai-tool { color: var(--syn-env); }
-.sg-card { --sg: var(--syn-math); border: 1px solid var(--border); border-left: 3px solid var(--sg); border-radius: 8px; padding: 12px 14px; background: var(--code-bg); font-size: 15px; line-height: 1.5; }
+.sg-card { --sg: var(--syn-math); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--code-bg); font-size: 15px; line-height: 1.5; }
 .sg-head { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
 .sg-badge { font-size: 11.5px; font-weight: 600; line-height: 1; padding: 3px 5px; border: 1px solid var(--accent); border-radius: 4px; color: var(--accent); }
 .sg-where { margin-left: auto; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }

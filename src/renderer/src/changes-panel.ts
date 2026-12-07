@@ -452,7 +452,8 @@ export function createChangesPanel(h: PanelHandlers): ChangesPanel {
     const counts = [open && `${open.toLocaleString()} pending`, acc && `${acc.toLocaleString()} accepted`, rej && `${rej.toLocaleString()} rejected`].filter(Boolean).join(' · ') || 'No changes'
     const color = m.authors[r.author]?.color ?? mine[0]?.color ?? 0
     const who = firstName(r.author)
-    const source = r.source === 'word' ? (r.file ?? 'Word file') : SOURCE[r.source]
+    // A Word review's title is its file's name, so don't repeat the name after it.
+    const source = r.source === 'word' ? (r.file && r.title !== r.file.replace(/\.docx$/i, '') ? r.file : 'Word file') : SOURCE[r.source]
     const report = r.summary
       ? `<details class="chp-report"${reports.has(r.id) ? ' open' : ''}><summary>${ICON.right}${r.kind === 'agent' ? 'Report' : 'Summary'}</summary><div class="chp-md">${renderMarkdown(r.summary)}</div></details>`
       : ''

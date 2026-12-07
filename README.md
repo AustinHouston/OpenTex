@@ -39,6 +39,7 @@ A simple, reliable LaTeX editor for writing papers. OpenTex opens one project fo
 - **Writing Garden** plugin: a pixel windowsill where each day's writing grows a plant, with past days resting on a shelf and rare plants for milestones
 - **Focus mode** (`Ctrl/Cmd+Shift+D`, `Esc` to leave): hides everything except the text, centers it, and dims all but the current paragraph
 - **Comments** like Word's, kept in a small file beside your `.tex` files so they travel with the folder (see below)
+- **Send to a coworker, review their changes like Word's Track Changes:** coworkers get an ordinary Word file, edit it in Word and send it back; their edits show up in your LaTeX as suggested changes you accept or reject one by one. **AI reviewers** (Claude Code, Claude Desktop and other MCP apps) can suggest changes the same way (see below)
 - **One-click TinyTeX install** if you don't have TeX, and missing packages are installed when a paper needs them
 - **Report a bug or suggest a feature** (Help menu, or Settings → Help and feedback): opens a new GitHub issue in your browser with your OpenTex version, system and TeX already filled in (never names, file paths or text from your papers)
 - **Update notice:** once a day OpenTex checks GitHub for a newer version and says so in the status bar, with a Download link (nothing installs by itself). Help → Check for Updates… checks now; turn it off in Settings
@@ -128,6 +129,44 @@ Your `.tex` files are never touched. Comments are kept in `comments.opentex.json
 
 Projects that used the older format (`%@comment` lines in the `.tex` files) are converted when you open them, and comments from Word documents come across the same way. Set your name once in Settings.
 
+## Sending a paper for review
+
+Coworkers don't need LaTeX, OpenTex or git: they get a Word file and send it back. Coworkers who have OpenTex get an OpenTex review copy instead (below).
+
+1. **Review → Send to Coworker…** (also on the File tab). Type their name, choose **Word**, and tick **Include my comments** if you want them in the file. OpenTex makes a Word copy of the paper, such as *My paper – for Jane.docx*, with **Track Changes already on**.
+   - On a Mac the share menu opens (Mail, Outlook, Messages, AirDrop) with the file attached. On Windows a new Outlook email opens with it attached; without classic Outlook, the file is shown in its folder so you can attach it yourself.
+2. They edit and comment in Word as usual, and reply with the file attached. Google Docs works too: open it, edit in **Suggesting** mode, then **File → Download → Microsoft Word**.
+3. **Drag the returned file onto the OpenTex window** (or use Review → **Open a Returned Word File…**). Saving it into the paper's folder works too: OpenTex notices it and offers to show it. OpenTex recognises which copy it is, then tells you what came back, for example *"Jane's copy (sent 3 Dec): 23 changes and 4 comments; 2 overlap edits you've made since."*
+
+Their changes then appear in your LaTeX, the way Word shows tracked changes: the words they replaced are struck through and their new words underlined, in their colour, with a bar beside each changed line. Nothing in your `.tex` files changes until you accept.
+
+- **Accept or reject** each change from its card in the **Changes** panel, from the card that appears when you point at it, or with the keyboard (below). **Accept ▾** and **Reject ▾** on the Review tab also do every change, or every change from one person. Undo works, and Version History keeps the text from before Accept All.
+- **Markup ▾** switches between **All Markup**, **Simple Markup** (only the bars), **No Markup** (your text as it is) and **With Suggestions** (a preview of the paper with every change applied).
+- **Several people can review at once.** Each gets a colour, and the panel can show one person or one review at a time.
+- **If you edited the same sentence after sending it**, the card says so and shows both versions: **Use theirs** or **Keep yours**.
+- **Changes OpenTex can't place** in the source (for example inside an equation or a table) are listed at the end with their text, so nothing is lost: **Copy** it, or **Go near it**.
+- **Their Word comments and replies** come in as comments. Word-only formatting (fonts, colours) isn't brought over.
+
+Suggested changes are kept in `changes.opentex.json` in the project folder, and each copy you sent in `.opentex/sent/`, so a reply can be reviewed on any computer that has the folder.
+
+### If your coworker has OpenTex
+
+Choose **OpenTex** instead of Word in **Send to Coworker…** (OpenTex remembers which each person uses). They get one `.opentex` file, for example *My paper – for Jane.opentex*, with the paper's LaTeX, figures and bibliography, and your comments if you include them.
+
+- **They double-click it** (or drop it on OpenTex). It opens as a folder of its own, a *review copy*, that they can edit and compile. Their edits are tracked the way Word's Track Changes does: new text underlined, removed text struck through, a bar beside each changed line, and **Undo this change** on each one. A bar at the top says whose paper it is.
+- **Send Back to Austin…** (in that bar, or on the Review tab) makes one reply file and opens the share menu or Outlook, as above.
+- **You drop the reply on your window** (or double-click it). Their changes appear in the **Changes** panel like a Word reply's, but compared on the LaTeX itself, so edits inside equations, tables and commands land exactly. Their new comments and replies to your comments come in too; files they added are saved in `.opentex/received/`.
+
+### AI reviewers
+
+An AI app that supports MCP (Claude Code, Claude Desktop and others) can review your paper through OpenTex's small built-in MCP server. It reads the paper and suggests changes and comments, which arrive in the **Changes** panel while it works, marked **AI**. It never edits your `.tex` files itself: you accept or reject each change as above.
+
+- **Set it up:** Settings → **AI reviewers** shows the exact command for Claude Code (with a Copy button) and the setting for Claude Desktop.
+- **Ask for a review:** in Claude Code, in the paper's folder, use one of the ready-made reviews: `/mcp__opentex__referee`, `copy_edit`, `consistency`, `clarity`, `abstract_and_title`, or `journal_fit` (give the journal's name). Or simply ask it to review the paper with OpenTex.
+- **Standing instructions:** write them in `.opentex/review-guide.md` (Settings → AI reviewers → **Write notes for reviewers…**), for example your field's style or what not to change. Reviewers read it first.
+- **What you decided is remembered:** an AI reviewer can see which of its changes you accepted or rejected and your reasons, and take them into account next time.
+- **Privacy:** OpenTex itself sends nothing anywhere. Your AI app sends what it reads to its provider, as it does for anything else you ask it.
+
 ## Plugins
 
 Plugins add panels you can place anywhere. Turn them on or off in **Settings → Plugins** (or the app's **Plugins** menu). Built in: **Forest Timer** (a Pomodoro timer with a growing pixel forest), **Lava Lamp** (a retro pixel lava lamp in several colors) and **Starship** (a pixel spaceship flying through space that speeds up the more you type) and **Writing Garden** 🌱 (see below). To write one, make a folder in the plugins folder (Settings → *Open plugins folder*) with:
@@ -157,6 +196,8 @@ Plugin pages run in a sandboxed frame. They can't read your files or reach the r
 | Focus mode | ⇧⌘D | Ctrl+Shift+D |
 | Toggle file tree / comments / PDF | ⇧⌘T / ⇧⌘C / ⇧⌘P | Ctrl+Shift+T / Ctrl+Shift+C / Ctrl+Shift+P |
 | Add comment | ⇧⌘M | Ctrl+Shift+M |
+| Next / previous suggested change | ⌥⌘] / ⌥⌘[ | Ctrl+Alt+] / Ctrl+Alt+[ |
+| Accept / reject suggested change | ⌥⌘↩ / ⌥⌘⌫ | Ctrl+Alt+Enter / Ctrl+Alt+Backspace |
 | Find in file / all files | ⌘F / ⇧⌘F | Ctrl+F / Ctrl+Shift+F |
 | Paste as plain text | ⇧⌘V | Ctrl+Shift+V |
 | Show line in PDF | ⌘J | Ctrl+J |
@@ -183,6 +224,7 @@ OpenTex looks in the usual install locations. If it can't find yours, set the fo
 npm install
 npm run dev        # run with hot reload
 npm run typecheck
+npm test           # unit tests (vitest)
 npm run dist:mac   # build a .dmg (dist/)
 npm run dist:win   # build a Windows installer (dist/)
 ```

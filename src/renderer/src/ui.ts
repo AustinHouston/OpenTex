@@ -4,6 +4,20 @@ const modal = (): HTMLDialogElement => document.getElementById('modal') as HTMLD
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
+/**
+ * Run fn once when the dialog really closes. The close event comes a moment after close(): when
+ * one dialog follows another in the shared #modal (a summary after a progress dialog), the first
+ * one's event arrives after the second has opened, and must not count as closing it.
+ */
+export function whenClosed(d: HTMLDialogElement, fn: () => void): void {
+  const onClose = (): void => {
+    if (d.open) return
+    d.removeEventListener('close', onClose)
+    fn()
+  }
+  d.addEventListener('close', onClose)
+}
+
 /** Show a message with buttons; resolves to the chosen button's index, or -1 on Escape. */
 export function ask(message: string, buttons: string[], primary = 0): Promise<number> {
   const d = modal()
@@ -18,7 +32,7 @@ export function ask(message: string, buttons: string[], primary = 0): Promise<nu
         d.close()
       })
     )
-    d.addEventListener('close', () => resolve(result), { once: true })
+    whenClosed(d, () => resolve(result))
     d.showModal()
     ;(d.querySelector('button.primary') as HTMLButtonElement)?.focus()
   })
@@ -31,7 +45,7 @@ export function promptText(message: string, initial = ''): Promise<string | null
   const input = d.querySelector('input')!
   return new Promise((resolve) => {
     d.querySelector('[data-cancel]')!.addEventListener('click', () => d.close('cancel'))
-    d.addEventListener('close', () => resolve(d.returnValue === 'ok' && input.value.trim() ? input.value.trim() : null), { once: true })
+    whenClosed(d, () => resolve(d.returnValue === 'ok' && input.value.trim() ? input.value.trim() : null))
     d.returnValue = ''
     d.showModal()
     input.focus()

@@ -76,8 +76,14 @@ const api = {
   ready: () => ipcRenderer.send('app:ready'),
   closeCancel: () => ipcRenderer.send('app:close-cancel'),
   history: (op: string, ...args: unknown[]) => ipcRenderer.invoke(`history:${op}`, ...args),
+  /** Suggested changes: the AI reviewers' inbox and the MCP setup (src/main/changes.ts). */
+  changes: (op: string, ...args: unknown[]) => ipcRenderer.invoke(`changes:${op}`, ...args),
+  /** Send to Coworker and returned Word files (src/main/review-word.ts, src/main/review-return.ts). */
+  reviewWord: (op: string, ...args: unknown[]) => ipcRenderer.invoke(`rword:${op}`, ...args),
+  /** OpenTex review copies (.opentex files): sending, opening, sending back, reading a reply (src/main/review-package.ts). */
+  reviewPackage: (op: string, ...args: unknown[]) => ipcRenderer.invoke(`rpkg:${op}`, ...args),
   live: livePreviewApi,
-  on: (channel: 'menu' | 'project:changed' | 'app:before-close' | 'tex:progress' | 'context-menu' | 'settings:changed', fn: (...args: any[]) => void) => {
+  on: (channel: 'menu' | 'project:changed' | 'app:before-close' | 'tex:progress' | 'context-menu' | 'settings:changed' | 'open-package', fn: (...args: any[]) => void) => {
     ipcRenderer.on(channel, (_e, ...args) => fn(...args))
   }
 }

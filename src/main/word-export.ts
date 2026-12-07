@@ -7,6 +7,8 @@ import { tmpdir } from 'os'
 import { basename, delimiter, dirname, extname, join, relative, resolve, sep } from 'path'
 import { findPandoc, pandocVersion, run } from './pandoc'
 import type { Project } from './project'
+import { markSettings, readDocx, sentIdOf, setText, text as docxText, withLineMarkers, writeDocx } from './docx'
+import { lineMark } from '../shared/changes'
 import { detectTex } from './tex'
 import { loadSettings } from './settings'
 
@@ -30,6 +32,22 @@ export interface WordExportResult {
   missingFigures: string[] // pictures Word can't show (not found, or a format that couldn't be converted)
   citations: 'text' | 'none' | 'no-bib'
   error?: string // plain-English reason when ok is false
+  /** Send to Coworker only: what was sent, so a returned copy can be matched to the source (see SentRecord). */
+  sent?: SentInfo
+}
+
+export interface ExportOptions {
+  /** Send to Coworker: a hidden bookmark at the start of each prose line, Track Changes on, and this id stamped in the file. */
+  send?: { id: string }
+}
+
+export interface SentInfo {
+  /** Every .tex file of the paper, as it was on disk when sent (before any marker went in). */
+  files: Record<string, string>
+  /** Line marker n → where it went in files[file] (an offset in that original text). */
+  lines: Record<string, { file: string; at: number }>
+  /** How many line bookmarks made it into the Word file (some lines, e.g. ones Pandoc drops, lose theirs). */
+  bookmarks: number
 }
 
 type Log = (line: string) => void
@@ -185,8 +203,8 @@ export function safeSpot(text: string, zones: [number, number][], skip: Uint8Arr
   return p
 }
 
-/** Insert the markers for the comments in one file. */
-function insertMarkers(text: string, marks: { n: number; from: number; to: number }[]): string {
+/** Insert the markers for the comments in one file, and (Send to Coworker) the line markers, whose spots are already safe. */
+export function insertMarkers(text: string, marks: { n: number; from: number; to: number }[], lines: { n: number; at: number }[] = []): string {
   const zones = noGoZones(text)
   const skip = new Uint8Array(text.length)
   for (const [a, b] of zones) skip.fill(1, a, b)
@@ -197,6 +215,8 @@ function insertMarkers(text: string, marks: { n: number; from: number; to: numbe
     const to = Math.max(from, safeSpot(text, zones, skip, m.to, true))
     inserts.push({ at: from, s: mark('S', m.n), order: 0 }, { at: to, s: mark('E', m.n), order: 1 })
   }
+  // At one spot the text reads: comment ends, then the line marker, then comment starts.
+  for (const l of lines) if (l.at >= 0 && l.at <= text.length) inserts.push({ at: l.at, s: lineMark(l.n), order: 0.5 })
   // Insert from the end so earlier offsets stay valid. At the same spot, ends go before starts.
   inserts.sort((a, b) => b.at - a.at || a.order - b.order)
   let out = text
@@ -205,6 +225,136 @@ function insertMarkers(text: string, marks: { n: number; from: number; to: numbe
     const glue = /\\[A-Za-z@]+$/.test(out.slice(Math.max(0, ins.at - 40), ins.at)) ? '{}' : ''
     out = out.slice(0, ins.at) + glue + ins.s + out.slice(ins.at)
   }
+  return out
+}
+
+// ---------- Line markers (Send to Coworker) ----------
+// Each prose line of the paper's body gets a marker at its start (XQOTXL<n>QX), which the Lua
+// filter turns into an empty, hidden Word bookmark (_ot<n>). When the copy comes back, the text
+// between two bookmarks is compared with the source between the two spots, line by line.
+// Markers go only where they can't change the document: never in the preamble, math, comments,
+// verbatim, tables, pictures or the arguments of commands like \label; in a figure or table only
+// inside the caption; in a heading or caption just after its opening brace; after \item.
+
+/** Environments whose lines get no markers at all. */
+const NO_LINE_ENVS = /^(tabular|tabularx|tabulary|tabu|longtable|longtabu|array|tikzpicture|pgfpicture|picture|circuitikz|forest|axis|verbatim|Verbatim|BVerbatim|LVerbatim|lstlisting|minted|alltt|comment|filecontents|thebibliography|algorithmic|algorithmicx|tcolorbox)\*?$/
+/** Floats: only their caption lines get markers. */
+const FLOAT_ENVS = /^(figure|table|wrapfigure|wraptable|sidewaysfigure|sidewaystable|SCfigure|SCtable|algorithm|subfigure|subtable|floatrow)\*?$/
+/** A line starting with one of these isn't prose: no marker. */
+const NOT_PROSE = new Set(
+  ('begin end label centering raggedright raggedleft includegraphics maketitle tableofcontents listoffigures listoftables bibliography bibliographystyle ' +
+    'printbibliography addbibresource newpage clearpage cleardoublepage pagebreak nopagebreak newline linebreak vspace vskip hspace hfill vfill usepackage ' +
+    'documentclass newcommand renewcommand providecommand newenvironment renewenvironment def let gdef edef xdef setlength addtolength setcounter addtocounter ' +
+    'stepcounter input include includeonly subfile import subimport appendix hline cline toprule midrule bottomrule small footnotesize scriptsize tiny large Large ' +
+    'LARGE huge Huge normalsize par medskip bigskip smallskip frontmatter mainmatter backmatter title author date affiliation address email thanks keywords ' +
+    'graphicspath bibitem nocite hypersetup pagestyle thispagestyle numberwithin theoremstyle newtheorem DeclareMathOperator captionsetup sisetup tikzset ' +
+    'pgfplotsset FloatBarrier balance onecolumn twocolumn makeatletter makeatother setcitestyle addcontentsline phantomsection'
+  ).split(' ')
+)
+const HEADING_START = /^\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]\n]*\])?\s*\{/
+const CAPTION_START = /^\\caption\*?\s*(?:\[[^\]\n]*\])?\s*\{/
+const ITEM_START = /^\\item\b\s*(?:\[[^\]\n]*\])?[ \t]*/
+
+/** Ranges of \begin{…}…\end{…} environments whose names match. */
+function envRanges(text: string, skip: Uint8Array, re: RegExp): [number, number][] {
+  const out: [number, number][] = []
+  const stack: { name: string; at: number }[] = []
+  const tag = /\\(begin|end)\s*\{([^}\n]+)\}/g
+  for (let m = tag.exec(text); m; m = tag.exec(text)) {
+    if (skip[m.index]) continue
+    const name = m[2].trim()
+    if (m[1] === 'begin') stack.push({ name, at: m.index })
+    else {
+      const i = stack.map((e) => e.name).lastIndexOf(name)
+      if (i < 0) continue
+      const open = stack[i]
+      stack.length = i
+      if (re.test(name)) out.push([open.at, m.index + m[0].length])
+    }
+  }
+  for (const open of stack) if (re.test(open.name)) out.push([open.at, text.length]) // unclosed: to the end
+  return out
+}
+
+const inRanges = (ranges: [number, number][], p: number): boolean => ranges.some(([a, b]) => p >= a && p < b)
+
+/** Marker spots in text between a and b (offsets in text), one per prose line at most. */
+function spotsIn(text: string, a: number, b: number): number[] {
+  const zones = noGoZones(text)
+  const skip = new Uint8Array(text.length)
+  for (const [x, y] of zones) skip.fill(1, x, y)
+  const noLines = envRanges(text, skip, NO_LINE_ENVS)
+  const floats = envRanges(text, skip, FLOAT_ENVS)
+  const out: number[] = []
+  for (let ls = a; ls < b; ) {
+    const nl = text.indexOf('\n', ls)
+    const le = Math.min(b, nl < 0 ? text.length : nl)
+    let p = ls
+    while (p < le && (text[p] === ' ' || text[p] === '\t')) p++
+    ls = le + 1
+    if (p >= le || text[p] === '\r' || text[p] === '%') continue
+    // Inside math, a comment or \verb, or at the start of display math: no.
+    const zone = zones.find(([x, y]) => p >= x && p < y)
+    if (zone && (zone[0] < p || !/^(\$(?!\$)|\\\(|\\verb)/.test(text.slice(p, p + 6)))) continue
+    if (inRanges(noLines, p)) continue
+    const rest = text.slice(p, Math.min(le, p + 200))
+    let spot = p
+    const head = rest.match(HEADING_START) ?? rest.match(CAPTION_START)
+    if (inRanges(floats, p) && !rest.match(CAPTION_START)) continue
+    if (head) spot = p + head[0].length
+    else if (ITEM_START.test(rest)) spot = p + rest.match(ITEM_START)![0].length
+    else if (/^\\noindent\b\s*/.test(rest)) spot = p + rest.match(/^\\noindent\b\s*/)![0].length
+    else {
+      const cmd = rest.match(/^\\([A-Za-z@]+)/)
+      if (cmd && NOT_PROSE.has(cmd[1])) continue
+      if (/^(\\\\|[}&])/.test(rest)) continue
+    }
+    if (spot >= le || /[\s%}]/.test(text[spot]) || (skip[spot] && !/^(\$(?!\$)|\\\(|\\verb)/.test(text.slice(spot, spot + 6)))) continue
+    // Not inside the argument of a command whose argument isn't text (\label{…}, \textcolor{red}{…}), except a footnote.
+    const enclosing = enclosingCommand(text, skip, spot)
+    if (enclosing && !/^\\footnote\b/.test(text.slice(enclosing.start, enclosing.start + 10))) continue
+    if (!enclosing && safeSpot(text, zones, skip, spot, false) !== spot) continue
+    out.push(spot)
+  }
+  return out
+}
+
+/**
+ * Where Send to Coworker puts line markers: the prose lines of the paper's body (after
+ * \begin{document}, and in the files \input or \include'd there), in reading order.
+ * resolveInclude turns an \input argument into a project-relative path.
+ */
+export function lineSpots(texts: Map<string, string>, mainRel: string, resolveInclude: (name: string) => string): { file: string; at: number }[] {
+  const out: { file: string; at: number }[] = []
+  const seen = new Set<string>()
+  const walk = (rel: string, depth: number): void => {
+    if (seen.has(rel) || depth > 20) return
+    const text = texts.get(rel)
+    if (text === undefined || !rel.endsWith('.tex')) return
+    seen.add(rel)
+    const zones = noGoZones(text)
+    const skip = new Uint8Array(text.length)
+    for (const [x, y] of zones) skip.fill(1, x, y)
+    // The body: after \begin{document} when the file has one (the main file, a subfile), else all of it.
+    let a = 0
+    let b = text.length
+    for (const m of text.matchAll(/\\begin\s*\{document\}/g)) {
+      if (skip[m.index!]) continue
+      a = m.index! + m[0].length
+      const end = [...text.matchAll(/\\end\s*\{document\}/g)].find((e) => !skip[e.index!] && e.index! > a)
+      if (end) b = end.index!
+      break
+    }
+    const spots = spotsIn(text, a, b)
+    let i = 0
+    for (const m of text.slice(0, b).matchAll(/\\(?:input|include|subfile)\s*\{([^}]+)\}/g)) {
+      if (m.index! < a || skip[m.index!]) continue
+      while (i < spots.length && spots[i] < m.index!) out.push({ file: rel, at: spots[i++] })
+      walk(resolveInclude(m[1].trim()), depth + 1)
+    }
+    while (i < spots.length) out.push({ file: rel, at: spots[i++] })
+  }
+  walk(mainRel, 0)
   return out
 }
 
@@ -228,8 +378,9 @@ function luaComments(comments: ExportComment[]): string {
 
 const FILTER = String.raw`
 -- Written by OpenTex for one export; deleted afterwards.
--- 1. Comment markers -> Word comment ranges.  2. Equation numbers.  3. Tidy up.
-local MARK = 'XQOTX([SE])(%d+)QX'
+-- 1. Comment markers -> Word comment ranges, line markers (Send to Coworker) -> hidden bookmarks.
+-- 2. Equation numbers.  3. Tidy up.
+local MARK = 'XQOTX([SEL])(%d+)QX'
 local seenS, seenE = {}, {}
 local partOf = {}
 for n, parts in pairs(COMMENTS) do for _, p in ipairs(parts) do partOf[p.id] = n end end
@@ -259,9 +410,35 @@ local function spans(kind, n)
   return out
 end
 
+-- A line marker: an empty span with an id, which Pandoc writes as a hidden bookmark (_ot<n>).
+local function isLine(el)
+  return el.t == 'Span' and el.identifier:match('^ot%d+$') ~= nil and #el.content == 0
+end
+
 local function note(kind, n)
+  if kind == 'L' then return pandoc.Inlines{ pandoc.Span({}, pandoc.Attr('ot' .. n)) } end
   if kind == 'S' then seenS[n] = true else seenE[n] = true end
   return spans(kind, n)
+end
+
+-- Headings get ids from their text, markers included ("xqotxl3qxmethods"): take the markers out.
+local function headingIds(doc)
+  local used = {}
+  local function collect(el) if el.identifier ~= '' and not el.identifier:find('xqotx', 1, true) then used[el.identifier] = true end end
+  doc:walk({ Header = collect, Div = collect, Span = collect })
+  return doc:walk({
+    Header = function(el)
+      if not el.identifier:find('xqotx', 1, true) then return nil end
+      local id = el.identifier:gsub('xqotx[sel]%d+qx', '')
+      id = id:gsub('^[-_.]+', ''):gsub('[-_.]+$', '')
+      if id == '' then id = 'section' end
+      local base, k = id, 0
+      while used[id] do k = k + 1 id = base .. '-' .. k end
+      used[id] = true
+      el.identifier = id
+      return el
+    end
+  })
 end
 
 -- Split a piece of text at the markers; make(text) rebuilds the pieces in between.
@@ -286,7 +463,7 @@ local function around(el, field)
   if not s:find('XQOTX', 1, true) then return nil end
   local starts, ends = pandoc.Inlines{}, pandoc.Inlines{}
   el[field] = s:gsub(MARK, function(kind, n)
-    if kind == 'S' then starts:extend(note(kind, tonumber(n))) else ends:extend(note(kind, tonumber(n))) end
+    if kind == 'E' then ends:extend(note(kind, tonumber(n))) else starts:extend(note(kind, tonumber(n))) end
     return ''
   end)
   local out = pandoc.Inlines{}
@@ -428,11 +605,12 @@ local function tidy(doc)
   })
   -- A paragraph holding nothing but comment marks (a comment that starts just before a figure,
   -- say) would show as an empty line in Word: move the marks into the next paragraph.
+  -- A paragraph holding only line markers (a line Pandoc turned into nothing) is dropped.
   local function onlyMarks(b)
     if b.t ~= 'Para' and b.t ~= 'Plain' then return false end
     local any = false
     for _, el in ipairs(b.content) do
-      if el.t == 'Span' and partOf[el.identifier] then any = true
+      if el.t == 'Span' and (partOf[el.identifier] or isLine(el)) then any = true
       elseif el.t ~= 'Space' and el.t ~= 'SoftBreak' then return false end
     end
     return any
@@ -443,8 +621,12 @@ local function tidy(doc)
       local carry = nil
       for _, b in ipairs(blocks) do
         if onlyMarks(b) then
-          carry = carry or pandoc.Inlines{}
-          for _, el in ipairs(b.content) do if el.t == 'Span' then carry:insert(el) end end
+          for _, el in ipairs(b.content) do
+            if el.t == 'Span' and partOf[el.identifier] then
+              carry = carry or pandoc.Inlines{}
+              carry:insert(el)
+            end
+          end
         else
           if carry and (b.t == 'Para' or b.t == 'Plain' or b.t == 'Header') then
             local c = pandoc.Inlines{}
@@ -464,7 +646,7 @@ local function tidy(doc)
   })
 end
 
-return { markers, { Pandoc = equations }, { Pandoc = tidy } }
+return { { Pandoc = headingIds }, markers, { Pandoc = equations }, { Pandoc = tidy } }
 `
 
 // ---------- Tables ----------
@@ -524,12 +706,13 @@ async function toPng(src: string, dest: string): Promise<boolean> {
 }
 
 // ---------- The export ----------
-export async function exportWord(project: Project, mainFile: string, out: string, comments: ExportComment[], log: Log): Promise<WordExportResult> {
+export async function exportWord(project: Project, mainFile: string, out: string, comments: ExportComment[], log: Log, opts: ExportOptions = {}): Promise<WordExportResult> {
   const result: WordExportResult = { ok: false, out, log: '', comments: 0, commentsMissed: comments.length, figures: 0, missingFigures: [], citations: 'none' }
   const pandoc = await findPandoc()
   if (!pandoc) return { ...result, error: 'Pandoc isn’t installed, so OpenTex can’t make Word files yet.' }
   const version = (await pandocVersion(pandoc)) ?? '0'
   const modern = Number(version.split('.')[0]) >= 3 // Lua filter features used below
+  if (opts.send && !modern) return { ...result, error: `Sending a copy for review needs Pandoc 3 or newer (this computer has Pandoc ${version}). Install the newest Pandoc from pandoc.org, then try again.` }
   const main = project.abs(mainFile)
   if (!existsSync(main)) return { ...result, error: `The main file (${mainFile}) can’t be found.` }
   const tmp = await fs.mkdtemp(join(tmpdir(), 'opentex-export-'))
@@ -543,6 +726,22 @@ export async function exportWord(project: Project, mainFile: string, out: string
       const text = await fs.readFile(join(root, rel), 'utf8').catch(() => null)
       if (text !== null) texts.set(rel, text)
     }
+    const original = new Map(texts)
+    const mainRel = relative(root, main).split(sep).join('/')
+    const includePath = (name: string): string => {
+      const base = relative(root, resolve(dirname(main), name)).split(sep).join('/')
+      return /\.tex$/i.test(base) ? base : `${base}.tex`
+    }
+
+    // Send to Coworker: a marker at the start of each prose line.
+    const lineMarks = new Map<string, { n: number; at: number }[]>()
+    const sentLines: Record<string, { file: string; at: number }> = {}
+    if (opts.send) {
+      lineSpots(texts, mainRel, includePath).forEach((spot, i) => {
+        sentLines[String(i + 1)] = spot
+        lineMarks.set(spot.file, [...(lineMarks.get(spot.file) ?? []), { n: i + 1, at: spot.at }])
+      })
+    }
 
     // Comments: mark their places in the copies.
     if (modern) {
@@ -551,7 +750,7 @@ export async function exportWord(project: Project, mainFile: string, out: string
         if (!texts.has(c.file)) return
         byFile.set(c.file, [...(byFile.get(c.file) ?? []), { n: i + 1, from: c.from, to: c.to }])
       })
-      for (const [rel, marks] of byFile) texts.set(rel, insertMarkers(texts.get(rel)!, marks))
+      for (const rel of new Set([...byFile.keys(), ...lineMarks.keys()])) texts.set(rel, insertMarkers(texts.get(rel)!, byFile.get(rel) ?? [], lineMarks.get(rel)))
     }
 
     for (const [rel, text] of texts) if (rel.endsWith('.tex') && /\\begin\{(longtable|tabular)/.test(text)) texts.set(rel, simplifyTables(text))
@@ -566,7 +765,6 @@ export async function exportWord(project: Project, mainFile: string, out: string
     // Only the files this paper includes: another document in the folder (a supplement, say) has
     // its own figures, which shouldn't be converted, counted or reported missing here.
     const inPaper = new Set<string>()
-    const mainRel = relative(root, main).split(sep).join('/')
     const visit = (rel: string): void => {
       if (inPaper.has(rel) || !texts.has(rel)) return
       inPaper.add(rel)
@@ -631,6 +829,7 @@ export async function exportWord(project: Project, mainFile: string, out: string
     const docx = join(tmp, 'out.docx')
     const args = [basename(main), '-f', 'latex', '-t', 'docx+native_numbering', '-o', docx, '--resource-path', [cwd, mainDir, root, imgDir].join(delimiter)]
     if (modern) args.push('--lua-filter', filter)
+    if (opts.send) args.push('-M', `OpenTexSent=${opts.send.id}`) // a second copy of the id, as a document property
     if (all.some((t) => /^[^%\n]*\\(section|chapter)\s*\{/m.test(t))) args.push('--number-sections')
     if (result.citations === 'text') {
       args.push('--citeproc', '-M', 'link-citations=true', '-M', 'reference-section-title=References')
@@ -650,6 +849,24 @@ export async function exportWord(project: Project, mainFile: string, out: string
       .join('…')
       .trim()
     if (r.code !== 0 || !existsSync(docx)) return { ...result, error: 'Pandoc couldn’t convert this paper. The details below may say which part it stumbled on.' }
+
+    if (opts.send) {
+      log('Turning on Track Changes…')
+      const files = readDocx(await fs.readFile(docx))
+      const settings = docxText(files, 'word/settings.xml')
+      if (settings === null) return { ...result, error: 'The Word file Pandoc made has no settings part, so Track Changes couldn’t be turned on.' }
+      setText(files, 'word/settings.xml', markSettings(settings, opts.send.id))
+      if (sentIdOf(files) !== opts.send.id) return { ...result, error: 'OpenTex couldn’t mark the Word file as yours, so a returned copy couldn’t be recognised.' }
+      const bookmarks = withLineMarkers(files).count
+      // Leftover marker text would show in Word: there should be none.
+      const leftovers = ['word/document.xml', 'word/footnotes.xml'].reduce((n, f) => n + ((docxText(files, f) ?? '').match(/XQOTX[SELIJDK]\d+QX/g)?.length ?? 0), 0)
+      if (leftovers) result.log += `\n${leftovers} marker(s) left as text in the Word file.`
+      await fs.writeFile(docx, writeDocx(files))
+      const sentFiles: Record<string, string> = {}
+      for (const rel of inPaper) if (rel.endsWith('.tex') && original.has(rel)) sentFiles[rel] = original.get(rel)!
+      result.sent = { files: sentFiles, lines: sentLines, bookmarks }
+      log(`Marked ${bookmarks} of ${Object.keys(sentLines).length} lines for matching changes later.`)
+    }
 
     log('Saving the Word file…')
     try {

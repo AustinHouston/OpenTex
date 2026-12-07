@@ -1,0 +1,40 @@
+/* Track Changes in a review copy (tracked.ts): your own edits against the text as it arrived.
+   What you typed is underlined in your colour (the syntax colours stay, so the LaTeX still reads
+   as LaTeX); what you deleted stays at its place, struck through. The author colour (--sg) comes
+   from the .sg-a<n> classes in suggest.css, and the change bars share the suggestions' column. */
+
+.cm-tr-ins {
+  text-decoration: underline;
+  text-decoration-color: var(--sg);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  background: color-mix(in srgb, var(--sg) 10%, transparent);
+  border-radius: 2px;
+}
+
+.cm-tr-del {
+  text-decoration: line-through;
+  text-decoration-color: var(--sg);
+  text-decoration-thickness: 1.5px;
+  color: color-mix(in srgb, var(--sg) 62%, var(--text));
+  background: color-mix(in srgb, var(--sg) 9%, transparent);
+  border-radius: 2px;
+  white-space: pre-wrap;
+  user-select: none;
+}
+.cm-tr-nl { opacity: 0.7; padding: 0 1px; }
+
+/* Simple Markup: only the bars. No Markup: nothing (suggest.css hides the bars). With Suggestions: the text as edited. */
+body.sg-markup-simple .cm-tr-del,
+body.sg-markup-none .cm-tr-del,
+body.sg-markup-final .cm-tr-del,
+body.focus .cm-tr-del { display: none; }
+body.sg-markup-simple .cm-tr-ins,
+body.sg-markup-none .cm-tr-ins,
+body.sg-markup-final .cm-tr-ins,
+body.focus .cm-tr-ins { text-decoration: none; background: none; }
+body.focus .cm-tr-bar { display: none; }
+
+/* The hover card reuses suggest.css's .sg-card look. */
+.tr-card .sg-diff del { text-decoration: line-through; }
+.tr-card .sg-diff ins { text-decoration: underline; }

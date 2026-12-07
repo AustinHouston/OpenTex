@@ -116,7 +116,7 @@ class Store {
     const list = (this.idx.files[rel] ??= [])
     const last = list[list.length - 1]
     if (last && last.hash === hash) {
-      if (src === 'design' || src === 'restore') {
+      if (src === 'design' || src === 'restore' || src === 'review') {
         last.before = src // the text being replaced is already kept: just label it
         this.markDirty()
       }

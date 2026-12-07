@@ -1,0 +1,107 @@
+/* Suggested changes in the editor (suggest.ts), Word-style.
+   Each author has a colour derived from the theme's accent by turning its hue, so it follows
+   every theme (same lightness and chroma as the accent, which each theme already tunes for its
+   background). No author gets the accent's own hue (at least 40° away), so a suggestion never looks
+   like a selection, and the first one (pink with the default blue) stays clear of the comments' amber. --sg is the author colour; the struck and inserted text mix it with --text so
+   they stay readable. */
+
+.sg-a0 { --sg-turn: 70; }
+.sg-a1 { --sg-turn: 240; }
+.sg-a2 { --sg-turn: 120; }
+.sg-a3 { --sg-turn: 300; }
+.sg-a4 { --sg-turn: 180; }
+.sg-a5 { --sg-turn: 40; }
+.sg-a6 { --sg-turn: 270; }
+.sg-a7 { --sg-turn: 150; }
+.sg-a0, .sg-a1, .sg-a2, .sg-a3, .sg-a4, .sg-a5, .sg-a6, .sg-a7 { --sg: oklch(from var(--accent) l c calc(h + var(--sg-turn, 70))); }
+
+/* ---------- All Markup ---------- */
+
+/* The passage they want replaced or removed: struck through in their colour. */
+.cm-sg-del {
+  text-decoration: line-through;
+  text-decoration-color: var(--sg);
+  text-decoration-thickness: 1.5px;
+  background: color-mix(in srgb, var(--sg) 9%, transparent);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.cm-sg-del, .cm-sg-del * { color: color-mix(in srgb, var(--sg) 62%, var(--text)) !important; }
+
+/* Their new text, right after it: underlined in their colour. */
+.cm-sg-ins {
+  color: color-mix(in srgb, var(--sg) 82%, var(--text));
+  background: color-mix(in srgb, var(--sg) 12%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--sg);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  border-radius: 2px;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+.cm-sg-nl { opacity: 0.7; padding: 0 1px; }
+
+/* From an AI reviewer: the same, with a dashed underline. */
+.cm-sg-ins.sg-ai { text-decoration-style: dashed; }
+.cm-sg-del.sg-ai { text-decoration-style: solid; border-bottom: 1px dashed color-mix(in srgb, var(--sg) 55%, transparent); border-radius: 0; }
+
+/* Overlaps an edit of yours since you sent the paper. */
+.cm-sg-ins.sg-conflict { text-decoration-style: wavy; text-decoration-color: var(--error); }
+
+/* The suggestion whose card is focused. */
+.cm-sg-del.sg-sel { background: color-mix(in srgb, var(--sg) 24%, transparent); }
+.cm-sg-ins.sg-sel { background: color-mix(in srgb, var(--sg) 28%, transparent); }
+
+/* ---------- Change bars ---------- */
+
+.cm-sg-gutter { width: 5px; }
+.cm-sg-gutter .cm-gutterElement { padding: 0 !important; display: flex; justify-content: flex-end; }
+.cm-sg-bar { width: 3px; height: 100%; background: var(--sg); border-radius: 1px; cursor: pointer; }
+.cm-sg-bar.sg-conflict { background: var(--error); }
+.cm-sg-bar.sg-sel { width: 4px; }
+
+/* ---------- Simple Markup, No Markup, With Suggestions ---------- */
+
+body.sg-markup-simple .cm-sg-del { text-decoration: none; background: none; border-bottom: none; cursor: auto; }
+body.sg-markup-simple .cm-sg-del, body.sg-markup-simple .cm-sg-del * { color: inherit !important; }
+body.sg-markup-simple .cm-sg-ins { display: none; }
+body.sg-markup-none .cm-sg-ins, body.sg-markup-none .cm-sg-bar { display: none; }
+
+/* A preview with every pending change applied: their text reads like your own. */
+.cm-sg-final { white-space: pre-wrap; color: inherit; }
+body.sg-markup-final .cm-sg-final { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--sg) 45%, transparent); }
+
+body.focus .cm-sg-del { text-decoration: none; background: none; border-bottom: none; }
+body.focus .cm-sg-del, body.focus .cm-sg-del * { color: inherit !important; }
+body.focus .cm-sg-ins { display: none; }
+
+/* ---------- Hover card ---------- */
+
+.sg-card { min-width: 220px; max-width: 360px; }
+.cm-tooltip-hover:has(> .sg-card) { overflow: hidden; }
+.sg-who { display: inline-flex; align-items: center; gap: 6px; }
+.sg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sg); flex: none; }
+.sg-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  line-height: 15px;
+}
+.sg-what { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.sg-tag { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--panelAlt); color: var(--text); }
+.sg-tag.major { background: color-mix(in srgb, var(--warning) 22%, transparent); }
+.sg-diff { font: 12px/1.45 var(--editor-font, monospace); overflow-wrap: anywhere; }
+.sg-diff del { text-decoration-color: var(--sg); color: color-mix(in srgb, var(--sg) 62%, var(--text)); }
+.sg-diff ins { text-decoration-color: var(--sg); text-underline-offset: 2px; color: color-mix(in srgb, var(--sg) 82%, var(--text)); }
+.sg-note { font-size: 12px; white-space: pre-wrap; }
+.sg-conflict-note { font-size: 12px; color: var(--error); }
+.sg-actions { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+.sg-actions button { padding: 3px 10px; font-size: 12px; }
+.sg-actions button:not(.primary):not(.sg-link) { background: var(--bg); border-color: var(--border); }
+.sg-actions .sg-link { margin-left: auto; color: var(--accent); padding: 2px 6px; }
+.sg-actions .sg-link:hover { background: none; text-decoration: underline; }

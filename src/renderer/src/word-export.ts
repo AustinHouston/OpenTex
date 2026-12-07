@@ -3,6 +3,7 @@
 // process (src/main/word-export.ts); this file asks the questions and reports the result.
 import type { ProjectInfo } from '../../shared/types'
 import type { OpenTexApi } from '../../preload/index'
+import type { ExportComment } from '../../main/word-export'
 import { COMMENTS_FILE, locate, StoreFile, Thread } from './review'
 import './word-export.css'
 
@@ -42,6 +43,28 @@ async function readThreads(): Promise<Thread[]> {
   }
 }
 
+/**
+ * Where each comment is in the saved files (the same matching OpenTex uses for its highlights),
+ * ready for the Word file. Call after saving. `threads` defaults to the open (unresolved) ones.
+ */
+export async function placeComments(threads?: Thread[]): Promise<{ comments: ExportComment[]; unplaced: number }> {
+  const list = threads ?? (await readThreads()).filter((t) => !t.resolved)
+  const comments: ExportComment[] = []
+  let unplaced = 0
+  const texts = new Map<string, string | null>()
+  for (const t of list) {
+    if (!texts.has(t.file)) texts.set(t.file, await api.readFile(t.file).catch(() => null))
+    const text = texts.get(t.file)
+    const at = text != null ? locate(text, t) : null
+    if (!at) {
+      unplaced++
+      continue
+    }
+    comments.push({ file: t.file, from: at.from, to: at.to, author: t.author, date: t.date, text: t.text, replies: t.replies ?? [] })
+  }
+  return { comments, unplaced }
+}
+
 export async function exportToWord(host: ExportHost): Promise<void> {
   const project = host.project()
   if (!project) {
@@ -76,22 +99,7 @@ export async function exportToWord(host: ExportHost): Promise<void> {
   const out = await api.exportWordChoose()
   if (!out) return
 
-  // Where each comment is in the saved files (the same matching OpenTex uses for its highlights).
-  const comments: object[] = []
-  let unplaced = 0
-  if (withComments) {
-    const texts = new Map<string, string | null>()
-    for (const t of open) {
-      if (!texts.has(t.file)) texts.set(t.file, await api.readFile(t.file).catch(() => null))
-      const text = texts.get(t.file)
-      const at = text != null ? locate(text, t) : null
-      if (!at) {
-        unplaced++
-        continue
-      }
-      comments.push({ file: t.file, from: at.from, to: at.to, author: t.author, date: t.date, text: t.text, replies: t.replies ?? [] })
-    }
-  }
+  const { comments, unplaced } = withComments ? await placeComments(open) : { comments: [], unplaced: 0 }
 
   let res: Result | null = null
   const ok = await host.withProgress(`Exporting ${fileName(out)}`, async () => {

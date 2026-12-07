@@ -1,0 +1,33 @@
+/* Send to Coworker and returned Word files (word-review.ts): the dialogs and the
+   "Jane's copy came back" notice in the status bar. */
+.word-review label.wr-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.word-review label.wr-field > span { font-size: var(--type-small); color: var(--muted); }
+.word-review .wr-check { display: inline-flex; align-items: center; gap: 6px; }
+.word-review .hint { color: var(--muted); font-size: var(--type-small); }
+.word-review .wr-muted { color: var(--muted); font-weight: 400; }
+.word-review .wr-notes { margin: 0 0 12px; padding-left: 18px; line-height: 1.5; }
+.word-review .wr-notes li + li { margin-top: 4px; }
+.word-review .wr-warn::marker { color: var(--warning); }
+.word-review .wr-choices { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; margin: 0 0 8px; }
+.word-review .wr-choice { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: var(--type-small); line-height: 1.4; cursor: pointer; }
+.word-review .wr-choice:hover { background: var(--panelAlt); }
+.word-review .wr-choice:has(input:checked) { box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent); }
+.word-review .wr-choice input { margin-top: 2px; }
+.word-review .wr-log summary { cursor: pointer; color: var(--muted); font-size: var(--type-small); }
+.word-review .wr-log pre { margin: 6px 0 0; max-height: 220px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: 11px/1.4 var(--editor-font); white-space: pre-wrap; }
+
+#st-returned { display: inline-flex; align-items: center; gap: 2px; color: var(--text); white-space: nowrap; }
+#st-returned.hidden { display: none; }
+#st-returned .wr-n-text { font-weight: 600; margin-right: 4px; }
+#st-returned button.link { font-size: 12px; padding: 0 5px; }
+#st-returned .wr-n-x { color: var(--muted); font-size: 14px; line-height: 1; }
+#st-returned .wr-n-x:hover { color: var(--text); }
+
+/* "They'll open it in: Word / OpenTex": two choice cards side by side (the selected one gets the accent ring). */
+.word-review .wr-via { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.word-review .wr-via .wr-choice { margin: 0; }
+/* Receiving an OpenTex review copy: where it's kept, and the sender's note. */
+.word-review .wr-where { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: var(--type-small); }
+.word-review .wr-where [data-where] { overflow-wrap: anywhere; color: var(--text); }
+.word-review .wr-where button.link { font-size: var(--type-small); padding: 0 2px; }
+.word-review .wr-note { margin: 0 0 12px; padding: 6px 10px; border-left: 2px solid var(--border); color: var(--text); white-space: pre-wrap; font-size: var(--type-small); }

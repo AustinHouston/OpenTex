@@ -1,0 +1,137 @@
+/* The Changes panel (changes-panel.ts): suggested changes as cards, Word-style. */
+
+/* Each person's colour, turned from the theme's accent (suggest.css uses the same formula for the marks). */
+.changes-panel { display: flex; flex-direction: column; min-height: 0; font-size: 12px; }
+.changes-panel [hidden] { display: none !important; }
+.changes-panel .chp-card, .changes-panel .chp-review {
+  --chp-author: var(--accent);
+  --chp-author: oklch(from var(--accent) l c calc(h + var(--chp-turn, 70)));
+}
+
+/* Toolbar */
+.chp-bar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 6px; border-bottom: 1px solid var(--border); }
+.chp-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chp-count { flex: 1; min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chp-markup { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; color: var(--ui-label, var(--text)); white-space: nowrap; }
+.chp-markup:hover { color: var(--text); }
+.chp-caret { width: 8px; height: 8px; flex: none; }
+.chp-filters select { flex: 1 1 0; min-width: 0; font-size: 12px; }
+.chp-bulk button { flex: 1; border: 1px solid var(--border); background: var(--bg); padding: 3px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chp-bulk button:hover:not(:disabled) { background: var(--panelAlt); }
+.chp-bulk button:disabled { opacity: 0.5; cursor: default; }
+.changes-panel.chp-none .chp-filters, .changes-panel.chp-none .chp-bulk, .changes-panel.chp-none .chp-markup { display: none; }
+.chp-bar button:focus-visible, .chp-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The list */
+.chp-list { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; outline: none; }
+.chp-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 10px 2px 6px; }
+.chp-sec {
+  position: sticky; top: 0; z-index: 1; background: var(--panel);
+  font-weight: 600; color: var(--text); padding: 6px 2px 4px; margin-bottom: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Waiting for a reply */
+.chp-sent { display: flex; align-items: baseline; gap: 6px; padding: 3px 2px; color: var(--muted); }
+.chp-sent > span { flex: 1; min-width: 0; }
+.chp-sent b { color: var(--text); font-weight: 600; }
+.chp-sent button.link { font-size: 11px; padding: 1px 6px; flex: none; }
+
+/* Cards: the comment-card look, with the person's colour as the bar */
+.chp-card, .chp-review {
+  background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--chp-author);
+  border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer;
+}
+.chp-card:focus-visible, .chp-review:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chp-card.selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.chp-review.on { box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+.chp-card.decided { opacity: 0.6; border-left-color: var(--muted); }
+.chp-card.flash { animation: chp-flash 1.2s ease-out; }
+@keyframes chp-flash { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+.chp-meta { color: var(--muted); font-size: 11px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chp-meta b { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chp-meta > span { white-space: nowrap; }
+.chp-where { margin-left: auto; font-family: var(--editor-font); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chp-ai { font-size: 11px; line-height: 14px; border-radius: 4px; padding: 0 4px; border: 1px solid currentColor; color: var(--syn-command); font-weight: 600; }
+.chp-more { margin: -3px -6px -3px auto; }
+
+/* The change itself: old text struck, new text underlined, in the person's colour */
+.chp-diff { margin: 4px 0; font-family: var(--editor-font); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.chp-diff.clamp { max-height: calc(1.45em * 7); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.chp-diff .chp-eq { color: var(--muted); }
+.changes-panel del { color: var(--chp-author); text-decoration: line-through; text-decoration-thickness: 1px; }
+.changes-panel ins { color: var(--chp-author); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+del + ins { margin-left: 0.4ch; } /* a hair between the struck phrase and its replacement */
+.chp-ws { color: var(--muted); font-style: italic; }
+.chp-expand { font-size: 11px; padding: 0 6px 0 0; margin: -2px 0 2px; }
+
+/* Conflicts and changes that couldn't be placed */
+.chp-banner { display: flex; align-items: flex-start; gap: 5px; margin: 4px 0; font-size: 11.5px; line-height: 1.35; }
+.chp-banner svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.chp-banner.warn { color: var(--warning); }
+.chp-banner.lost { color: var(--error); }
+.chp-banner span { color: var(--text); }
+.chp-block { margin: 4px 0; }
+.chp-label { font-size: 11px; color: var(--muted); margin-bottom: 1px; }
+.chp-text {
+  font-family: var(--editor-font); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-left: 2px solid var(--chp-author); padding-left: 6px; max-height: calc(1.45em * 8); overflow: auto;
+}
+.chp-block.was .chp-text { border-left-color: var(--border); color: var(--muted); }
+
+.chp-note { margin: 4px 0; white-space: pre-wrap; line-height: 1.4; }
+.chp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.chp-chip { font-size: 11px; line-height: 15px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--border); color: var(--muted); }
+.chp-chip.major { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 55%, transparent); }
+.chp-decided { color: var(--muted); font-size: 11px; margin-top: 4px; }
+
+.chp-reply { border-left: 2px solid var(--border); padding-left: 8px; margin: 6px 0 0 2px; }
+.chp-reply-text { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* Reply and reason fields */
+.chp-form { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; cursor: default; }
+.chp-input { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; width: 100%; font: inherit; color: inherit; resize: vertical; }
+.chp-form-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.chp-form-actions button { font-size: 12px; padding: 2px 10px; }
+
+/* Actions: small accent links, like comments */
+.chp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 6px; }
+.chp-actions button { font-size: 11px; padding: 1px 6px; color: var(--accent); }
+.chp-actions button:focus-visible, .chp-sent button:focus-visible, .chp-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.chp-split { display: inline-flex; align-items: center; }
+.chp-split > button:first-child { padding-right: 3px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.chp-actions .chp-why { padding: 1px 3px; display: inline-flex; align-items: center; border-top-left-radius: 0; border-bottom-left-radius: 0; color: var(--muted); }
+.chp-actions .chp-why:hover { color: var(--accent); }
+.chp-why .chp-caret { width: 8px; height: 8px; }
+
+/* Review headers */
+.chp-src { margin: 3px 0 1px; overflow-wrap: anywhere; }
+.chp-src b { font-weight: 600; }
+.chp-counts { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chp-report { margin-top: 6px; cursor: default; }
+.chp-report > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--accent); font-size: 11px; padding: 1px 6px 1px 0; border-radius: 4px; }
+.chp-report > summary::-webkit-details-marker { display: none; }
+.chp-report > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chp-report > summary .chp-caret { transition: transform 0.12s; }
+.chp-report[open] > summary .chp-caret { transform: rotate(90deg); }
+
+/* An AI reviewer's report (a small, safe Markdown subset) */
+.chp-md { margin-top: 4px; line-height: 1.45; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; cursor: text; user-select: text; }
+.chp-md p { margin: 4px 0; }
+.chp-md h4, .chp-md h5, .chp-md h6 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; }
+.chp-md h4 { font-size: 13px; }
+.chp-md ul, .chp-md ol { margin: 3px 0; padding-left: 18px; }
+.chp-md li { margin: 1px 0; }
+.chp-md code, .chp-md pre { font-family: var(--editor-font); font-size: 11px; background: var(--panelAlt); border-radius: 4px; }
+.chp-md code { padding: 0 3px; }
+.chp-md pre { padding: 6px 8px; white-space: pre-wrap; margin: 4px 0; }
+.chp-md hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
+
+/* Nothing to show */
+.chp-empty { color: var(--muted); font-size: 12px; padding: 8px 4px; line-height: 1.5; }
+.chp-empty p { margin: 0 0 8px; }
+.chp-empty button.link { padding: 0; font-size: 12px; }
+.chp-empty-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chp-empty-actions button { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; color: var(--text); }
+.chp-empty-actions svg { width: 14px; height: 14px; }

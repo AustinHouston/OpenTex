@@ -47,6 +47,7 @@ const SOURCE: Record<VersionSource, string> = {
   outside: 'Changed outside OpenTex',
   design: 'Before a Design change',
   restore: 'Before you restored a version',
+  review: 'Before accepting or rejecting suggested changes',
   open: 'When OpenTex first opened it'
 }
 
@@ -76,7 +77,7 @@ async function sha1(text: string): Promise<string> {
 }
 
 /** The smallest set of whole-line edits that turns `from` into `to`, so the cursor, comments and Undo behave. */
-function lineChanges(from: string, to: string): ChangeSpec[] {
+export function lineChanges(from: string, to: string): ChangeSpec[] {
   const split = (s: string): string[] => s.match(/[^\n]*\n|[^\n]+$/g) ?? []
   const a = split(from)
   const b = split(to)

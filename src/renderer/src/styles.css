@@ -169,6 +169,8 @@ body.no-pdf .pdf-col, body.no-pdf .splitter[data-target='pdf-col'] { display: no
 .statusbar .ok { color: var(--text); }
 .statusbar .err { color: var(--error); cursor: pointer; }
 .statusbar .warn { color: var(--warning); }
+.statusbar .st-changes { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
+.statusbar .st-changes:hover { text-decoration: underline; }
 
 /* Focus mode: only the text you are writing. */
 body.focus .toolbar, body.focus .panel:not(.fw-focused), body.focus .lsplit, body.focus .panel-head,

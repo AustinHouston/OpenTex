@@ -9,7 +9,7 @@ import { allFiles, expandedFolders, isTextFile, renderTree, setExpandedFolders }
 import { PdfView } from './pdfview'
 import { openSettings } from './settings-ui'
 import { applyTheme, BUILT_IN } from './themes'
-import { ask, closeContextMenu, contextMenu, MenuItem, promptText } from './ui'
+import { ask, closeContextMenu, contextMenu, MenuItem, promptText, whenClosed } from './ui'
 import { findQuote, parseComments } from './comments'
 import { anchorAt, commentClicks, commentField, COMMENTS_FILE, locate, newId, Placed, placedIn, setComments, StoreFile, Thread, today } from './review'
 import { CompletionData, countWords, scanBib, scanTex, spellCompartment, spellExtension } from './assist'
@@ -22,11 +22,16 @@ import { detectFormat, mergeIntoBib, parseRefs, RefFormat } from './refs-import'
 import { Layout, LayoutState, normalize as normalizeLayout, Rect, Side } from './layout'
 import { FileViewer, isViewable, ViewerHost } from './viewer'
 import type { PluginInfo } from '../../shared/types'
-import { setupHistory } from './history'
+import { lineChanges, setupHistory } from './history'
 import type { AppHost } from './apphost'
 import { FileOps } from './fileops'
 import { ProjectSearch } from './search'
-import { exportToWord } from './word-export'
+import { exportToWord, placeComments } from './word-export'
+import { ChangesStore } from './changes-store'
+import { currentMarkup, suggestExtension } from './suggest'
+import { droppedDocx, isPackage, noticeDocx, openPackage, openReturned, PENDING_REPLY_KEY, sendToCoworker, takePendingReply, WordReviewHost } from './word-review'
+import { ReviewCopyMode } from './review-copy'
+import type { IncomingComment } from '../../shared/changes'
 import { setupUpdateNotice } from './update-notice'
 import { setupDoi } from './doi'
 import { Outline, setupOutline } from './outline'
@@ -90,6 +95,19 @@ let focusOn = false
 let completion: CompletionData = { citations: [], labels: [], commands: [] }
 let liveTimer = 0
 
+// Suggested changes from coworkers and AI reviewers (changes-store.ts; drawn by suggest.ts).
+const changes = new ChangesStore({
+  api, project: () => project, settings: () => settings, layout: () => layout, view: () => view, active: () => active, openPaths: () => [...files.keys()],
+  stateOf, viewOf, dispatchTo, markDirty, openFile, versions: { before: (p, t, src) => versions.before(p, t, src) }, addComments: addIncomingComments, ask, status: setCompileStatus,
+  sendToCoworker: () => void sendToCoworker(wordReviewHost), openReturned: () => void openReturned(wordReviewHost), panelToggled: () => updatePanelButtons()
+})
+// A coworker's review copy of someone else's paper: their edits tracked against the text as it arrived (review-copy.ts, tracked.ts).
+const reviewCopy = new ReviewCopyMode({
+  api, project: () => project, settings: () => settings, stateOf, viewOf, dispatchTo, openPaths: () => [...files.keys()], active: () => active, openFile,
+  threads: () => store, saveAll, modal, ask, withProgress, log: (l) => progressSink?.(l), status: setCompileStatus,
+  setMarkup: (m) => changes.setMarkup(m), currentMarkup
+})
+
 const extensions = [...makeExtensions(
   {
     onChange: (v) => {
@@ -113,7 +131,7 @@ const extensions = [...makeExtensions(
   },
   false,
   () => completion
-), commentField, commentClicks((id) => layout.isVisible('comments') && focusCard(id))]
+), commentField, commentClicks((id) => layout.isVisible('comments') && focusCard(id)), suggestExtension(changes.handlers), reviewCopy.extension()]
 extensions.push(hoverPreviews({ project: () => project, active: () => active, fileOf: (v) => windows.find((w) => w.view === v)?.active ?? null, textOf, lastPdf: () => lastPdf })) // hover previews (hover.ts)
 const emptyState = (): EditorState => EditorState.create({ doc: '', extensions })
 createWindow('files')
@@ -213,9 +231,13 @@ async function setProject(info: ProjectInfo | null, confirmed = false): Promise<
   }
   await loadComments()
   await migrateLegacyComments()
+  await changes.load()
+  await reviewCopy.load() // someone else's paper, sent to you to review: track your edits
+  void changes.mergeInbox() // suggestions AI reviewers left while the folder was closed
   mainTextCache = info.mainFile ? (textOf(info.mainFile) ?? (await api.readFile(info.mainFile).catch(() => ''))) : ''
   await refreshPreambles()
   await versions.projectOpened()
+  takePendingReply(wordReviewHost) // a coworker's reply handed over by another window (or opened before this folder)
 }
 
 function refreshProjectUi(): void {
@@ -468,6 +490,8 @@ async function openFile(path: string, into?: FileWindow): Promise<void> {
     if (meanwhile) return switchTo(meanwhile, path)
     files.set(path, { path, saved: text, dirty: false, state: EditorState.create({ doc: text, extensions }) })
     placeIn(path)
+    changes.placeIn(path)
+    reviewCopy.placeIn(path)
   }
   const w = into ?? targetWindow()
   if (!layout.isVisible(w.id)) layout.show(w.id)
@@ -771,6 +795,7 @@ async function save(path = active, maybeCompile = true, auto = false): Promise<v
   f.dirty = false
   versions.saved(path, text, auto)
   syncAnchors(path, state)
+  changes.syncAnchors(path, state)
   if (path === project?.mainFile) mainTextCache = text
   if (path === project?.mainFile || preambles.some((f) => f.path === path)) void refreshPreambles()
   renderTabs()
@@ -797,7 +822,7 @@ async function confirmDiscardAll(): Promise<boolean> {
 async function onDiskChange(paths: string[]): Promise<void> {
   if (!project) return
   versions.diskChanged(paths)
-  const structural = paths.some((p) => !/\.(aux|log|fls|fdb_latexmk|synctex\.gz|out|toc|bbl|blg|bcf|xml)$/i.test(p))
+  const structural = paths.some((p) => !p.startsWith('.opentex/') && !/\.(aux|log|fls|fdb_latexmk|synctex\.gz|out|toc|bbl|blg|bcf|xml)$/i.test(p))
   if (structural) reloadTree()
   projectSearch.diskChanged(paths)
   for (const w of windows) if (w.viewer && w.shown && paths.includes(w.shown)) void w.viewer.show(w.shown) // a figure was regenerated
@@ -811,16 +836,16 @@ async function onDiskChange(paths: string[]): Promise<void> {
     const disk: string | null = await api.readFile(p).catch(() => null)
     if (disk === null || disk === f.saved) continue
     if (!f.dirty) {
-      // Reload silently, keeping the cursor roughly where it was.
+      // Reload silently, changing only the lines that changed, so the cursor, comments and suggested changes stay put.
       f.saved = disk
       const v = viewOf(p)
       const state = v ? v.state : f.state
-      const head = Math.min(state.selection.main.head, disk.length)
-      const tr = state.update({ changes: { from: 0, to: state.doc.length, insert: disk }, selection: { anchor: head } })
+      const tr = state.update({ changes: lineChanges(state.doc.toString(), disk) })
       if (v) v.dispatch(tr)
       else f.state = tr.state
       f.dirty = false
       placeIn(p) // match the comments to the new text
+      changes.placeIn(p)
       renderTabs()
     } else {
       setCompileStatus(`${p} changed on disk; your unsaved edits are kept`, 'warn')
@@ -830,6 +855,10 @@ async function onDiskChange(paths: string[]): Promise<void> {
     await checkDetached()
     scheduleComments()
   }
+  await changes.diskChanged(paths)
+  void reviewCopy.diskChanged(paths)
+  // A coworker's Word file or OpenTex reply saved into the paper's folder: offer to review it.
+  for (const p of paths) if (/\.(docx|opentex)$/i.test(p) && !p.startsWith('.opentex/') && !/(^|\/)~\$/.test(p)) void noticeDocx(wordReviewHost, p)
   if (paths.some((p) => /\.(tex|bib)$/.test(p))) refreshIndex()
   if (paths.some((p) => p === project?.mainFile || preambles.some((f) => f.path === p))) void refreshPreambles()
   if (structural) refreshGit()
@@ -1027,6 +1056,20 @@ document.addEventListener(
   true
 )
 
+// Review → Accept / Reject Change (Ctrl/Cmd+Alt+Return, Ctrl/Cmd+Alt+Backspace). The menu shows the keys without taking them system-wide.
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !e.altKey || !project) return
+    if (e.key === 'Enter') void actions['accept-change']()
+    else if (e.key === 'Backspace') void actions['reject-change']()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  },
+  true
+)
+
 // ---------- Focus mode ----------
 let exitTimer = 0
 function setFocus(on: boolean): void {
@@ -1060,7 +1103,8 @@ document.addEventListener(
 
 // ---------- TinyTeX ----------
 /** Run a long task while showing its output in a dialog. */
-async function withProgress(title: string, task: () => Promise<boolean>): Promise<boolean> {
+/** A dialog with a live log while task runs. closeOnSuccess: when a result dialog follows, close by itself if it worked (failures still wait, to show the log). */
+async function withProgress(title: string, task: () => Promise<boolean>, opts: { closeOnSuccess?: boolean } = {}): Promise<boolean> {
   const d = $<HTMLDialogElement>('modal')
   d.innerHTML = `<div class="modal-body"><p><b></b></p></div><pre class="progress-log"></pre><div class="modal-actions"><button class="primary" disabled>Working…</button></div>`
   d.querySelector('b')!.textContent = title
@@ -1085,6 +1129,10 @@ async function withProgress(title: string, task: () => Promise<boolean>): Promis
   d.showModal()
   const ok = await task().catch(() => false)
   progressSink = null
+  if (ok && opts.closeOnSuccess) {
+    d.close()
+    return ok
+  }
   const btn = d.querySelector('button')!
   btn.disabled = false
   btn.textContent = ok ? 'Done' : 'Close'
@@ -1142,6 +1190,15 @@ function dispatchTo(path: string, tr: Transaction): void {
   else {
     const f = files.get(path)
     if (f) f.state = tr.state
+  }
+}
+
+/** A file was edited without its editor showing (accepting a suggested change in a background tab). */
+function markDirty(path: string): void {
+  const f = files.get(path)
+  if (f && !f.dirty) {
+    f.dirty = true
+    renderTabs()
   }
 }
 
@@ -1509,6 +1566,39 @@ async function migrateLegacyComments(): Promise<void> {
   scheduleComments()
 }
 
+/** Comments that came with a review (a coworker's Word comments, an AI reviewer's): new threads, skipping ones already here. */
+async function addIncomingComments(list: IncomingComment[]): Promise<number> {
+  const key = (file: string, quote: string, text: string): string => `${file}\u0000${quote}\u0000${text}`
+  const have = new Set(store.map((t) => key(t.file, t.quote, t.text)))
+  let added = 0
+  for (const c of list) {
+    // Replies to one of your own comments (a coworker answered it in their review copy): add them to that thread.
+    const thread = c.thread ? store.find((t) => t.id === c.thread) : undefined
+    if (thread) {
+      const seen = new Set(thread.replies.map((r) => `${r.author}\u0000${r.text}`))
+      for (const r of [{ author: c.author, date: c.date || today(), text: c.text }, ...(c.replies ?? [])]) {
+        const rk = `${r.author}\u0000${r.text}`
+        if (!r.text.trim() || seen.has(rk) || (r.author === thread.author && r.text === thread.text)) continue
+        seen.add(rk)
+        thread.replies.push({ author: r.author, date: r.date || today(), text: r.text })
+        added++
+      }
+      continue
+    }
+    const k = key(c.file, c.quote, c.text)
+    if (have.has(k)) continue
+    have.add(k)
+    store.push({ id: newId(), file: c.file, quote: c.quote, prefix: c.prefix, suffix: c.suffix, pos: c.pos, author: c.author, date: c.date || today(), text: c.text, replies: c.replies ?? [], resolved: false })
+    added++
+  }
+  if (!added) return 0
+  await saveComments()
+  for (const f of files.keys()) placeIn(f)
+  await checkDetached()
+  scheduleComments()
+  return added
+}
+
 // ---------- "+ Comment" bubble over selections ----------
 let pointerDown = false
 document.addEventListener('pointerdown', (e) => {
@@ -1784,6 +1874,7 @@ function setupPanels(saved: unknown): void {
   layout.add({ id: 'pdf', title: 'PDF', body: $('pdf'), extras: $('pdf-extras'), defaultZone: 'right' })
   layout.add({ id: 'comments', title: 'Comments', body: $('comments'), extras: $('comments-extras'), defaultZone: 'side', onVisible: () => scheduleComments() })
   layout.add({ id: 'problems', title: 'Problems', body: $('problems'), extras: $('problems-extras'), defaultZone: 'bottom', startHidden: true })
+  changes.mount(layout)
   projectSearch.mount(layout)
   outline = setupOutline(layout, saved, { project: () => project, active: () => active, cursor: () => (active ? view.state.selection.main.head : null), textOf, goTo: async (f, line) => (await openFile(f), goToLine(view, line)) })
   extensions.push(outline.extension) // follows the cursor in files opened from now on
@@ -1970,6 +2061,9 @@ function updatePanelButtons(): void {
   setPressed($('btn-pdf'), layout.isVisible('pdf'))
   const comments = document.querySelector<HTMLElement>(".rb-btn[data-run='toggle-comments']")
   if (comments) comments.setAttribute('aria-pressed', String(layout.isVisible('comments')))
+  document.body.classList.toggle('changes-shown', layout.isVisible('changes'))
+  const ch = document.querySelector<HTMLElement>(".rb-btn[data-run='toggle-changes']")
+  if (ch) ch.setAttribute('aria-pressed', String(layout.isVisible('changes')))
 }
 
 /** A toggle button's on state: the .on class draws it, aria-pressed announces it. */
@@ -2010,7 +2104,7 @@ function modal(html: string, setup?: (d: HTMLDialogElement) => void): Promise<st
         d.close()
       })
     )
-    d.addEventListener('close', () => resolve(value), { once: true })
+    whenClosed(d, () => resolve(value)) // not the previous dialog's late close event
     d.showModal()
   })
 }
@@ -2186,7 +2280,8 @@ async function ensurePandoc(): Promise<boolean> {
   return ok
 }
 
-// Drop files onto the window: .docx → Word import; reference libraries → reference import.
+// Drop files onto the window: .opentex → a review copy or a coworker's reply; .docx → a returned copy or the Word import;
+// reference libraries → reference import.
 document.addEventListener(
   'dragover',
   (e) => {
@@ -2204,9 +2299,15 @@ document.addEventListener(
     if (!f) return
     e.preventDefault()
     e.stopPropagation()
-    if (/\.docx$/i.test(f.name)) {
+    if (isPackage(f.name)) {
+      // An OpenTex review copy someone sent you, or a coworker's reply to one you sent.
       const path = api.pathForFile(f)
-      if (path) importWordDoc(path)
+      if (path) void openPackage(wordReviewHost, path)
+      else ask('Save the OpenTex file to your computer first, then drag it from Finder or File Explorer.', ['OK'])
+    } else if (/\.docx$/i.test(f.name)) {
+      const path = api.pathForFile(f)
+      // A coworker's returned copy opens the review; any other .docx, the Word import.
+      if (path) void droppedDocx(wordReviewHost, path)
       else ask('Save the Word file to your computer first, then drag it from Finder or File Explorer (or use File → Import Word Document…).', ['OK'])
     }
     else if (/\.(xml|ris|bib|json|txt|nbib|enw)$/i.test(f.name)) importRefs({ name: f.name, text: await f.text() })
@@ -2214,6 +2315,34 @@ document.addEventListener(
   },
   true
 )
+
+// ---------- Sending to coworkers and their Word files coming back (word-review.ts) ----------
+const wordReviewHost: WordReviewHost = {
+  project: () => project,
+  settings: () => settings,
+  saveSettings: updateSettings,
+  saveAll,
+  ensurePandoc,
+  withProgress,
+  modal,
+  ask,
+  log: (l) => progressSink?.(l),
+  exportComments: async () => (await placeComments(store.filter((t) => !t.resolved))).comments,
+  currentTexts: () => {
+    const out: Record<string, string> = {}
+    for (const p of files.keys()) if (p.endsWith('.tex')) out[p] = textOf(p) ?? files.get(p)!.state.doc.toString()
+    return out
+  },
+  recordSent: (s) => changes.recordSent(s),
+  sentList: () => changes.sentList(),
+  mergeReturned: (item) => changes.mergeReturned(item),
+  importWord: (p) => importWordDoc(p),
+  status: setCompileStatus,
+  openFolder: async (root) => {
+    if (project) await api.newWindow(root)
+    else await switchProject(() => api.openProject(root))
+  }
+}
 
 // ---------- Welcome page, new projects, closing folders ----------
 async function showWelcome(): Promise<void> {
@@ -2223,6 +2352,8 @@ async function showWelcome(): Promise<void> {
   storeText = ''
   detached.clear()
   clearWindows()
+  void changes.load() // no folder: empty
+  reviewCopy.clear()
   lastPdf = null
   pdf.clear()
   live.compileStarting() // stop any background build of the closed folder
@@ -2346,7 +2477,7 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'close-tab': () => focused.active && closeTab(focused.active),
   history: () => versions.open(active),
   'changes-since': () => versions.changes(),
-  settings: () => openSettings(settings, themes, tex, { ...api, report: reportProblem }, updateSettings, allPlugins),
+  settings: () => openSettings(settings, themes, tex, { ...api, report: reportProblem, openFile: (rel: string) => void openFile(rel) }, updateSettings, allPlugins),
   'report-bug': () => reportProblem('bug'),
   'suggest-feature': () => reportProblem('idea'),
   focus: () => project && setFocus(!focusOn),
@@ -2363,6 +2494,22 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'add-doi': () => doi.open(),
   'show-comments': () => layout.show('comments'),
   'toggle-comments': () => layout.toggle('comments'),
+  // Suggested changes (changes-store.ts) and the Word round trip (word-review.ts).
+  'send-coworker': () => sendToCoworker(wordReviewHost),
+  'open-returned': () => openReturned(wordReviewHost),
+  'send-back': () => reviewCopy.sendBack(),
+  'show-changes': () => changes.showPanel(),
+  'toggle-changes': () => changes.togglePanel(),
+  'next-change': () => changes.next(1),
+  'prev-change': () => changes.next(-1),
+  'accept-change': () => changes.decideCurrent('accepted'),
+  'reject-change': () => changes.decideCurrent('rejected'),
+  'accept-all-changes': () => changes.decideAll('accepted', {}),
+  'reject-all-changes': () => changes.decideAll('rejected', {}),
+  'markup-all': () => changes.setMarkup('all'),
+  'markup-simple': () => changes.setMarkup('simple'),
+  'markup-none': () => changes.setMarkup('none'),
+  'markup-final': () => changes.setMarkup('final'),
   'find-in-project': () => projectSearch.open(),
   // Edit → Find (Cmd/Ctrl+F): the search bar of the file you're editing.
   find: () => {
@@ -2423,6 +2570,10 @@ function wire(): void {
   })
   api.on('tex:progress', (line: string) => progressSink?.(line))
   api.on('project:changed', (paths: string[]) => onDiskChange(paths))
+  // A .opentex file double-clicked in Finder or File Explorer (src/main/review-package.ts).
+  api.on('open-package', (path: string) => void openPackage(wordReviewHost, path))
+  // Another window found the folder a coworker's reply belongs to, and it's this one.
+  window.addEventListener('storage', (e) => e.key === PENDING_REPLY_KEY && e.newValue && takePendingReply(wordReviewHost))
   api.on('app:before-close', async () => {
     if (await confirmDiscardAll()) api.closeOk()
     else api.closeCancel() // the user chose Cancel: stop quitting too
@@ -2455,6 +2606,7 @@ function wire(): void {
       ], { opener })
     },
     bibMenu: (x, y, opener) => openBibMenu(x, y, opener),
+    reviewMenu: (kind, x, y, opener) => contextMenu(x, y, kind === 'markup' ? changes.markupMenu() : changes.decideMenu(kind === 'accept' ? 'accepted' : 'rejected'), { opener }),
     view: () => (active?.endsWith('.tex') ? view : null),
     notice: (m) => setCompileStatus(m, 'warn'),
     design: () => ({ current: project?.mainFile ? currentDesign(mainText(), livePreambles()) : null, hasCustom: Boolean(project?.config.design?.custom) }),
@@ -2489,6 +2641,7 @@ function wire(): void {
   api.on('context-menu', (p: { misspelled: string; suggestions: string[] }) => showContextMenu(p))
   $('btn-log').onclick = actions['show-log']
   $('st-compile').onclick = () => problems.length && layout.toggle('problems')
+  $('st-changes').onclick = () => changes.showPanel()
   $('pdf-zoom-in').onclick = () => pdf.zoomBy(1.2)
   $('pdf-zoom-out').onclick = () => pdf.zoomBy(1 / 1.2)
   $('pdf-fit').onclick = () => pdf.setZoom('fit')
@@ -2516,7 +2669,7 @@ async function init(): Promise<void> {
       'Not now'
     ])
     if (r === 0) await installTinyTex()
-    if (r === 1) openSettings(settings, themes, tex, { ...api, report: reportProblem }, updateSettings, allPlugins)
+    if (r === 1) openSettings(settings, themes, tex, { ...api, report: reportProblem, openFile: (rel: string) => void openFile(rel) }, updateSettings, allPlugins)
   }
   // A window opened for a specific folder (File → Open Folder in New Window, Recent → New window).
   const open = new URLSearchParams(location.search).get('open')

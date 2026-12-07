@@ -1,7 +1,28 @@
 import type { PluginInfo, Settings, TexInfo, Theme } from '../../shared/types'
 import { themePreview } from './themes'
+import './ai-reviewers.css'
 
-type Api = { openThemesFolder: () => void; openSettingsFile: () => void; openPluginsFolder: () => void; detectTex: () => Promise<TexInfo>; report?: (kind: 'bug' | 'idea') => void }
+type Api = {
+  openThemesFolder: () => void
+  openSettingsFile: () => void
+  openPluginsFolder: () => void
+  detectTex: () => Promise<TexInfo>
+  report?: (kind: 'bug' | 'idea') => void
+  // AI reviewers (src/main/changes.ts). main.ts passes the whole window.opentex API, so these are there.
+  changes?: (op: string, ...args: unknown[]) => Promise<any>
+  reveal?: (rel: string) => Promise<unknown>
+  /** Open a project file in the editor (closes Settings first). Falls back to showing it in the folder. */
+  openFile?: (rel: string) => void
+}
+
+interface McpInfo {
+  claudeCode: string
+  desktopJson: string
+  ok: boolean
+  note?: string
+}
+
+const REVIEW_PROMPTS = ['copy_edit', 'clarity', 'consistency', 'referee', 'abstract_and_title', 'journal_fit']
 
 /** Settings dialog. Every change is applied live through `onChange`. */
 export function openSettings(s: Settings, themes: Theme[], tex: TexInfo, api: Api, onChange: (patch: Partial<Settings>) => Promise<void>, plugins: PluginInfo[] = []): void {
@@ -36,6 +57,18 @@ export function openSettings(s: Settings, themes: Theme[], tex: TexInfo, api: Ap
       <span></span><span class="note" data-tex>${tex.found ? `Found: ${tex.binDir}` : 'No TeX installation found. Use Build → Install TinyTeX… to get one.'}</span>
       <h3>Comments</h3>
       <label>Your name</label><input type="text" name="authorName" placeholder="Shown on comments you add" />
+      <h3>AI reviewers</h3>
+      <span></span><span class="note ai-lead">An AI app can review your paper the way a coworker would: its suggested edits and comments appear in the Changes panel, and you accept or reject each one. Your files don’t change until you do.</span>
+      <label>Claude Code</label><span class="ai-code"><code data-mcp="claude">…</code><button class="link" data-copy="claude">Copy</button></span>
+      <span></span><span class="note">Run this once in a terminal. Then start <code>claude</code> in your paper’s folder and type <code>/mcp__opentex__copy_edit</code>, or one of ${REVIEW_PROMPTS.filter((p) => p !== 'copy_edit')
+        .map((p) => `<code>${p}</code>`)
+        .join(', ')}.</span>
+      <label>Claude Desktop</label><span class="ai-code"><pre data-mcp="desktop">…</pre><button class="link" data-copy="desktop">Copy</button></span>
+      <span></span><span class="note">In Claude Desktop, open Settings → Developer → Edit Config, add this to the file, and replace the last path with your paper’s folder.</span>
+      <span></span><span class="note" data-mcp="note" hidden></span>
+      <label>Notes for reviewers</label><span><button class="link" data-act="guide">Write notes for reviewers…</button></span>
+      <span></span><span class="note" data-guide>Standing instructions every AI reviewer reads first: the journal, your style, what not to change. They’re kept with the paper, in <code>.opentex/review-guide.md</code>.</span>
+      <span></span><span class="note ai-privacy">OpenTex itself sends nothing anywhere. Your AI app sends what it reads of your paper to its provider, under that app’s terms.</span>
       <h3>Plugins</h3>
       ${plugins.map((p) => `<label class="plugin-name"></label><span class="plugin-row"><input type="checkbox" data-plugin="${p.id}" ${s.disabledPlugins.includes(p.id) ? '' : 'checked'} /><span class="note-inline"></span></span>`).join('')}
       <span></span><span class="note">Plugins add panels on the right. Put your own in the plugins folder. <button class="link" data-act="plugins">Open plugins folder</button> · <button class="link" data-act="plugin-help">How to make a plugin</button></span>
@@ -89,5 +122,57 @@ export function openSettings(s: Settings, themes: Theme[], tex: TexInfo, api: Ap
   d.querySelector('[data-act=bug]')!.addEventListener('click', () => api.report?.('bug'))
   d.querySelector('[data-act=idea]')!.addEventListener('click', () => api.report?.('idea'))
   d.querySelector('[data-close]')!.addEventListener('click', () => d.close())
+  setupAiReviewers(d, api)
   d.showModal()
+}
+
+/** Settings → AI reviewers: the setup commands (from the main process) with Copy buttons, and the notes for reviewers. */
+function setupAiReviewers(d: HTMLDialogElement, api: Api): void {
+  const field = (k: string): HTMLElement => d.querySelector<HTMLElement>(`[data-mcp=${k}]`)!
+  const values: Record<string, string> = {}
+  if (api.changes) {
+    api
+      .changes('mcpInfo')
+      .then((info: McpInfo) => {
+        values.claude = info.claudeCode
+        values.desktop = info.desktopJson
+        field('claude').textContent = info.claudeCode
+        field('desktop').textContent = info.desktopJson
+        if (info.note) {
+          field('note').textContent = info.note
+          field('note').hidden = false
+        }
+      })
+      .catch(() => {
+        field('claude').textContent = 'Not available in this copy of OpenTex.'
+        field('desktop').textContent = ''
+      })
+  }
+  d.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const v = values[b.dataset.copy!]
+      if (!v) return
+      await navigator.clipboard.writeText(v).catch(() => {})
+      b.textContent = 'Copied'
+      setTimeout(() => (b.textContent = 'Copy'), 1500)
+    })
+  })
+  const guide = d.querySelector<HTMLButtonElement>('[data-act=guide]')!
+  guide.addEventListener('click', async () => {
+    const note = d.querySelector<HTMLElement>('[data-guide]')!
+    let r: { path: string; created: boolean }
+    try {
+      r = await api.changes!('guide')
+    } catch {
+      note.textContent = 'Open your paper’s folder first (File → Open Folder…); the notes are kept with the paper.'
+      return
+    }
+    if (api.openFile) {
+      d.close()
+      api.openFile(r.path)
+    } else {
+      await api.reveal?.(r.path)
+      note.textContent = `${r.created ? 'Created' : 'Shown'} ${r.path} in your paper’s folder. Open it in any text editor.`
+    }
+  })
 }

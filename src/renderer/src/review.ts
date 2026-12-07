@@ -12,7 +12,6 @@ import { EditorState, RangeSet, StateEffect, StateField, Transaction } from '@co
 import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 
 export const COMMENTS_FILE = 'comments.opentex.json'
-const CONTEXT = 40
 
 export interface Reply {
   author: string
@@ -48,74 +47,8 @@ export function newId(): string {
   return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
-/** Anchor data for the range from..to in text. */
-export function anchorAt(text: string, from: number, to: number): Pick<Thread, 'quote' | 'prefix' | 'suffix' | 'pos'> {
-  return { quote: text.slice(from, to), prefix: text.slice(Math.max(0, from - CONTEXT), from), suffix: text.slice(to, to + CONTEXT), pos: from }
-}
-
-/** How many characters agree, counting from the end (for text before) or the start (for text after). */
-function agreeEnd(a: string, b: string): number {
-  let n = 0
-  while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++
-  return n
-}
-function agreeStart(a: string, b: string): number {
-  let n = 0
-  while (n < a.length && n < b.length && a[n] === b[n]) n++
-  return n
-}
-
-function contextScore(text: string, from: number, to: number, t: Thread): number {
-  return agreeEnd(t.prefix, text.slice(Math.max(0, from - CONTEXT), from)) + agreeStart(t.suffix, text.slice(to, to + CONTEXT))
-}
-
-/** Find where a thread belongs in text, or null if it can't be found. */
-export function locate(text: string, t: Thread): { from: number; to: number } | null {
-  if (t.quote) {
-    // 1. Still exactly where it was.
-    if (text.startsWith(t.quote, t.pos)) return { from: t.pos, to: t.pos + t.quote.length }
-    // 2. The same text elsewhere: pick the copy whose surroundings match best (ties: closest to the old spot).
-    let best: { from: number; score: number } | null = null
-    let count = 0
-    for (let i = text.indexOf(t.quote); i >= 0 && count < 500; i = text.indexOf(t.quote, i + 1), count++) {
-      const score = contextScore(text, i, i + t.quote.length, t) * 1000 - Math.min(999, Math.abs(i - t.pos) / 100)
-      if (!best || score > best.score) best = { from: i, score }
-    }
-    // Short or very common quotes need some matching context to be trusted.
-    if (best && (count === 1 ? t.quote.trim().length >= 3 || best.score >= 6000 : best.score >= 6000)) return { from: best.from, to: best.from + t.quote.length }
-    // 3. Same words, different line breaks or spacing.
-    const words = t.quote.split(/\s+/).filter(Boolean)
-    if (words.length > 1) {
-      const re = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'g')
-      let m: RegExpExecArray | null
-      let bestRe: { from: number; to: number; score: number } | null = null
-      while ((m = re.exec(text))) {
-        const score = contextScore(text, m.index, m.index + m[0].length, t)
-        if (!bestRe || score > bestRe.score) bestRe = { from: m.index, to: m.index + m[0].length, score }
-      }
-      if (bestRe) return { from: bestRe.from, to: bestRe.to }
-    }
-    return null
-  }
-  // A comment at a single point: find the place where its before/after text meet.
-  const joined = t.prefix + t.suffix
-  if (joined.length >= 12) {
-    const i = text.indexOf(joined)
-    if (i >= 0) return { from: i + t.prefix.length, to: i + t.prefix.length }
-  }
-  for (const [needle, after] of [
-    [t.prefix.slice(-24), true],
-    [t.suffix.slice(0, 24), false]
-  ] as const) {
-    if (needle.trim().length < 10) continue
-    const i = text.indexOf(needle)
-    if (i >= 0) {
-      const at = after ? i + needle.length : i
-      return { from: at, to: at }
-    }
-  }
-  return null
-}
+// Anchoring is shared with suggested changes and the main process (src/shared/anchor.ts).
+export { anchorAt, locate } from '../../shared/anchor'
 
 // ---------- Editor highlights ----------
 

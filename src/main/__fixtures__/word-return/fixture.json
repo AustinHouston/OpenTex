@@ -1,0 +1,285 @@
+{
+ "note": "Made by make-fixtures.test.ts from paper.ts. Do not edit by hand.",
+ "record": {
+  "id": "wmxdr9lqlg25d",
+  "to": "Jane",
+  "date": "2026-12-07T21:01:25.459Z",
+  "file": "Timing Paper – for Jane.docx",
+  "mainFile": "main.tex",
+  "files": {
+   "main.tex": "\\documentclass{article}\n\\usepackage{amsmath}\n\\title{Timing Paper}\n\\author{Austin}\n\\begin{document}\n\\maketitle\n\n\\section{Introduction}\nThe cat sat on the mat.\nIt was \\emph{very} happy, see Fig.~\\ref{fig:a} and $x^2$.\nWe use 50\\% of the data \\& more.\n\nThis sentence will be deleted.\nThe final sentence stays.\n\\begin{equation}\n  E = mc^2 \\label{eq:e}\n\\end{equation}\nAfter the equation we continue.\\footnote{A footnote about cats.}\n\n\\input{sections/method}\n\n\\begin{figure}\n  \\centering\n  \\caption{A caption about cats.}\n  \\label{fig:a}\n\\end{figure}\nLast words of the paper.\n\\end{document}\n",
+   "sections/method.tex": "\\section{Method}\nWe measured the time of each run.\nResults were noisy but useful.\n"
+  },
+  "lines": {
+   "1": {
+    "file": "main.tex",
+    "at": 120
+   },
+   "2": {
+    "file": "main.tex",
+    "at": 134
+   },
+   "3": {
+    "file": "main.tex",
+    "at": 158
+   },
+   "4": {
+    "file": "main.tex",
+    "at": 216
+   },
+   "5": {
+    "file": "main.tex",
+    "at": 250
+   },
+   "6": {
+    "file": "main.tex",
+    "at": 281
+   },
+   "7": {
+    "file": "main.tex",
+    "at": 363
+   },
+   "8": {
+    "file": "sections/method.tex",
+    "at": 9
+   },
+   "9": {
+    "file": "sections/method.tex",
+    "at": 17
+   },
+   "10": {
+    "file": "sections/method.tex",
+    "at": 51
+   },
+   "11": {
+    "file": "main.tex",
+    "at": 493
+   },
+   "12": {
+    "file": "main.tex",
+    "at": 545
+   }
+  },
+  "comments": true
+ },
+ "sent": {
+  "lines": [
+   "Timing Paper",
+   "Austin",
+   "1 XQOTXL1QXIntroduction",
+   "XQOTXL2QXThe cat sat on the mat. XQOTXL3QXIt was very happy, see Fig. 1 and ⟪x^{2}⟫. XQOTXL4QXWe use 50% of the data & more.",
+   "XQOTXL5QXThis sentence will be deleted. XQOTXL6QXThe XQOTXK0QXfinal sentenceXQOTXZ0QX stays.",
+   "⟪E = mc^{2}\\quad\\quad(1)⟫",
+   "XQOTXL7QXAfter the equation we continue. A footnote about cats.  ",
+   "2 XQOTXL8QXMethod",
+   "XQOTXL9QXWe measured the time of each run. XQOTXL10QXResults were noisy but useful.",
+   ": XQOTXL11QXA caption about cats.",
+   "XQOTXL12QXLast words of the paper."
+  ],
+  "changes": [],
+  "comments": [
+   {
+    "text": "Is this needed?",
+    "id": "1",
+    "date": "2026-12-01T00:00:00Z",
+    "author": "Me"
+   }
+  ]
+ },
+ "back": {
+  "lines": [
+   "Timing Paper",
+   "Austin",
+   "1 XQOTXL1QXIntroduction",
+   "XQOTXL2QXThe cat sat on the XQOTXD0QXXQOTXI1QXrugXQOTXJ1QX. XQOTXL3QXIt was XQOTXK0QXXQOTXK1QXXQOTXD2QXXQOTXI3QXextremelyXQOTXJ3QX happyXQOTXZ0QXXQOTXZ1QX, see Fig. 1 and ⟪x^{2}⟫. XQOTXL4QXWe use 50% of the data & more.",
+   "XQOTXI4QXA brand new paragraph from Jane.XQOTXJ4QX",
+   "XQOTXL5QXXQOTXD5QXXQOTXL6QXThe XQOTXK2QXfinal sentenceXQOTXZ2QX stays.",
+   "⟪E = mc^{3}\\quad\\quad(1)⟫",
+   "XQOTXL7QXAfter the equation, we continue. A footnote about XQOTXD6QXXQOTXI7QXdogsXQOTXJ7QX.  ",
+   "2 XQOTXL8QXMethod",
+   "XQOTXL9QXWe measured the time of each run. XQOTXL10QXResults were XQOTXI8QXvery XQOTXJ8QXnoisy but useful.",
+   ": XQOTXL11QXA caption about XQOTXD9QXXQOTXI10QXdogsXQOTXJ10QX.",
+   "XQOTXL12QXLast words of the paper."
+  ],
+  "changes": [
+   {
+    "text": "mat",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "very",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "This sentence will be deleted. ",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "cats",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "cats",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   }
+  ],
+  "comments": [
+   {
+    "text": "Too informal?",
+    "author": "Jane Doe",
+    "date": "2026-12-04T10:05:00Z",
+    "id": "50"
+   },
+   {
+    "text": "Agreed, cut it.",
+    "author": "Bob Ray",
+    "date": "2026-12-04T11:00:00Z",
+    "id": "51"
+   },
+   {
+    "text": "Is this needed?",
+    "author": "Me",
+    "date": "2026-12-01T00:00:00Z",
+    "id": "1"
+   }
+  ]
+ },
+ "google": {
+  "lines": [
+   "Timing Paper",
+   "Austin",
+   "1 Introduction",
+   "The cat sat on the XQOTXD0QXXQOTXI1QXrugXQOTXJ1QX. It was XQOTXK0QXXQOTXK1QXXQOTXD2QXXQOTXI3QXextremelyXQOTXJ3QX happyXQOTXZ0QXXQOTXZ1QX, see Fig. 1 and ⟪x^{2}⟫. We use 50% of the data & more.",
+   "XQOTXI4QXA brand new paragraph from Jane.XQOTXJ4QX",
+   "XQOTXD5QXThe XQOTXK2QXfinal sentenceXQOTXZ2QX stays.",
+   "⟪E = mc^{3}\\quad\\quad(1)⟫",
+   "After the equation, we continue. A footnote about XQOTXD6QXXQOTXI7QXdogsXQOTXJ7QX.  ",
+   "2 Method",
+   "We measured the time of each run. Results were XQOTXI8QXvery XQOTXJ8QXnoisy but useful.",
+   ": A caption about XQOTXD9QXXQOTXI10QXdogsXQOTXJ10QX.",
+   "Last words of the paper."
+  ],
+  "changes": [
+   {
+    "text": "mat",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "very",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "This sentence will be deleted. ",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "cats",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "text": "cats",
+    "author": "Jane Doe",
+    "kind": "del",
+    "date": "2026-12-04T10:00:00Z"
+   },
+   {
+    "author": "Jane Doe",
+    "kind": "ins",
+    "date": "2026-12-04T10:00:00Z"
+   }
+  ],
+  "comments": [
+   {
+    "author": "Jane Doe",
+    "id": "50",
+    "text": "Too informal?",
+    "date": "2026-12-04T10:05:00Z"
+   },
+   {
+    "author": "Bob Ray",
+    "id": "51",
+    "text": "Agreed, cut it.",
+    "date": "2026-12-04T11:00:00Z"
+   },
+   {
+    "author": "Me",
+    "id": "1",
+    "text": "Is this needed?",
+    "date": "2026-12-01T00:00:00Z"
+   }
+  ]
+ }
+}

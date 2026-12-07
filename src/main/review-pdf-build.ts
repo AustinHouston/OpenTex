@@ -14,7 +14,8 @@ import { spawn } from 'child_process'
 import { constants as fsc, existsSync, promises as fs } from 'fs'
 import { tmpdir } from 'os'
 import { basename, delimiter, dirname, join, relative, resolve, sep } from 'path'
-import { diffLines, diffSeq, Run } from '../shared/history'
+import { diffLines, Run } from '../shared/history'
+import { TOKEN, wordParts } from '../shared/hunks'
 import type { Engine, TexInfo } from '../shared/types'
 import type { Project } from './project'
 import { compile } from './tex'
@@ -450,8 +451,6 @@ function lineStarts(s: string): number[] {
   return out
 }
 
-const TOKEN = /\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu
-
 /** Word-level change marks for one file: added text underlined, removed text struck through, and a
  *  "Changed here" spot for each change that can't be shown word by word. */
 function markChanges(old: string, cur: string, mask: Uint8Array): { points: Point[]; spans: Span[]; flagged: number[]; marked: boolean } {
@@ -482,31 +481,10 @@ function markChanges(old: string, cur: string, mask: Uint8Array): { points: Poin
     } else if (struck) bad = true
     if (leftover(t, 0, t.length, rs, false)) bad = true
   }
-  const ids = new Map<string, number>()
-  const id = (s: string): number => {
-    let v = ids.get(s)
-    if (v === undefined) ids.set(s, (v = ids.size))
-    return v
-  }
   const words = (oldLine: string, newLine: string, base: number): void => {
-    const ta = oldLine.match(TOKEN) ?? []
-    const tb = newLine.match(TOKEN) ?? []
-    // Word runs, then tidied the way a person would mark them: a rewritten phrase reads better as
-    // one struck-out phrase and one underlined phrase than as shreds around shared little words.
-    let parts = diffSeq(Int32Array.from(ta, id), Int32Array.from(tb, id), 300).map((r) => ({
-      kind: r.kind,
-      old: r.kind === 'ins' ? '' : ta.slice(r.a, r.a + r.n).join(''),
-      now: r.kind === 'del' ? '' : tb.slice(r.b, r.b + r.n).join('')
-    }))
-    const small = (s: string): boolean => s.trim().length <= 3 || (s.trim().split(/\s+/).length === 1 && s.trim().length <= 6)
-    for (let i = 1; i < parts.length - 1; i++) if (parts[i].kind === 'eq' && parts[i - 1].kind !== 'eq' && parts[i + 1].kind !== 'eq' && small(parts[i].now)) parts[i] = { ...parts[i], kind: 'ins' }
-    const merged: typeof parts = []
-    for (const p of parts) {
-      const last = merged[merged.length - 1]
-      if (last && last.kind !== 'eq' && p.kind !== 'eq') merged[merged.length - 1] = { kind: 'ins', old: last.old + p.old, now: last.now + p.now }
-      else merged.push(p)
-    }
-    parts = merged
+    // Word runs, then tidied the way a person would mark them (shared/hunks.ts): a rewritten phrase
+    // reads better as one struck-out phrase and one underlined phrase than as shreds around shared little words.
+    const parts = wordParts(oldLine, newLine, TOKEN, 300)
     let pos = base
     for (const p of parts) {
       if (p.kind !== 'eq') {
@@ -655,7 +633,7 @@ async function copyProject(root: string, dest: string, leaveOut: string[]): Prom
       const st = await fs.stat(src).catch(() => null)
       if (!st) return false
       if (st.isDirectory()) return !SKIP_DIRS.has(name) && !name.startsWith('.')
-      if (skip.has(resolve(src)) || BUILD.test(name) || name === 'comments.opentex.json') return false
+      if (skip.has(resolve(src)) || BUILD.test(name) || name === 'comments.opentex.json' || name === 'changes.opentex.json') return false
       if (name.startsWith('.') && name !== '.latexmkrc') return false
       return st.size <= MAX_COPY
     }

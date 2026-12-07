@@ -9,6 +9,7 @@ import { basename, delimiter, dirname, join } from 'path'
 import { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import { restructure } from './word-layout'
+import type { ReviewText } from './word-return'
 
 const isWin = process.platform === 'win32'
 const exe = isWin ? 'pandoc.exe' : 'pandoc'
@@ -240,5 +241,161 @@ export async function importWord(pandoc: string, docx: string, parent: string, k
     comments: lay.files.reduce((n, f) => n + (f.text.match(/^\s*%@comment\[/gm) ?? []).length, 0),
     images: figures.length,
     unsupportedImages: figures.filter((f) => /\.(emf|wmf)$/i.test(f)).map((f) => `figures/${f}`)
+  }
+}
+
+// ---------- Reading a returned copy (Send to Coworker) ----------
+// A Pandoc custom writer that turns a Word file into plain text for comparing a coworker's copy
+// with the one sent: one line per paragraph (and table cell). Tracked insertions are kept between
+// I/J markers and tracked deletions leave a D marker (each numbered into `changes`); comments leave
+// K (start) and Z (end) markers numbered into `comments`; math is ⟪its TeX⟫ and a picture ⟪img⟫.
+// OpenTex's line bookmarks reach it as XQOTXL<n>QX text (docx.ts: withLineMarkers).
+const REVIEW_WRITER = String.raw`
+local lines, cur, changes, comments, byId = {}, {}, {}, {}, {}
+local joinNext = false
+
+local function emit(s) cur[#cur + 1] = s end
+local function flush()
+  if joinNext then
+    joinNext = false
+    emit(' ')
+    return
+  end
+  local line = table.concat(cur):gsub('[\r\n]+', ' ')
+  cur = {}
+  if line:find('%S') then lines[#lines + 1] = line end
+end
+
+local function has(el, c) return el.classes ~= nil and el.classes:includes(c) end
+local function attr(el, k) return (el.attributes and el.attributes[k]) or '' end
+local inlines, blocks
+
+local function inline(el)
+  local t = el.t
+  if t == 'Str' then emit(el.text)
+  elseif t == 'Space' or t == 'SoftBreak' or t == 'LineBreak' then emit(' ')
+  elseif t == 'Code' then emit(el.text)
+  elseif t == 'Math' then emit('⟪' .. el.text:gsub('[\r\n]+', ' '):gsub('⟫', '') .. '⟫')
+  elseif t == 'RawInline' then -- nothing
+  elseif t == 'Image' then emit('⟪img⟫')
+  elseif t == 'Note' then emit(' ') blocks(el.content, true) emit(' ')
+  elseif t == 'Quoted' then
+    local q = el.quotetype == 'SingleQuote' and { '‘', '’' } or { '“', '”' }
+    emit(q[1]) inlines(el.content) emit(q[2])
+  elseif t == 'Span' then
+    if has(el, 'insertion') then
+      changes[#changes + 1] = { kind = 'ins', author = attr(el, 'author'), date = attr(el, 'date') }
+      local k = #changes - 1
+      emit('XQOTXI' .. k .. 'QX') inlines(el.content) emit('XQOTXJ' .. k .. 'QX')
+    elseif has(el, 'deletion') then
+      changes[#changes + 1] = { kind = 'del', author = attr(el, 'author'), date = attr(el, 'date'), text = pandoc.utils.stringify(el.content) }
+      emit('XQOTXD' .. (#changes - 1) .. 'QX')
+    elseif has(el, 'paragraph-insertion') then -- the paragraph is already split
+    elseif has(el, 'paragraph-deletion') then joinNext = true
+    elseif has(el, 'comment-start') then
+      local id = attr(el, 'comment-id')
+      if id == '' then id = el.identifier end
+      comments[#comments + 1] = { id = id, author = attr(el, 'author'), date = attr(el, 'date'), text = pandoc.utils.stringify(el.content) }
+      byId[id] = #comments - 1
+      emit('XQOTXK' .. (#comments - 1) .. 'QX')
+    elseif has(el, 'comment-end') then
+      local id = attr(el, 'comment-id')
+      if id == '' then id = el.identifier end
+      if byId[id] then emit('XQOTXZ' .. byId[id] .. 'QX') end
+      inlines(el.content) -- a reply's end can sit inside its parent's
+    else inlines(el.content) end
+  elseif el.content then inlines(el.content)
+  end
+end
+
+inlines = function(list) for _, el in ipairs(list) do inline(el) end end
+
+local function rows(list)
+  for _, row in ipairs(list or {}) do
+    for _, cell in ipairs(row.cells) do blocks(cell.contents) end
+  end
+end
+
+local function block(b, inNote)
+  local t = b.t
+  local function stop() if not inNote then flush() end end
+  if t == 'Para' or t == 'Plain' or t == 'Header' then inlines(b.content) stop()
+  elseif t == 'LineBlock' then for _, l in ipairs(b.content) do inlines(l) emit(' ') end stop()
+  elseif t == 'CodeBlock' then emit(b.text) stop()
+  elseif t == 'BlockQuote' or t == 'Div' then blocks(b.content, inNote)
+  elseif t == 'BulletList' or t == 'OrderedList' then for _, item in ipairs(b.content) do blocks(item, inNote) end
+  elseif t == 'DefinitionList' then
+    for _, item in ipairs(b.content) do
+      inlines(item[1]) stop()
+      for _, def in ipairs(item[2]) do blocks(def, inNote) end
+    end
+  elseif t == 'Figure' then blocks(b.content, inNote) blocks(b.caption.long or {}, inNote)
+  elseif t == 'Table' then
+    blocks(b.caption.long or {}, inNote)
+    rows(b.head and b.head.rows)
+    for _, body in ipairs(b.bodies or {}) do rows(body.head) rows(body.body) end
+    rows(b.foot and b.foot.rows)
+  end
+  if inNote then emit(' ') end
+end
+
+blocks = function(list, inNote) for _, b in ipairs(list) do block(b, inNote) end end
+
+-- The title, authors, date and abstract, which Pandoc's Word reader keeps as metadata.
+local function meta(v)
+  local ty = pandoc.utils.type(v)
+  if ty == 'Inlines' then inlines(v) flush()
+  elseif ty == 'Blocks' then blocks(v)
+  elseif ty == 'List' then for _, x in ipairs(v) do meta(x) end
+  elseif ty == 'string' then emit(v) flush()
+  end
+end
+
+local function json(v)
+  local t = type(v)
+  if t == 'string' then
+    return '"' .. v:gsub('[%c"\\]', function(c)
+      if c == '"' then return '\\"' elseif c == '\\' then return '\\\\' elseif c == '\n' then return '\\n' elseif c == '\t' then return '\\t' end
+      return string.format('\\u%04x', c:byte())
+    end) .. '"'
+  elseif t == 'number' then return tostring(v)
+  elseif t == 'boolean' then return v and 'true' or 'false'
+  elseif t == 'table' then
+    if #v > 0 or next(v) == nil then
+      local parts = {}
+      for i = 1, #v do parts[i] = json(v[i]) end
+      return '[' .. table.concat(parts, ',') .. ']'
+    end
+    local parts = {}
+    for k, x in pairs(v) do parts[#parts + 1] = json(tostring(k)) .. ':' .. json(x) end
+    return '{' .. table.concat(parts, ',') .. '}'
+  end
+  return 'null'
+end
+
+function Writer(doc, opts)
+  for _, key in ipairs({ 'title', 'subtitle', 'author', 'date', 'abstract' }) do
+    if doc.meta[key] then meta(doc.meta[key]) end
+  end
+  blocks(doc.blocks)
+  joinNext = false
+  flush()
+  return json({ lines = lines, changes = changes, comments = comments })
+end
+`
+
+/** A Word file as review text (see REVIEW_WRITER). The file should already have its line bookmarks turned into markers. */
+export async function convertForReview(pandoc: string, docx: string, workDir: string): Promise<{ ok: true; doc: ReviewText } | { ok: false; log: string }> {
+  const writer = join(workDir, 'opentex-review.lua')
+  if (!existsSync(writer)) await fs.writeFile(writer, REVIEW_WRITER)
+  const out = join(workDir, `${basename(docx)}.json`)
+  const r = await run(pandoc, [docx, '-f', 'docx', '--track-changes=all', '-t', writer, '-o', out], workDir)
+  const text = r.code === 0 ? await fs.readFile(out, 'utf8').catch(() => '') : ''
+  try {
+    const d = JSON.parse(text) as Partial<ReviewText>
+    const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+    return { ok: true, doc: { lines: list<string>(d.lines).map(String), changes: list(d.changes), comments: list(d.comments) } }
+  } catch {
+    return { ok: false, log: r.out || 'Pandoc produced nothing.' }
   }
 }

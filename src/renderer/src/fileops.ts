@@ -5,7 +5,7 @@
 import './fileops.css'
 import type { TreeNode } from '../../shared/types'
 import { allFiles } from './filetree'
-import { ask, contextMenu, promptText } from './ui'
+import { ask, contextMenu, promptText, whenClosed } from './ui'
 import { AppHost, editOpenFile, editText, esc, liveText } from './apphost'
 import { findReferences, mapPath, Move, RefEdit } from './references'
 
@@ -244,7 +244,7 @@ export class FileOps {
     const choice = await new Promise<number>((resolve) => {
       let r = -1
       d.querySelectorAll<HTMLButtonElement>('button[data-i]').forEach((b) => b.addEventListener('click', () => ((r = Number(b.dataset.i)), d.close())))
-      d.addEventListener('close', () => resolve(r), { once: true })
+      whenClosed(d, () => resolve(r))
       d.showModal()
       d.querySelector<HTMLButtonElement>('button.primary')?.focus()
     })

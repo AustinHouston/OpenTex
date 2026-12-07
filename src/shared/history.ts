@@ -8,7 +8,7 @@ export const HISTORY_EXT = /\.(tex|bib|sty|cls|txt|md)$/i
  * something else (outside), the text just before a Design change or a restore, or how the file was
  * when OpenTex first saw it (open).
  */
-export type VersionSource = 'save' | 'auto' | 'outside' | 'design' | 'restore' | 'open'
+export type VersionSource = 'save' | 'auto' | 'outside' | 'design' | 'restore' | 'open' | 'review'
 
 export interface Version {
   t: number // when (ms)
@@ -16,7 +16,7 @@ export interface Version {
   hash: string // sha1 of the text; the text is stored once per hash
   size: number // characters
   first?: number // automatic saves made in quick succession share one version; when the run started
-  before?: 'design' | 'restore' // this text was also what OpenTex replaced in a Design change or a restore
+  before?: 'design' | 'restore' | 'review' // this text was also what OpenTex replaced in a Design change, a restore or accepting suggested changes
 }
 
 export interface ChangedFile {

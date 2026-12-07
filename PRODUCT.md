@@ -50,6 +50,7 @@ Capabilities in the shipped app (v0.4.2), per README.md:
 - Errors and warnings explained in plain English with one-click fixes.
 - A ribbon with File, Insert, Design, Citations and Review tabs, a Settings button styled as a tab, and a Help menu and collapse chevron at the right end (plugins are switched in Settings → Plugins). Design switches the whole paper among Article, Nature-, Science-, Physical Review-style, IEEE and Review draft presets and keeps the user's own setup as Custom.
 - A free layout: panels (Project, Files, PDF, Comments, Outline, Search, Problems, plugin panels) can be split, swapped, resized, collapsed and hidden, with several file windows.
+- Word-style suggested changes: Send to Coworker makes a Word copy with Track Changes on; the returned file's edits become suggested changes in the LaTeX source, accepted or rejected one by one in the Changes panel and inline (Word's markup modes, per-person colours, conflicts and unplaced changes shown, Undo). Coworkers who have OpenTex get an OpenTex review copy (a `.opentex` file) instead: their edits are tracked in the editor, Send Back returns them, and the reply is compared on the LaTeX source. AI reviewers make the same suggestions through a built-in stdio MCP server that never edits `.tex` files.
 - Word-style comments, file management with reference updates, Find in Project, an outline with word counts, pasting pictures and spreadsheet cells, history and Changes Since, focus mode, 12 themes plus user themes, interface zoom.
 - Plugins as sandboxed web pages that get only the OpenTex SDK (theme, context, activity, storage, notify).
 - One-click TinyTeX install and on-demand package install; Pandoc download on first Word import.
@@ -60,7 +61,7 @@ Current behavior worth keeping in mind (documented, but the user has not declare
 - Bug reports and update checks send no names, file paths or paper text. Updates are announced, never installed automatically.
 - `.tex` files are only written by Save or Autosave; previews, review PDFs and exports work on temporary copies.
 
-Terminology used in the product: *project folder*, *main file*, *Compile*, *live preview*, *ribbon*, *panel*, *file window*, *Design* presets, *Review PDF*, *focus mode*, *plugin*.
+Terminology used in the product: *project folder*, *main file*, *Compile*, *live preview*, *ribbon*, *panel*, *file window*, *Design* presets, *Review PDF*, *focus mode*, *plugin*, *Send to Coworker*, *review copy*, *Send Back*, *suggested change*, *Changes panel*, *Markup* (All Markup, Simple Markup, No Markup, With Suggestions), *AI reviewer*.
 
 Undecided: no accessibility standard, copy rules or other binding constraints were set during init.
 

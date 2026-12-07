@@ -1,0 +1,22 @@
+/* Settings → AI reviewers (settings-ui.ts): the setup commands, each with a Copy button. */
+.settings .ai-code { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.settings .ai-code code,
+.settings .ai-code pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  font: 11px/1.5 var(--editor-font);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  white-space: pre;
+  overflow-x: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.settings .ai-code pre { max-height: 140px; overflow-y: auto; }
+.settings .ai-code button.link { flex: none; }
+.settings .ai-lead { margin-top: 0; }
+.settings .note code { font-size: 10.5px; }

@@ -14,6 +14,10 @@ import { editMenu, registerFileOpsIpc } from './fileops'
 import { registerPasteIpc } from './paste'
 import { registerWordExportIpc } from './word-export'
 import { registerReviewPdfIpc } from './review-pdf'
+import { registerChangesIpc } from './changes'
+import { registerReviewWordIpc } from './review-word'
+import { registerReviewReturnIpc } from './review-return'
+import { registerReviewPackageIpc } from './review-package'
 import { checkForUpdatesInBackground, registerUpdateIpc } from './updates'
 import { registerDoiIpc } from './doi'
 import { registerFeedbackIpc } from './feedback'
@@ -226,6 +230,15 @@ async function buildMenu(): Promise<void> {
         { label: 'Add Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => send('add-comment') },
         { label: 'Show Comments', click: () => send('show-comments') },
         { type: 'separator' },
+        { label: 'Send to Coworker…', click: () => send('send-coworker') },
+        { label: 'Open a Returned File…', click: () => send('open-returned') },
+        { label: 'Send Back…', click: () => send('send-back') },
+        { label: 'Show Suggested Changes', click: () => send('show-changes') },
+        { label: 'Next Change', accelerator: 'CmdOrCtrl+Alt+]', click: () => send('next-change') },
+        { label: 'Previous Change', accelerator: 'CmdOrCtrl+Alt+[', click: () => send('prev-change') },
+        { label: 'Accept Change', accelerator: 'CmdOrCtrl+Alt+Return', registerAccelerator: false, click: () => send('accept-change') },
+        { label: 'Reject Change', accelerator: 'CmdOrCtrl+Alt+Backspace', registerAccelerator: false, click: () => send('reject-change') },
+        { type: 'separator' },
         { label: 'Show Source Line in PDF', accelerator: 'CmdOrCtrl+J', click: () => send('sync-forward') }
       ]
     },
@@ -434,6 +447,8 @@ function registerIpc(): void {
     return r.canceled ? null : (r.filePaths[0] ?? null)
   })
   ipcMain.handle('folder:choose', async (e, title: string, defaultPath?: string) => {
+    // OPENTEX_TEST_FOLDER answers the folder dialog in automated tests only.
+    if (process.env.OPENTEX_TEST_FOLDER) return process.env.OPENTEX_TEST_FOLDER
     const r = await dialog.showOpenDialog(winOf(e), { title, defaultPath, properties: ['openDirectory', 'createDirectory'] })
     return r.canceled ? null : (r.filePaths[0] ?? null)
   })
@@ -483,8 +498,39 @@ function registerIpc(): void {
 // (Installed copies only, so a development build can run next to the installed app.)
 const firstCopy = !app.isPackaged || app.requestSingleInstanceLock()
 if (!firstCopy) app.quit()
-app.on('second-instance', () => {
-  if (app.isReady()) createWindow()
+
+// OpenTex review copies (.opentex files) opened from Finder or Explorer (a double-click, or a drop on
+// the Dock icon) go to a window's page as 'open-package', which opens it or reads it as a reply.
+// Paths that arrive before OpenTex is ready wait for the first window.
+const pendingPackages: string[] = []
+const packageArgs = (argv: string[]): string[] => argv.filter((a) => /\.opentex$/i.test(a) && !a.startsWith('-') && existsSync(a))
+function openPackage(path: string): void {
+  if (!app.isReady()) {
+    pendingPackages.push(path)
+    return
+  }
+  const w = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? createWindow()
+  if (w.isMinimized()) w.restore()
+  w.focus()
+  const ctx = windows.get(w.webContents.id)
+  const go = (): void => {
+    if (!w.isDestroyed()) w.webContents.send('open-package', path)
+  }
+  if (!ctx || ctx.ready) go()
+  else ctx.queue.push(go)
+}
+app.on('open-file', (e, path) => {
+  if (!/\.opentex$/i.test(path)) return
+  e.preventDefault()
+  openPackage(path)
+})
+pendingPackages.push(...packageArgs(process.argv.slice(1))) // Windows: the file is on the command line
+
+app.on('second-instance', (_e, argv) => {
+  if (!app.isReady()) return
+  const packages = packageArgs(argv.slice(1))
+  if (packages.length) for (const p of packages) openPackage(p)
+  else createWindow()
 })
 
 app.whenReady().then(async () => {
@@ -504,12 +550,17 @@ app.whenReady().then(async () => {
   registerPasteIpc(need)
   registerWordExportIpc(need)
   registerReviewPdfIpc(need)
+  registerChangesIpc(need)
+  registerReviewWordIpc(need)
+  registerReviewReturnIpc(need)
+  registerReviewPackageIpc(need)
   registerUpdateIpc()
   registerDoiIpc()
   registerFeedbackIpc()
   registerLivePreviewIpc(need)
   await buildMenu()
   createWindow()
+  for (const p of pendingPackages.splice(0)) openPackage(p)
   void checkForUpdatesInBackground()
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
 })

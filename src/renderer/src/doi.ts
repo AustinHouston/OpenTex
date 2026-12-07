@@ -6,7 +6,7 @@ import type { EditorView } from '@codemirror/view'
 import type { ProjectInfo } from '../../shared/types'
 import { allFiles } from './filetree'
 import { makeKey, mergeIntoBib, parseBibtex, Ref } from './refs-import'
-import { ask } from './ui'
+import { ask, whenClosed } from './ui'
 
 type LookUpResult = { ok: true; bibtex: string; source: string } | { ok: false; reason: 'not-found' | 'network' | 'no-bibtex' | 'bad-reply'; detail?: string }
 
@@ -458,7 +458,7 @@ export function setupDoi(host: DoiHost): DoiTool {
         resolve(true)
         d.close()
       }
-      d.addEventListener('close', () => resolve(false), { once: true })
+      whenClosed(d, () => resolve(false))
     })
     render()
     d.showModal()

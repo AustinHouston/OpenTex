@@ -36,7 +36,7 @@ export class Project {
       if (e.isDirectory()) {
         if (IGNORED_DIRS.has(e.name)) continue
         nodes.push({ name: e.name, path: this.rel(full), dir: true, children: await this.tree(full, depth + 1) })
-      } else if (!BUILD_EXT.test(e.name) && e.name !== 'comments.opentex.json') {
+      } else if (!BUILD_EXT.test(e.name) && e.name !== 'comments.opentex.json' && e.name !== 'changes.opentex.json') {
         nodes.push({ name: e.name, path: this.rel(full), dir: false })
       }
     }
@@ -89,7 +89,8 @@ export class Project {
       this.watcher = watch(this.root, { recursive: true }, (_evt, filename) => {
         if (!filename) return
         const rel = filename.toString().split(sep).join('/')
-        if (rel.split('/').some((p) => IGNORED_DIRS.has(p))) return
+        // .opentex/ is OpenTex's own, except the inbox, where AI reviewers (the MCP server) drop suggested changes.
+        if (!rel.startsWith('.opentex/inbox/') && rel.split('/').some((p) => IGNORED_DIRS.has(p))) return
         pending.add(rel)
         if (timer) clearTimeout(timer)
         timer = setTimeout(() => {

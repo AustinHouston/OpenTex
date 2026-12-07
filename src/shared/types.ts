@@ -30,6 +30,10 @@ export interface Settings {
   layout?: unknown // panel arrangement, see renderer/src/layout.ts
   /** Each project's own window setup, keyed by its folder (renderer/src/main.ts: Workspace). Kept here, not in the project, so co-authors aren't affected. */
   workspaces?: Record<string, unknown>
+  /** Names you've sent a Word copy to (Send to Coworker), most recent first. */
+  coworkers: string[]
+  /** How each coworker gets the paper: a Word file, or an OpenTex review copy (they have OpenTex). */
+  coworkerApps?: Record<string, 'word' | 'opentex'>
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,7 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSave: true,
   checkForUpdates: true,
   lastUpdateCheck: 0,
-  skippedVersion: ''
+  skippedVersion: '',
+  coworkers: []
 }
 
 /** Stored in <project>/.opentex/project.json so collaborators share it. */

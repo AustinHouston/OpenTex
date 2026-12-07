@@ -15,6 +15,7 @@ export interface RibbonHost {
   // Menus get the tile that opened them, for aria-expanded and to hand the keyboard focus back on Escape.
   recentMenu: (x: number, y: number, opener: HTMLElement) => void // Open Folder…, the recent folders, Example Paper, Close Folder
   bibMenu: (x: number, y: number, opener: HTMLElement) => void // open the project's .bib file (choose one if there are several)
+  reviewMenu: (kind: 'markup' | 'accept' | 'reject', x: number, y: number, opener: HTMLElement) => void // suggested changes: display mode, accept / reject this one or all
   view: () => EditorView | null // null when no .tex file is open
   notice: (msg: string) => void
   design: () => { current: string | null; hasCustom: boolean } // current is null when there's no main file
@@ -45,7 +46,16 @@ const ICON = {
   issues: I('<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="1.2"/>'),
   collapse: I('<path d="M6 12.5l4-4 4 4"/>'),
   expand: I('<path d="M6 8l4 4 4-4"/>'),
-  changes: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M10 6.5v4M8 8.5h4M8 13.5h4"/>')
+  changes: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M10 6.5v4M8 8.5h4M8 13.5h4"/>'),
+  // Suggested changes
+  send: I('<path d="M2.5 9.5l14.5-6-5 14-2.5-6z"/><path d="M9.5 11.5L17 3.5"/>'),
+  returned: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M12.5 13.5h-5V9M7.5 13.5l4.5-4.5"/>'),
+  tracked: I('<path d="M3.5 4.5v11"/><path d="M6.5 6.5h10M6.5 10h7M6.5 13.5h9"/><path d="M8.5 10h3" stroke-width="2.4"/>'),
+  markup: I('<path d="M3 6.5h9"/><path d="M3 10.5h5.5M11 10.5h6M3 14.5h14"/><path d="M14 4l3 3"/><path d="M11 15.5l2-.5 4.5-4.5-1.5-1.5L11.5 13.5z"/>'),
+  accept: I('<circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.4-4.6"/>'),
+  reject: I('<circle cx="10" cy="10" r="7"/><path d="M7.5 7.5l5 5M12.5 7.5l-5 5"/>'),
+  prev: I('<path d="M10 16V4M5 9l5-5 5 5"/>'),
+  next: I('<path d="M10 4v12M5 11l5 5 5-5"/>')
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -205,6 +215,7 @@ export class Ribbon {
       <div class="rb-group">
         ${btn('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project')}
         ${btn('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal')}
+        ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
         ${btn('data-run="settings"', ICON.settings, 'Settings', 'Themes, editor, compiling and plugins (Ctrl/Cmd+,)')}
@@ -240,6 +251,19 @@ export class Ribbon {
     if (el.childElementCount) return
     el.innerHTML = `
       <div class="rb-group">
+        ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
+        ${btn('data-run="send-back"', ICON.send, 'Send Back', 'This is a review copy of someone else’s paper: send your changes and comments back to them')}
+        ${btn('data-run="open-returned"', ICON.returned, 'Open Returned File', 'Bring in a Word file or OpenTex file a coworker sent back (you can also drag it onto the window)')}
+        ${btn('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the suggested changes from coworkers and AI reviewers')}
+      </div><div class="rb-sep"></div>
+      <div class="rb-group">
+        ${btn('data-menu="markup"', ICON.markup, 'Markup', 'How suggested changes show in the editor: all markup, change bars only, none, or a preview with them applied', true)}
+        ${btn('data-menu="accept"', ICON.accept, 'Accept', 'Accept this change (Ctrl/Cmd+Alt+Return), all changes, or all from one person', true)}
+        ${btn('data-menu="reject"', ICON.reject, 'Reject', 'Reject this change (Ctrl/Cmd+Alt+Backspace), all changes, or all from one person', true)}
+        ${btn('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change')}
+        ${btn('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change')}
+      </div><div class="rb-sep"></div>
+      <div class="rb-group">
         ${btn('data-run="add-comment"', ICON.comment, 'Add Comment', 'Comment on the selected text (Ctrl/Cmd+Shift+M)')}
         ${btn('data-run="toggle-comments"', ICON.comments, 'Comments', 'Show or hide the Comments panel')}
       </div><div class="rb-sep"></div>
@@ -250,9 +274,14 @@ export class Ribbon {
         ${btn('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project')}
         ${btn('data-run="changes-since"', ICON.changes, 'Changes Since…', 'Everything that changed in the project since a day or version you choose')}
       </div>`
-    this.wire(el)
-    // main.ts keeps this in step with the Comments panel from here on.
+    this.wire(el, {
+      markup: (x, y, b) => this.host.reviewMenu('markup', x, y, b),
+      accept: (x, y, b) => this.host.reviewMenu('accept', x, y, b),
+      reject: (x, y, b) => this.host.reviewMenu('reject', x, y, b)
+    })
+    // main.ts keeps these in step with the Comments and Changes panels from here on.
     el.querySelector('[data-run=toggle-comments]')!.setAttribute('aria-pressed', String(!document.body.classList.contains('comments-off')))
+    el.querySelector('[data-run=toggle-changes]')!.setAttribute('aria-pressed', String(document.body.classList.contains('changes-shown')))
   }
 
   renderDesign(): void {

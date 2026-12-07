@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OpenTex: LaTeX has never been easier</title>
-    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for scientists, for Mac and Windows. Simple, shareable comments, local files, Word import and export." />
+    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for scientists, for Mac and Windows. Simple, shareable comments, Word-style track changes, AI reviewers, local files, Word import and export." />
     <meta property="og:title" content="OpenTex: LaTeX has never been easier" />
     <meta property="og:description" content="A free, open-source LaTeX editor for scientists. Mac and Windows." />
     <meta property="og:image" content="https://austinhouston.github.io/OpenTex/img/app.jpg" />
@@ -37,7 +37,7 @@
           <img class="hero-icon" src="img/icon-512.png" alt="OpenTex icon" width="148" height="148" />
           <p class="eyebrow">OpenTex &middot; free &amp; open source</p>
           <h1>LaTeX has never been <em>easier</em></h1>
-          <p class="lede">A simple LaTeX editor for scientists. Write, compile, comment and share, with your files staying on your own computer. For Mac and Windows.</p>
+          <p class="lede">A simple LaTeX editor for scientists. Write, compile, review and share, with your files staying on your own computer. For Mac and Windows.</p>
 
           <div class="cta">
             <a class="btn dl-main" href="https://github.com/AustinHouston/OpenTex/releases/latest">
@@ -45,7 +45,7 @@
               <span>Download OpenTex</span>
             </a>
             <div class="alt dl-alt"></div>
-            <p class="cta-version">Version 0.5.0 &middot; <a href="https://github.com/AustinHouston/OpenTex/releases/tag/v0.5.0">What’s new</a></p>
+            <p class="cta-version">Version 0.5.2 &middot; New: <a href="#review">track changes and AI reviewers</a></p>
             <p class="cta-note">No administrator rights needed. No TeX yet? OpenTex offers to install a small one (TinyTeX) for you on first launch.</p>
           </div>
 
@@ -75,14 +75,14 @@
             <div class="why-item">
               <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="8" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 14.3c.9-.8 1.9-1.3 3-1.3 2.3 0 4.1 1.6 4.6 4.5"/></svg></span>
               <h3>Shareable</h3>
-              <p>Comments and reference libraries are easily shared with collaborators.</p>
-              <p class="sub">Everything lives in the project folder, so it travels with it.</p>
+              <p>Send your paper out for review, and accept or reject each change that comes back.</p>
+              <p class="sub">Comments, changes and references live in the project folder, so they travel with it.</p>
             </div>
             <div class="why-item">
               <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M2 19.5h20M10 15.5l-.5 4M14 15.5l.5 4"/><path d="M9 9.5h6M9 12h4"/></svg></span>
               <h3>Local</h3>
               <p>Own your files.</p>
-              <p class="sub">Plain files on your computer, friendly to the AI agents of your choice.</p>
+              <p class="sub">Plain files on your computer. The AI apps of your choice can review your paper and suggest changes.</p>
             </div>
             <div class="why-item">
               <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span>
@@ -94,7 +94,7 @@
               <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l4 4V21a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 21V3a.5.5 0 0 1 .5-.5z"/><path d="M14 2.5V7h4"/><path d="M9 11.5l1.2 5 1.8-3.6 1.8 3.6 1.2-5"/></svg></span>
               <h3>Word import/export</h3>
               <p>Drag and drop your Word .docx and EndNote library. Export back to Word for co-authors.</p>
-              <p class="sub">Equations, figures and comments come along both ways.</p>
+              <p class="sub">Equations, figures and comments come along both ways, and a co-author’s tracked changes come back as suggestions.</p>
             </div>
           </div>
         </div>
@@ -173,6 +173,42 @@
               <p class="muted">Your .tex stays clean: comments are kept in a small file in the project folder, so they travel with it over email, Dropbox or git, and never appear in the PDF. If a collaborator edits the text in another editor, OpenTex finds each comment’s place again, and anything it can’t place gets a one-click Re-link.</p>
             </div>
             <div class="shot"><img src="img/comments.jpg" width="1400" height="868" loading="lazy" alt="Commented text highlighted in the source, with the comment in the Comments panel: Reply, Resolve, Re-link and Delete." /></div>
+          </div>
+
+          <!-- Track changes -->
+          <div class="row flip" id="review">
+            <div class="text">
+              <span class="tag">Review</span>
+              <h3>Track changes, like Word</h3>
+              <p>Choose <b>Send to Coworker</b>. Your co-author gets an ordinary Word file with Track Changes already on, edits it in Word and sends it back. Drop it on OpenTex and each change shows up in your LaTeX, struck through and underlined in their colour, with <b>Accept</b> and <b>Reject</b>.</p>
+              <p class="muted">Co-authors who have OpenTex get a review copy instead, and send it back with one click. Your .tex files only change when you accept, and Undo takes any change back. If you’ve edited the same sentence since, you see both versions and choose.</p>
+            </div>
+            <div class="shot"><img src="img/changes.jpg" width="1400" height="868" loading="lazy" alt="Changes from a co-author and from an AI reviewer, struck through and underlined in the LaTeX source, with Accept and Reject on each card in the Changes panel." /></div>
+          </div>
+
+          <!-- AI reviewers -->
+          <div class="row">
+            <div class="text">
+              <span class="tag">AI review</span>
+              <h3>AI reviewers that suggest, never edit</h3>
+              <p>Claude Code, Claude Desktop and other AI apps connect to OpenTex through its small built-in MCP server. They read your paper and suggest edits and comments, which arrive in the same Changes panel, marked <b>AI</b>, each with its reason.</p>
+              <p class="muted">Ready-made reviews: a referee report, a copy edit, consistency, clarity, abstract and title, and fit for a chosen journal. A reviewer can see which of its changes you accepted or rejected, and why. Set it up in <b>Settings&nbsp;→&nbsp;AI reviewers</b>.</p>
+            </div>
+            <div class="shot ai" aria-label="Example: an AI app running OpenTex’s copy edit, and one of its suggestions in OpenTex">
+<pre class="code ai-term"><span class="k">~/papers/example-paper $</span> claude
+<span class="ai-you">&gt; /mcp__opentex__copy_edit</span>
+<span class="ai-tool">● opentex · read_paper</span>
+<span class="ai-tool">● opentex · suggest_edit</span>  <span class="k">introduction.tex:7</span>
+<span class="ai-tool">● opentex · suggest_edit</span>  <span class="k">introduction.tex:14</span>
+<span class="ai-tool">● opentex · submit_review</span> <span class="k">“Copy edit of the introduction”</span>
+Two small wording changes are waiting in OpenTex.</pre>
+              <div class="sg-card">
+                <div class="sg-head"><b>Claude</b><span class="sg-badge">AI</span><span class="sg-where">introduction.tex:7</span></div>
+                <div class="sg-text"><span class="sg-del">They will render together normally in the PDF.</span> <span class="sg-ins">In the PDF they run together as one paragraph.</span></div>
+                <p class="sg-note">Says what actually happens, and drops “normally”.</p>
+                <div class="sg-acts"><span>Accept</span><span>Reject</span><span>Reply</span></div>
+              </div>
+            </div>
           </div>
 
           <!-- SyncTeX -->

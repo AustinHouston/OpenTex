@@ -28,6 +28,10 @@ export interface Settings {
   lastUpdateCheck: number // ms since 1970
   skippedVersion: string // "Skip this version" on the update notice
   layout?: unknown // panel arrangement, see renderer/src/layout.ts
+  /** Layouts saved by name from the panels menu (Save Layout…), oldest first. */
+  savedLayouts?: { name: string; layout: unknown }[]
+  /** The saved layout Reset Layout returns to; '' or missing is the standard one. */
+  layoutTarget?: string
   /** Each project's own window setup, keyed by its folder (renderer/src/main.ts: Workspace). Kept here, not in the project, so co-authors aren't affected. */
   workspaces?: Record<string, unknown>
   /** Names you've sent a Word copy to (Send to Coworker), most recent first. */

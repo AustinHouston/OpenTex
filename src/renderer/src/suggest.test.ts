@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
 import { history, redo, undo } from '@codemirror/commands'
-import { acceptSpec, nextSuggestion, PlacedSuggestion, setSuggestions, statusSpec, suggestCore, suggestionAt, suggestionsIn } from './suggest'
+import { acceptSpec, currentMarkup, nextSuggestion, PlacedSuggestion, setSuggestions, setSuggestionsShown, statusSpec, suggestCore, suggestField, suggestionAt, suggestionsIn } from './suggest'
 
 const DOC = 'The cat sat on the mat. It was very happy there.'
 
@@ -158,5 +158,23 @@ describe('moving between suggestions', () => {
     expect(suggestionAt(ed.state, DOC.indexOf('happy') + 1)?.id).toBe('b') // the smaller one
     expect(suggestionAt(ed.state, DOC.indexOf('very'))?.id).toBe('a')
     expect(suggestionAt(ed.state, 0)).toBeNull()
+  })
+})
+
+describe('the Changes panel decides whether the marks show', () => {
+  it('draws nothing while the panel is closed, and the chosen markup again once it opens', () => {
+    try {
+      setSuggestionsShown(false)
+      const hidden = editor([sug('a', 'very happy', 'glad')]).state.field(suggestField)
+      expect(hidden.mode).toBe('none')
+      expect(hidden.deco.size).toBe(0)
+      expect(hidden.bars.size).toBe(0)
+      setSuggestionsShown(true)
+      const shown = editor([sug('a', 'very happy', 'glad')]).state.field(suggestField)
+      expect(shown.mode).toBe(currentMarkup())
+      expect(shown.deco.size).toBeGreaterThan(0)
+    } finally {
+      setSuggestionsShown(true)
+    }
   })
 })

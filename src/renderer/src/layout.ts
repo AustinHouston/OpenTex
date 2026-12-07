@@ -499,6 +499,13 @@ export class Layout {
     this.commit()
   }
 
+  /** Put a whole arrangement in place (a saved layout). Panels it doesn't know start hidden. */
+  apply(state: LayoutState): void {
+    this.state = state
+    for (const id of this.panels.keys()) if (!this.knows(id)) this.state.hidden[id] = null
+    this.commit()
+  }
+
   reset(): void {
     this.measure()
     this.state = defaultState(this.size.w)

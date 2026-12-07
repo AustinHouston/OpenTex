@@ -144,6 +144,7 @@ components:
     textColor: "{colors.text}"
     rounded: "{rounded.dialog}"
   panel-head:
+    backgroundColor: "color-mix(in srgb, {colors.text} 7%, {colors.panel})"
     textColor: "{colors.muted}"
     typography: "{typography.label}"
     height: "32px"
@@ -202,6 +203,7 @@ Mixed in `styles.css` from each theme's own keys, so they resolve per theme:
 - `--ui-label` (text 60% / muted): tab labels, Help and other words on chrome; passes 4.5:1 on panel.
 - `--ui-icon` (text 25% / muted): toolbar and ribbon icons and carets at rest; quiet, but 3:1 on panel and bg.
 - `--on-fill` (accent 14% on bg) and `--on-fill-chrome` (accent 14% on panel): the "on" tint of a tile or a toolbar toggle.
+- `--head` (text 7% on panel): a panel's title bar, one step toward the ink from the panel body (darker in light themes, lighter in dark ones), so the bar reads as a handle and not as the panel's first row.
 
 ### Named Rules
 **The Paper Is Brightest Rule.** The writing surface (bg) and the PDF page are the lightest, calmest surfaces. Chrome uses panel, never bg, unless it is part of the paper (the active tab, the ribbon body, an input).
@@ -296,7 +298,10 @@ Icon buttons (project files, PDF, focus mode, panels) are `--ui-icon` at rest, t
 ### Navigation: Tabs, Tree and Panel Heads
 - **Editor tabs:** folder tabs that belong to their file window: 28px tall with 6px top corners, set 4px below the panel head on the panel tone and standing on the editor's top edge. Inactive tabs are borderless `--ui-label` text (panelAlt on hover); the open tab takes the paper background, a 1px border on three sides and no bottom edge, so it runs straight into the text. They must never read as a second bar to grab: the panel head is the only drag handle. A dirty file shows a dot in place of the close icon until hovered.
 - **File tree:** 3px 8px rows with 5px corners; hover panelAlt, selected file in the selection color. File-type icons and small outlined badges (10px, 4px corners) use syntax and status colors: main in accent, tex in command violet, refs in math green, pdf in error red, images in amber.
-- **Panel heads:** 32px, 11px uppercase muted label, drag cursor, with collapse and hide buttons at 14px. The PDF head reads − 45% + [Fit width] 3 pages: drawn minus and plus, the real percentage always, and Fit width shown as on while the zoom follows the panel.
+- **Panel heads:** 32px on `--head`, an 11px uppercase semibold label in `--ui-label` (`--text` for the focused file window), drag cursor, with collapse and hide buttons at 14px. The PDF head reads − 45% + [Fit width] 3 pages: drawn minus and plus, the real percentage always, and Fit width shown as on while the zoom follows the panel.
+
+### Menus
+Panel background, 1px border, 8px corners, menu shadow, 4px padding. Rows are ghost buttons; separators are 1px border lines with 6px insets. A long menu is split into sections, each optionally named by an 11px uppercase muted heading that the arrow keys skip. On/off rows (`menuitemcheckbox`) and one-of-a-set rows (`menuitemradio`, such as the layout Reset Layout returns to) draw a 14px stroked check in a column of their own, and every other row in that menu indents to match. The panels menu runs: Project, Outline, Search / PDF, Files, Problems / Comments, Changes / Plugins / Save Layout…, Reset Layout, then My Layouts (Standard and the saved ones) and Delete a Layout….
 
 ### Comment Cards
 Paper background, 1px border plus a 3px accent left bar, 6px corners, 8px 10px padding, 12px text. Meta line in 11px muted with the author in bold text color; replies are indented behind a 2px border line; the quoted text is italic with an amber bar; actions are small accent links. Resolved cards drop to 60% opacity with a muted bar; detached ones turn the bar red. In the text, commented passages get an amber tint with an amber underline, like a highlighter.

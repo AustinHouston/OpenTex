@@ -92,7 +92,17 @@ function loadMarkup(): Markup {
 }
 
 let markup: Markup = loadMarkup()
+/** Suggested changes are drawn only while the Changes panel shows, like comment highlights with Comments. */
+let shown = true
 const views = new Set<EditorView>()
+
+/** The mode the marks are drawn in: the chosen one, or No Markup while the Changes panel is closed. */
+const drawnMode = (): Markup => (shown ? markup : 'none')
+
+function redraw(): void {
+  const mode = drawnMode()
+  for (const v of views) if (v.state.field(suggestField, false) && v.state.field(suggestField).mode !== mode) v.dispatch({ effects: markupEffect.of(mode) })
+}
 
 function applyBodyClass(): void {
   if (typeof document === 'undefined' || !document.body) return
@@ -109,7 +119,14 @@ export function setMarkup(mode: Markup): void {
     // private mode or full storage: the choice lasts until the window closes
   }
   applyBodyClass()
-  for (const v of views) if (v.state.field(suggestField, false) && v.state.field(suggestField).mode !== mode) v.dispatch({ effects: markupEffect.of(mode) })
+  redraw()
+}
+
+/** The Changes panel opened or closed: draw the suggested changes in the text, or leave the text as it is. */
+export function setSuggestionsShown(on: boolean): void {
+  if (on === shown) return
+  shown = on
+  redraw()
 }
 
 export function currentMarkup(): Markup {
@@ -238,7 +255,7 @@ const clamp = (s: PlacedSuggestion, len: number): PlacedSuggestion => {
 
 /** The suggestions placed in one editor state, with their marks and change bars. */
 export const suggestField = StateField.define<FieldValue>({
-  create: (state) => build([], null, markup, state.doc),
+  create: (state) => build([], null, drawnMode(), state.doc),
   update(v, tr) {
     let { list, selected, mode } = v
     let changed = false
@@ -443,9 +460,9 @@ function card(view: EditorView, s: PlacedSuggestion, h: SuggestHandlers): HTMLEl
 /** Keeps every editor's marks drawn for the current markup mode (a state can be made before a mode change and shown after). */
 const markupSync = ViewPlugin.define((view) => {
   views.add(view)
-  if (view.state.field(suggestField, false) && view.state.field(suggestField).mode !== markup)
+  if (view.state.field(suggestField, false) && view.state.field(suggestField).mode !== drawnMode())
     queueMicrotask(() => {
-      if (views.has(view) && view.state.field(suggestField).mode !== markup) view.dispatch({ effects: markupEffect.of(markup) })
+      if (views.has(view) && view.state.field(suggestField).mode !== drawnMode()) view.dispatch({ effects: markupEffect.of(drawnMode()) })
     })
   return { destroy: () => void views.delete(view) }
 })
@@ -462,6 +479,7 @@ export function suggestExtension(h: SuggestHandlers): Extension {
       domEventHandlers: {
         mousedown(view, line) {
           const v = view.state.field(suggestField)
+          if (v.mode === 'none') return false // no bars drawn: a click in the gutter is just a click
           const s = v.list.find((x) => drawn(x) && x.id === v.selected && x.to >= line.from && x.from <= line.to) ?? v.list.find((x) => drawn(x) && x.to >= line.from && x.from <= line.to)
           if (!s) return false
           setTimeout(() => h.show(s.id), 0)

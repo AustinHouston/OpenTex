@@ -125,8 +125,10 @@ export class ChangesStore {
     this.h.panelToggled()
   }
 
-  setMarkup(m: Markup): void {
+  /** reveal: chosen from the ribbon or a menu, so the Changes panel opens (the marks show only while it does). */
+  setMarkup(m: Markup, reveal = false): void {
     setMarkup(m)
+    if (reveal && !this.visible) this.showPanel()
     this.refresh(0) // the panel's Markup button shows the mode
     const names: Record<Markup, string> = { all: 'All Markup', simple: 'Simple Markup', none: 'No Markup', final: 'With Suggestions' }
     this.h.status(`Showing ${names[m]}`)
@@ -134,7 +136,7 @@ export class ChangesStore {
 
   markupMenu(): MenuItem[] {
     const cur = currentMarkup()
-    const item = (m: Markup, label: string): MenuItem => [`${cur === m ? '✓' : ' '}  ${label}`, () => this.setMarkup(m)]
+    const item = (m: Markup, label: string): MenuItem => [`${cur === m ? '✓' : ' '}  ${label}`, () => this.setMarkup(m, true)]
     return [item('all', 'All Markup'), item('simple', 'Simple Markup (change bars only)'), item('none', 'No Markup'), item('final', 'With Suggestions (preview)')]
   }
 

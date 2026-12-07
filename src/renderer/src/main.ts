@@ -19,7 +19,7 @@ import { installPaste } from './paste'
 import { Ribbon } from './ribbon'
 import { applyDesign, currentDesign, CustomDesign, PreambleFile, preambleInputs, PRESETS } from './design'
 import { detectFormat, mergeIntoBib, parseRefs, RefFormat } from './refs-import'
-import { Layout, LayoutState, normalize as normalizeLayout, Rect, Side } from './layout'
+import { Layout, LayoutState, leaves, normalize as normalizeLayout, Rect, Side } from './layout'
 import { FileViewer, isViewable, ViewerHost } from './viewer'
 import type { PluginInfo } from '../../shared/types'
 import { lineChanges, setupHistory } from './history'
@@ -28,7 +28,7 @@ import { FileOps } from './fileops'
 import { ProjectSearch } from './search'
 import { exportToWord, placeComments } from './word-export'
 import { ChangesStore } from './changes-store'
-import { currentMarkup, suggestExtension } from './suggest'
+import { currentMarkup, setSuggestionsShown, suggestExtension } from './suggest'
 import { droppedDocx, isPackage, noticeDocx, openPackage, openReturned, PENDING_REPLY_KEY, sendToCoworker, takePendingReply, WordReviewHost } from './word-review'
 import { ReviewCopyMode } from './review-copy'
 import type { IncomingComment } from '../../shared/changes'
@@ -2061,7 +2061,9 @@ function updatePanelButtons(): void {
   setPressed($('btn-pdf'), layout.isVisible('pdf'))
   const comments = document.querySelector<HTMLElement>(".rb-btn[data-run='toggle-comments']")
   if (comments) comments.setAttribute('aria-pressed', String(layout.isVisible('comments')))
+  // Suggested changes show in the text only while the Changes panel is open, the same way.
   document.body.classList.toggle('changes-shown', layout.isVisible('changes'))
+  setSuggestionsShown(layout.isVisible('changes'))
   const ch = document.querySelector<HTMLElement>(".rb-btn[data-run='toggle-changes']")
   if (ch) ch.setAttribute('aria-pressed', String(layout.isVisible('changes')))
 }
@@ -2072,19 +2074,111 @@ function setPressed(b: HTMLElement, on: boolean): void {
   b.setAttribute('aria-pressed', String(on))
 }
 
-/** Back to the standard layout: secondary file windows close (their files move to the first one). */
-function resetLayout(): void {
-  for (const w of windows.slice(1)) closeWindow(w)
-  layout.reset()
+// ---------- Layouts: the standard one, and ones saved by name ----------
+const STANDARD_LAYOUT = 'Standard'
+const MAX_SAVED_LAYOUTS = 20
+
+const savedLayouts = (): { name: string; layout: unknown }[] => settings.savedLayouts ?? []
+
+/** The saved layout Reset Layout returns to, if it still exists. */
+function layoutTarget(): { name: string; layout: unknown } | null {
+  return savedLayouts().find((l) => l.name === settings.layoutTarget) ?? null
 }
+
+/** Put a layout in place. File windows it doesn't have close (their files move to the first one); ones it has open empty. */
+function applyLayout(saved: unknown | null): void {
+  if (saved === null) {
+    for (const w of windows.slice(1)) closeWindow(w)
+    layout.reset()
+    return
+  }
+  const state = normalizeLayout(JSON.parse(JSON.stringify(saved)), layout.workspaceSize())
+  const wanted = new Set([...leaves(state.root), ...Object.keys(state.hidden)].filter((x) => /^files:\d+$/.test(x)))
+  for (const w of windows.slice(1)) if (!wanted.has(w.id)) closeWindow(w)
+  layout.apply(state)
+  for (const id of wanted) if (!windows.some((w) => w.id === id)) addWindowPanel(createWindow(id))
+  layout.render()
+}
+
+/** Back to the layout you chose (the last one saved or picked), or the standard one. */
+function resetLayout(): void {
+  const t = layoutTarget()
+  applyLayout(t ? t.layout : null)
+  setCompileStatus(`Layout reset to ${t ? `“${t.name}”` : 'the standard layout'}`, 'ok')
+}
+
+/** Switch to a saved layout (or the standard one); Reset Layout returns to it from now on. */
+async function useLayout(name: string): Promise<void> {
+  const l = savedLayouts().find((x) => x.name === name) ?? null
+  settings = await api.setSettings({ layoutTarget: l ? l.name : '' })
+  applyLayout(l ? l.layout : null)
+}
+
+async function saveLayoutAs(): Promise<void> {
+  const current = layoutTarget()?.name ?? ''
+  const name = (await promptText('Name this layout. Reset Layout returns to it, and it’s listed under My Layouts in this menu.', current || 'My Layout'))?.trim()
+  if (!name) return
+  if (name.toLowerCase() === STANDARD_LAYOUT.toLowerCase()) {
+    await ask(`“${STANDARD_LAYOUT}” is the layout OpenTex starts with. Choose another name.`, ['OK'])
+    return void saveLayoutAs()
+  }
+  const list = savedLayouts().filter((l) => l.name !== name)
+  if (list.length >= MAX_SAVED_LAYOUTS) {
+    await ask(`You have ${MAX_SAVED_LAYOUTS} saved layouts, the most OpenTex keeps. Delete one first (Delete a Layout… in this menu).`, ['OK'])
+    return
+  }
+  const replaced = list.length < savedLayouts().length
+  list.push({ name, layout: JSON.parse(JSON.stringify(layout.state)) })
+  settings = await api.setSettings({ savedLayouts: list, layoutTarget: name })
+  setCompileStatus(`${replaced ? 'Updated' : 'Saved'} the layout “${name}”`, 'ok')
+}
+
+function deleteLayoutMenu(x: number, y: number): void {
+  const items: MenuItem[] = savedLayouts().map((l) => [l.name, () => void deleteLayout(l.name)] as [string, () => void])
+  contextMenu(x, y, [{ heading: 'Delete a layout' }, ...items], { opener: $('btn-panels') })
+}
+
+async function deleteLayout(name: string): Promise<void> {
+  if ((await ask(`Delete the layout “${name}”? The panels stay as they are now.`, ['Delete', 'Cancel'])) !== 0) return
+  const list = savedLayouts().filter((l) => l.name !== name)
+  settings = await api.setSettings({ savedLayouts: list, ...(settings.layoutTarget === name ? { layoutTarget: '' } : {}) })
+  setCompileStatus(`Deleted the layout “${name}”`, 'ok')
+}
+
+/** The panels menu, in sections: where you find things, what you look at, review, plugins, layouts. */
+const PANEL_GROUPS: string[][] = [
+  ['project', 'outline', 'search'],
+  ['pdf', 'files', 'problems'],
+  ['comments', 'changes']
+]
 
 function panelsMenu(): void {
   const r = $('btn-panels').getBoundingClientRect()
-  const items: MenuItem[] = layout
-    .ids()
-    .filter((id) => !/^files:/.test(id))
-    .map((id) => [`${layout.isShown(id) ? '✓' : '\u2003'}  ${layout.title(id)}`, () => (layout.isShown(id) ? layout.hide(id) : layout.show(id))])
-  items.push(null, ['Reset layout', () => resetLayout()])
+  const ids = layout.ids().filter((id) => !/^files:/.test(id) || id === 'files')
+  const row = (id: string): MenuItem => ({
+    label: layout.title(id),
+    checked: layout.isShown(id),
+    run: () => (layout.isShown(id) ? layout.hide(id) : layout.show(id))
+  })
+  const grouped = new Set(PANEL_GROUPS.flat())
+  const sections: MenuItem[][] = PANEL_GROUPS.map((g) => g.filter((id) => ids.includes(id)).map(row))
+  // Any other built-in panel joins the last group, so nothing is ever missing from the menu.
+  sections[sections.length - 1].push(...ids.filter((id) => !grouped.has(id) && !id.startsWith('plugin:')).map(row))
+  const pluginRows = ids.filter((id) => id.startsWith('plugin:')).map(row)
+  if (pluginRows.length) sections.push([{ heading: 'Plugins' }, ...pluginRows])
+  const saved = savedLayouts()
+  const target = layoutTarget()?.name ?? ''
+  const layoutRows: MenuItem[] = [
+    ['Save Layout…', () => void saveLayoutAs(), 'Save how the panels are arranged now, under a name'],
+    ['Reset Layout', () => resetLayout(), `Back to ${target ? `“${target}”` : 'the standard layout'}`]
+  ]
+  if (saved.length) {
+    const pick = (name: string, value: string): MenuItem => ({ label: name, radio: true, checked: target === value, run: () => void useLayout(value), tip: 'Switch to this layout; Reset Layout returns to it' })
+    layoutRows.push({ heading: 'My Layouts' }, pick(STANDARD_LAYOUT, ''), ...saved.map((l) => pick(l.name, l.name)))
+    layoutRows.push(['Delete a Layout…', () => deleteLayoutMenu(r.left - 120, r.bottom + 4)])
+  }
+  sections.push(layoutRows)
+  const items = sections.filter((x) => x.length).flatMap((x, i) => (i ? [null, ...x] : x))
   contextMenu(r.left - 120, r.bottom + 4, items, { opener: $('btn-panels') })
 }
 
@@ -2506,10 +2600,10 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'reject-change': () => changes.decideCurrent('rejected'),
   'accept-all-changes': () => changes.decideAll('accepted', {}),
   'reject-all-changes': () => changes.decideAll('rejected', {}),
-  'markup-all': () => changes.setMarkup('all'),
-  'markup-simple': () => changes.setMarkup('simple'),
-  'markup-none': () => changes.setMarkup('none'),
-  'markup-final': () => changes.setMarkup('final'),
+  'markup-all': () => changes.setMarkup('all', true),
+  'markup-simple': () => changes.setMarkup('simple', true),
+  'markup-none': () => changes.setMarkup('none', true),
+  'markup-final': () => changes.setMarkup('final', true),
   'find-in-project': () => projectSearch.open(),
   // Edit → Find (Cmd/Ctrl+F): the search bar of the file you're editing.
   find: () => {

@@ -54,7 +54,23 @@ export function promptText(message: string, initial = ''): Promise<string | null
 }
 
 /** A menu row: label, action and an optional tooltip; null draws a separator. */
-export type MenuItem = [string, () => void, string?] | null
+export type MenuItem = [string, () => void, string?] | null | MenuHeading | MenuCheck
+
+/** A section's name above its rows (not a row itself: the arrow keys skip it). */
+export interface MenuHeading {
+  heading: string
+}
+
+/** A row that is on or off (a panel that shows), or one of a set (radio: the layout Reset returns to). */
+export interface MenuCheck {
+  label: string
+  run: () => void
+  checked: boolean
+  radio?: boolean
+  tip?: string
+}
+
+const CHECK = '<svg class="ctx-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 6.5"/></svg>'
 
 /** Who opened a menu: it gets aria-expanded while the menu shows, and the keyboard focus back on Escape. */
 export interface MenuOpener {
@@ -74,14 +90,24 @@ export function contextMenu(x: number, y: number, items: MenuItem[], opts: MenuO
   closeMenu?.()
   const opener = opts.opener
   m.setAttribute('role', 'menu')
+  // Menus with on/off rows keep one column for the checks, so every label lines up.
+  m.classList.toggle('has-checks', items.some((x) => !!x && 'checked' in x))
   m.replaceChildren(
     ...items.map((item) => {
       // A separator line: null, or the label '-'.
-      if (!item || item[0] === '-') return Object.assign(document.createElement('div'), { className: 'ctx-sep', role: 'separator' })
-      const [label, fn, tip] = item
+      if (!item || (Array.isArray(item) && item[0] === '-')) return Object.assign(document.createElement('div'), { className: 'ctx-sep', role: 'separator' })
+      if ('heading' in item) return Object.assign(document.createElement('div'), { className: 'ctx-head', role: 'presentation', textContent: item.heading })
+      const [label, fn, tip] = Array.isArray(item) ? item : [item.label, item.run, item.tip]
       const b = document.createElement('button')
-      b.textContent = label
-      b.setAttribute('role', 'menuitem')
+      if (!Array.isArray(item)) {
+        b.innerHTML = CHECK
+        b.append(Object.assign(document.createElement('span'), { textContent: label }))
+        b.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox')
+        b.setAttribute('aria-checked', String(item.checked))
+      } else {
+        b.textContent = label
+        b.setAttribute('role', 'menuitem')
+      }
       b.tabIndex = -1
       if (tip) b.title = tip
       b.onclick = () => {

@@ -22,6 +22,70 @@ colors:
   syn-comment: "#8c959f"
   syn-bracket: "#953800"
   syn-number: "#0550ae"
+  # Download site (docs/): light values, then their dark-mode twins (-dark)
+  site-bg: "#f8f1e3"
+  site-panel: "#efe6d3"
+  site-panel-alt: "#e5d9c1"
+  site-border: "#d8cbb0"
+  site-text: "#433422"
+  site-muted: "#6c5a40"
+  site-accent: "#a0522d"
+  site-accent-hover: "#8a4424"
+  site-accent-text: "#fff8ee"
+  site-card: "#fbf7ee"
+  site-code-bg: "#fbf6ea"
+  site-syn-cmd: "#8b3a62"
+  site-syn-math: "#3d6b3a"
+  site-syn-env: "#2a5d8a"
+  site-syn-comment: "#85714f"
+  site-syn-bracket: "#a0522d"
+  site-cloth: "#5e3220"
+  site-cloth-weave: "rgba(255, 236, 210, .045)"
+  site-cloth-ink: "#f6ead4"
+  site-cloth-muted: "#dcc5a4"
+  site-ink: "#2a5d8a"
+  site-rule: "rgba(42, 93, 138, .085)"
+  site-rule-bold: "rgba(42, 93, 138, .15)"
+  site-margin-red: "rgba(192, 57, 43, .5)"
+  site-tape: "rgba(246, 236, 204, .72)"
+  site-tape-edge: "rgba(120, 90, 50, .14)"
+  site-bg-dark: "#1d1913"
+  site-panel-dark: "#26211a"
+  site-panel-alt-dark: "#2f2920"
+  site-border-dark: "#3e3529"
+  site-text-dark: "#ece1cc"
+  site-muted-dark: "#b3a283"
+  site-accent-dark: "#d98a5c"
+  site-accent-hover-dark: "#e69c70"
+  site-accent-text-dark: "#1d1913"
+  site-card-dark: "#2a241c"
+  site-code-bg-dark: "#221d16"
+  site-syn-cmd-dark: "#d58fb4"
+  site-syn-math-dark: "#9ccc8f"
+  site-syn-env-dark: "#8fb6e0"
+  site-syn-comment-dark: "#a8977a"
+  site-syn-bracket-dark: "#d98a5c"
+  site-cloth-dark: "#24150e"
+  site-cloth-weave-dark: "rgba(255, 220, 180, .03)"
+  site-cloth-ink-dark: "#ece1cc"
+  site-cloth-muted-dark: "#b9a585"
+  site-ink-dark: "#8fb6e0"
+  site-rule-dark: "rgba(143, 182, 224, .055)"
+  site-rule-bold-dark: "rgba(143, 182, 224, .1)"
+  site-margin-red-dark: "rgba(224, 120, 100, .42)"
+  site-tape-dark: "rgba(236, 225, 204, .17)"
+  site-tape-edge-dark: "rgba(0, 0, 0, .2)"
+  site-error: "#c0392b"
+  site-diff-add: "#2e8b57"
+  site-px-leaf: "#3f8f36"
+  site-px-leaf-deep: "#2e7a2b"
+  site-px-sprout: "#84d160"
+  site-px-brass: "#c9961f"
+  site-px-brass-light: "#f6d65e"
+  site-px-bloom: "#f08fb4"
+  site-px-bloom-heart: "#f6c445"
+  site-px-pot: "#c66c42"
+  site-px-pot-deep: "#94482a"
 typography:
   display:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -59,6 +123,65 @@ typography:
     fontFamily: "'Times New Roman', 'STIX Two Math', 'Cambria Math', serif"
     fontSize: "17px"
     fontWeight: 400
+  # Download site (docs/)
+  site-display:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "clamp(36px, 3.9vw, 54px)"
+    fontWeight: 500
+    lineHeight: 1.04
+    letterSpacing: "-0.012em"
+  site-headline:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "clamp(31px, 3.5vw, 44px)"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.005em"
+  site-title:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "clamp(25px, 2.6vw, 30px)"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.005em"
+  site-body:
+    fontFamily: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.6
+  site-margin-note:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.32
+  site-caption:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.4
+  site-field-label:
+    fontFamily: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontSize: "11.5px"
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: "0.14em"
+  site-field-value:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "20px"
+    fontWeight: 500
+    lineHeight: 1.2
+  site-button:
+    fontFamily: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    fontSize: "19px"
+    fontWeight: 650
+    lineHeight: 1.1
+  site-brand:
+    fontFamily: "'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+    fontSize: "24px"
+    fontWeight: 600
+  site-code:
+    fontFamily: "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+    fontSize: "14.5px"
+    fontWeight: 400
+    lineHeight: 1.75
 rounded:
   hairline: "2px"
   xs: "4px"
@@ -67,6 +190,13 @@ rounded:
   tile: "8px"
   dialog: "10px"
   bubble: "14px"
+  # Download site (docs/)
+  site-sheet: "2px"
+  site-button: "3px"
+  site-mock-key: "6px"
+  site-mock-popup: "8px"
+  site-mock-listing: "10px"
+  site-mock-card: "14px"
 spacing:
   "2xs": "2px"
   xs: "4px"
@@ -75,6 +205,14 @@ spacing:
   lg: "12px"
   xl: "16px"
   "2xl": "20px"
+  # Download site (docs/)
+  site-grid: "24px"
+  site-pad: "32px"
+  site-gap: "36px"
+  site-entry: "30px"
+  site-observation: "60px"
+  site-margin-col: "170px"
+  site-rail: "270px"
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
@@ -148,6 +286,69 @@ components:
     textColor: "{colors.muted}"
     typography: "{typography.label}"
     height: "32px"
+  # Download site (docs/)
+  site-button-download:
+    backgroundColor: "{colors.site-accent}"
+    textColor: "{colors.site-accent-text}"
+    typography: "{typography.site-button}"
+    rounded: "{rounded.site-button}"
+    padding: "15px 22px 15px 18px"
+  site-button-download-hover:
+    backgroundColor: "{colors.site-accent-hover}"
+  site-band:
+    backgroundColor: "{colors.site-cloth}"
+    textColor: "{colors.site-cloth-muted}"
+    typography: "{typography.site-body}"
+    height: "56px"
+    padding: "0 32px"
+  site-band-link-hover:
+    textColor: "{colors.site-cloth-ink}"
+  site-sheet:
+    backgroundColor: "{colors.site-bg}"
+    textColor: "{colors.site-text}"
+    rounded: "2px 2px 0 0"
+    padding: "30px 32px 0"
+  site-result-box:
+    textColor: "{colors.site-text}"
+    padding: "20px 22px 18px"
+    width: "640px"
+  site-margin-note:
+    textColor: "{colors.site-ink}"
+    typography: "{typography.site-margin-note}"
+    width: "170px"
+  site-field-value:
+    textColor: "{colors.site-ink}"
+    typography: "{typography.site-field-value}"
+    padding: "0 6px 1px"
+  site-plate:
+    backgroundColor: "{colors.site-card}"
+    textColor: "{colors.site-muted}"
+    typography: "{typography.site-caption}"
+    padding: "10px 10px 12px"
+  site-code-listing:
+    backgroundColor: "{colors.site-code-bg}"
+    textColor: "{colors.site-text}"
+    typography: "{typography.site-code}"
+    rounded: "{rounded.site-mock-listing}"
+    padding: "14px 16px"
+  site-kbd:
+    backgroundColor: "{colors.site-card}"
+    textColor: "{colors.site-text}"
+    rounded: "{rounded.site-mock-key}"
+    padding: "4px 7px 5px"
+  site-install-card:
+    backgroundColor: "{colors.site-card}"
+    textColor: "{colors.site-text}"
+    rounded: "{rounded.site-mock-card}"
+    padding: "30px"
+  site-download-chip:
+    backgroundColor: "transparent"
+    textColor: "{colors.site-accent}"
+    rounded: "{rounded.site-mock-popup}"
+    padding: "5px 12px"
+  site-download-chip-hover:
+    backgroundColor: "{colors.site-accent}"
+    textColor: "{colors.site-accent-text}"
 ---
 
 # Design System: OpenTex
@@ -333,3 +534,180 @@ The one full-window composition: an 860px column, the 76px app icon beside the 3
 - **Don't** hard-code Light theme hex values in UI code.
 - **Don't** use the accent as decoration or for more than one competing action per view.
 - **Don't** introduce web fonts for the chrome; the system font is the interface's voice.
+
+## Download site (docs/)
+
+This part records the download site in `docs/` (index.html, style.css, site.js). It is a separate visual system from the desktop app above: the app's rules (system font, white paper, one blue accent, no web fonts) govern the app, and the rules below govern the site. Site tokens live in the frontmatter under `site-` names; each colour that changes in dark mode has a `-dark` twin, taken from the site's `prefers-color-scheme: dark` block. The copies of the Writing Garden and Forest Timer plugins in `docs/plugins/` are app code run live, and they follow the app's plugin styles, not this section.
+
+### Overview
+
+**Creative North Star: "The Lab Notebook"**
+
+The site is one researcher's lab notebook, opened on a desk. A sienna bookcloth cover is the ground of the whole page; on it lies a cream sheet of graph paper with a red double margin rule. The text sits on the ruled side of the margin, blue-ink notes in Garamond italic sit in the margin column, and pictures (screenshots, the live plugins, pixel doodles) are taped in like plates. The palette follows the app's own Sepia theme, so the site and the app share their warm colours without sharing chrome.
+
+Everything decorative is drawn in CSS or code: the bookcloth weave and the graph rules are gradients, the tape's torn ends are a whole-pixel clip path, and the pixel sprites are SVG rectangles built from character maps in site.js. Nothing on the page is a decorative photograph. The page is generous and bookish (18px body, 38em measure) and stays calm: motion is limited to the live plugins, the blinking caret in a drawn listing and a small lift on the download button.
+
+**Key Characteristics:**
+- A sienna bookcloth ground with a cream graph-paper sheet laid on it.
+- A red double margin rule; blue-ink Garamond italic notes on its left, text on its right.
+- Screenshots and live plugins taped in as plates with numbered italic captions.
+- Pixel sprites drawn in code at whole-pixel scale, in the page's own colours.
+- EB Garamond for headings and the hand of the notebook, Source Sans 3 for reading, IBM Plex Mono for code.
+- Every colour has a light and a dark value; dark mode is a dark leather cover with a dim sheet, not an inverted page.
+
+### Colors
+
+A warm sepia sheet on a deep sienna cloth, with one sienna action colour and one blue ink.
+
+#### Primary
+- **Sienna** (site-accent): the download buttons, links, focus outlines, the text caret, install step circles, download chips and badges in the drawn mock-ups. **Burnt Sienna** (site-accent-hover) is its hover state; **On-Sienna Cream** (site-accent-text) is the label on it.
+
+#### Secondary
+- **Fountain Pen Blue** (site-ink): the notebook's handwriting: margin notes, the page-one route links, the printed field values (date, version, page), page numbers, numbered list markers and the Writing Garden readout. It is also the hue of the graph rules.
+
+#### Neutral
+- **Graph Paper Cream** (site-bg): the sheet itself, under the graph rules.
+- **Plate Card** (site-card): plates, install cards, kbd keys, swatches and mock-up surfaces.
+- **Listing Paper** (site-code-bg): drawn code listings and the suggestion card.
+- **Blotter Buff** (site-panel) and **Pressed Buff** (site-panel-alt): the pasted install sheet, the garden's scene, screenshot backing, and the laptop sprite's keyboard.
+- **Ruled Edge** (site-border): 1px borders on plates, code, cards and field underlines.
+- **Sepia Ink** (site-text) and **Faded Sepia** (site-muted): body text, and captions, notes and secondary lines.
+
+#### The cover
+- **Sienna Bookcloth** (site-cloth): the page ground, the sticky top band and the footer. **Cloth Weave** (site-cloth-weave) draws the fine 45° grain over it, crossed by a black 7% weave.
+- **Gilt Cream** (site-cloth-ink) and **Worn Gilt** (site-cloth-muted): the brand name and link text on the cloth; hover moves from Worn Gilt to Gilt Cream with an underline.
+
+#### Notebook marks
+- **Fine Rule** (site-rule) and **Fifth Rule** (site-rule-bold): the 24px graph grid and its heavier 120px lines.
+- **Margin Red** (site-margin-red): the double margin rule, two 1px lines 2px apart.
+- **Paper Tape** (site-tape) and **Tape Edge** (site-tape-edge): translucent tape and its inset edge.
+
+#### Syntax and mock-ups
+- **Command Plum**, **Math Moss**, **Environment Blue**, **Comment Khaki** and **Bracket Sienna** (site-syn-*) colour LaTeX in the drawn listings, as the app's Sepia theme does.
+- **Correction Red** (site-error) marks the spelling squiggle, the error cross and deleted lines; **Insertion Green** (site-diff-add) tints added lines in the history mock-up. Neither has a dark twin; both read on either sheet.
+
+#### Pixel palette
+- **Leaf**, **Deep Leaf**, **Sprout**, **Brass**, **Lamp Yellow**, **Bloom Pink**, **Bloom Heart**, **Terracotta** and **Deep Terracotta** (site-px-*): the fixed hues of the plant, pot, key and screen sprites. The rest of a sprite's pixels take theme colours (ink, muted, card, panel-alt, sienna, environment blue, or `currentColor`), so sprites follow dark mode.
+
+#### Named Rules
+**The Two Covers Rule.** Every site colour is a CSS variable with a dark value in the `prefers-color-scheme: dark` block. In dark mode the cloth goes to near-black leather, the rules and tape fade, and the ink lightens to a pale blue; nothing is simply inverted. The only literals are the pixel palette, Correction Red, Insertion Green and black-alpha shadows.
+
+**The Ink and Sienna Rule.** Blue ink is the notebook writing; sienna is the thing to do. Margin notes, field values and numerals are ink; buttons, links and focus are sienna. Don't swap them.
+
+### Typography
+
+**Display Font:** EB Garamond (with 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif)
+**Body Font:** Source Sans 3 (with system-ui, -apple-system, 'Segoe UI', sans-serif)
+**Mono Font:** IBM Plex Mono (with ui-monospace, 'SF Mono', Menlo, Consolas, monospace)
+
+All three load from Google Fonts (`display=swap`). Self-hosting them is an open follow-up.
+
+**Character:** Garamond is the notebook's printed headings and its handwriting at once: upright for headings, italic in blue ink for notes, captions, field values and numerals. Source Sans 3 is the plain reading voice, and Plex Mono belongs only to code and file names.
+
+#### Hierarchy
+- **Display** (site-display): the page-one headline only, balanced, with tight tracking.
+- **Headline** (site-headline): each page's heading.
+- **Title** (site-title): entry headings; install card titles.
+- **Body** (site-body): reading text at a 38em measure. Lede and intro run larger (up to 20.5px and 19.5px) in muted or text colour.
+- **Margin note** (site-margin-note, italic): notes and route links in the margin column.
+- **Caption** (site-caption, italic): plate and figure captions, led by an upright semibold "Fig. N".
+- **Field label** (site-field-label, uppercase): the printed header field names, Date, Version and Page, and nothing else.
+- **Field value** (site-field-value, italic): the values written on those fields, and page numbers.
+- **Button** (site-button): the download button label.
+- **Code** (site-code): drawn listings; 12.5–13.5px in smaller mock-ups.
+- Small text runs 15–15.5px (alternatives, notes, footer); the drawn app mock-ups go down to 12.5px to imitate the app's chrome.
+
+#### Named Rules
+**The Hand Is Garamond Italic Rule.** Anything "written in" (margin notes, captions, field values, page numbers, list numerals) is EB Garamond italic in ink or muted. There is no handwriting or script font.
+
+**The Printed Field Rule.** Uppercase letter-spaced text (site-field-label) is reserved for the printed field names on page one. It never labels a heading or a section.
+
+### Layout
+
+The page is a cloth band, a sheet, and the footer on the cloth. The band is sticky, 56px tall, with a 1240px inner width and 32px side padding; it takes a soft shadow once the page scrolls. The sheet is up to 1240px wide (and 40px narrower than the window), 18px below the band, with 30px top padding and 32px side padding (site-pad).
+
+Inside the sheet, a body column sits beside a 270px right rail (site-rail) with a 36px gap (site-gap). Each entry is a two-column grid: a 170px margin column (site-margin-col), the margin rule, and the text. Entries are 30px apart (site-entry), observations with a doodle 60px (site-observation). A wide entry, such as a screenshot, spans both columns. Pages are separated by a dashed perforation that runs the full width of the sheet, with the page number in italic ink below it and 76px of space before it. The rail holds the Writing Garden plate, sticky 82px from the top.
+
+Responsive steps:
+- **Below 1180px:** the rail goes; the margin column narrows to 150px and the gap to 30px; on page one the garden plate moves into a 250px column beside the text, and a mirror of it appears at the close.
+- **Below 960px:** the two install cards stack.
+- **Below 900px:** the sheet fills the width with no margin or corners and 22px padding; the margin rule moves to the sheet's left edge; entries become single columns, with written notes after their passage and doodles floated into the corner of their entry at 75%; the route links run in a row.
+- **Below 640px:** optional band links hide; next steps stack; the Forest Timer frame shrinks to 310 by 410px.
+- **Below 480px:** 16px padding; the download button goes full width.
+
+### Elevation & Depth
+
+The cloth is the table; everything on it is paper with real, warm, low shadows. The sheet lifts off the cloth, plates and the pasted install sheet lift off the sheet, and the download button lifts a little off the page. Drawn mock-ups of the app (popup, screenshot frames) use the softer site-shadow. Nothing glows, and there are no hard offset shadows.
+
+#### Shadow Vocabulary
+- **Sheet** (`box-shadow: 0 2px 3px rgba(0, 0, 0, .2), 0 30px 60px -24px rgba(0, 0, 0, .55)`): the graph-paper sheet on the cloth.
+- **Plate** (`--plate-shadow`, light `0 1px 2px rgba(50, 32, 18, .16), 0 12px 26px -14px rgba(50, 32, 18, .5)`, dark `0 1px 2px rgba(0, 0, 0, .4), 0 14px 30px -14px rgba(0, 0, 0, .8)`): plates, screenshot figures, the install sheet and the garden mirror.
+- **Button** (`box-shadow: 0 1px 1px rgba(40, 24, 12, .22), 0 7px 16px -8px rgba(40, 24, 12, .5)`): the download button.
+- **Mock-up** (`--shadow`, light `0 1px 2px rgba(0, 0, 0, .07), 0 10px 30px -10px rgba(0, 0, 0, .24)`, dark `0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -10px rgba(0, 0, 0, .6)`): drawn app popups and screenshot frames.
+- **Band** (`box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .6)`): the top band once scrolled.
+- **Tape** (`box-shadow: 0 0 0 1px var(--tape-edge) inset, 0 1px 2px rgba(0, 0, 0, .06)`): the edge of a strip of tape.
+
+#### Named Rules
+**The Paper on Cloth Rule.** Depth means paper lying on paper or on cloth: warm-brown or black shadows with a long negative-spread tail. Plates are held by tape, not by borders or glows.
+
+### Shapes
+
+The notebook is nearly square: the sheet has 2px top corners and square sides, the download button 3px, plates and tape square. The boxed download area is a 3px double rule in text colour, like a result boxed in a lab book. Field values are underlined with a 1px rule. Tape is a 78 by 24px strip, tilted −5° and 4°, with torn ends cut as 3 by 4px whole-pixel steps. Install steps are numbered in 32px sienna-outlined circles.
+
+Only the drawn mock-ups of the app round their corners, to look like the app: 6px kbd keys and swatches, 8px popups and list rows, 10px listings and screenshot frames, 14px history and AI mock-ups and the install cards.
+
+### Components
+
+#### Download Button
+Sienna, solid and square-shouldered (site-button-download): an 18px left pad holding a 2× pixel arrow, a 12px gap, then the label. Hover darkens to Burnt Sienna and lifts 1px; active drops back; reduced motion removes the transition. It sits in the boxed result with the alternatives in 15.5px muted text beside it, and becomes full width below 480px.
+
+#### Boxed Result
+The 3px double rule in text colour around the download, its alternatives and the first-launch note, at most 640px wide, 20px 22px 18px padding, on the sheet colour at 84%. After a click it grows a dashed rule and three numbered next steps, numbered in 21px Garamond italic ink.
+
+#### Cloth Band and Footer
+The sticky band and the footer are bookcloth. The brand is the 28px app icon (24px in the footer) beside "OpenTex" in Garamond 600 (24px, 21px in the footer), in Gilt Cream. Links are 16px (15px in the footer) Worn Gilt, turning Gilt Cream and underlined on hover; focus outlines on the cloth are Gilt Cream.
+
+#### Printed Header Fields
+Page one's Date, Version and Page: an uppercase field label (site-field-label) followed by an italic ink value (site-field-value) written on a 1px underline at least 84px wide. Page sits at the far right.
+
+#### Margin Notes
+Italic Garamond in ink (site-margin-note) in the margin column, top-aligned with the entry text. A note may lead with an upright semibold phrase. Route links are notes whose second line is underlined (2px on hover). A doodle (a pixel sprite at 4×) can stand in the margin in place of a note.
+
+#### Plates and Figures
+- **Plate** (site-plate): a card-coloured mount, 10px 10px 12px padding, plate shadow, taped at both top corners. Used for the live plugins.
+- **Figure**: a screenshot with a 1px border on the panel colour and the plate shadow, taped at 6% from each edge.
+- Captions are italic muted Garamond, led by an upright semibold "Fig. N" in text colour; an aside on made-up demo data follows in 14.5px. Live readouts in a caption are ink with tabular numerals.
+
+#### Drawn Mock-ups
+Code listings, popups, the error explanation, the history list, the AI suggestion card and the theme swatches imitate the app in the site's own colours: Listing Paper or Plate Card backgrounds, 1px Ruled Edge borders, Plex Mono, muted line numbers in Comment Khaki, and a blinking 2px caret. Selected rows take a 12–16% sienna tint with a sienna border.
+
+#### Install Sheet
+A panel-coloured sheet pasted over the margin rule with the plate shadow and tape. It holds two install cards (site-install-card) with numbered steps in sienna circles, download chips outlined in sienna that fill on hover (site-download-chip), dashed-rule notes, and a box for managed computers with a 45% sienna border. It closes with "Ready to write?" and a second download button.
+
+#### Pixel Sprites
+Small pictures are character maps in site.js (`SPRITES`), one character per pixel, drawn as SVG rectangles with `shape-rendering: crispEdges` at a whole-number scale (2× in buttons, 3× in lists, 4× as margin doodles). Each character is a colour class: theme colours for ink, muted, card, panel, sienna and blue, and the pixel palette for plants, pots and brass. The garden canvas and its mirror render with `image-rendering: pixelated`.
+
+#### Named Rules
+**The Whole Pixel Rule.** Pixel art is drawn in code at an integer scale with crisp edges, in the page's own colours. No raster sprites, no smoothing, no fractional scale (the one exception is the 75% doodle on narrow screens, set by `zoom`).
+
+**The Taped, Not Framed Rule.** Pictures enter the notebook as plates held by tape at the top corners, with a numbered italic caption beneath.
+
+### Do's and Don'ts
+
+#### Do:
+- **Do** set every new site colour as a variable in `:root` with a dark value in the `prefers-color-scheme: dark` block.
+- **Do** write notes, captions, field values and numerals in EB Garamond italic in ink (site-ink) or muted.
+- **Do** keep reading text in Source Sans 3 at 18px with a 38em measure, and code in IBM Plex Mono.
+- **Do** put pictures in as taped plates or figures with a numbered "Fig. N" caption, and give them the plate shadow.
+- **Do** draw pixel art as sprite maps at whole-pixel scale with crisp edges.
+- **Do** keep sienna for the action, links and focus, and blue ink for the notebook's writing.
+- **Do** keep the app icon to the brand mark in the band and footer (and the favicon); it is protected by TRADEMARKS.md.
+
+#### Don't:
+- **Don't** use a handwriting or script font; the hand is Garamond italic.
+- **Don't** frame the site as an arcade or a game ("PRESS START", levels, pages to flip before the download).
+- **Don't** lay content out as a grid of feature cards; content is entries beside margin notes.
+- **Don't** round notebook surfaces beyond 3px; larger radii belong only to the drawn app mock-ups.
+- **Don't** use uppercase letter-spaced labels above headings or sections; uppercase is for the printed field names.
+- **Don't** add decorative photos or raster sprites.
+- **Don't** use the app icon at a larger size or as decoration.

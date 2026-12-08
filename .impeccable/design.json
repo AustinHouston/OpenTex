@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-17T16:36:06.818Z",
+  "generatedAt": "2026-12-08T15:02:55.000Z",
   "title": "Design System: OpenTex",
   "extensions": {
     "colorMeta": {
@@ -303,6 +303,1101 @@
           "#a9d3ff",
           "#cef1ff"
         ]
+      },
+      "site-bg": {
+        "role": "neutral",
+        "displayName": "Graph Paper Cream",
+        "scope": "docs/",
+        "cssVar": "--bg",
+        "darkToken": "site-bg-dark",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a241a",
+          "#474136",
+          "#676155",
+          "#888275",
+          "#aba497",
+          "#cfc8bc",
+          "#f1eee8"
+        ]
+      },
+      "site-bg-dark": {
+        "role": "neutral",
+        "displayName": "Graph Paper Cream (dark)",
+        "scope": "docs/",
+        "cssVar": "--bg",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-bg",
+        "tonalRamp": [
+          "#0d0b07",
+          "#29241e",
+          "#46413a",
+          "#656059",
+          "#87827a",
+          "#aaa49c",
+          "#cdc8c1",
+          "#f0eeea"
+        ]
+      },
+      "site-panel": {
+        "role": "neutral",
+        "displayName": "Blotter Buff",
+        "scope": "docs/",
+        "cssVar": "--panel",
+        "darkToken": "site-panel-dark",
+        "tonalRamp": [
+          "#0e0b04",
+          "#2b2416",
+          "#484132",
+          "#686050",
+          "#8a8170",
+          "#ada492",
+          "#d0c8b7",
+          "#f2eee6"
+        ]
+      },
+      "site-panel-dark": {
+        "role": "neutral",
+        "displayName": "Blotter Buff (dark)",
+        "scope": "docs/",
+        "cssVar": "--panel",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-panel",
+        "tonalRamp": [
+          "#0d0b07",
+          "#29241d",
+          "#474139",
+          "#666058",
+          "#888179",
+          "#aaa49b",
+          "#cec8bf",
+          "#f1eeea"
+        ]
+      },
+      "site-panel-alt": {
+        "role": "neutral",
+        "displayName": "Pressed Buff",
+        "scope": "docs/",
+        "cssVar": "--panel-alt",
+        "darkToken": "site-panel-alt-dark",
+        "tonalRamp": [
+          "#100a02",
+          "#2d2410",
+          "#4b412d",
+          "#6a604b",
+          "#8c816b",
+          "#afa48d",
+          "#d3c8b2",
+          "#f3eee4"
+        ]
+      },
+      "site-panel-alt-dark": {
+        "role": "neutral",
+        "displayName": "Pressed Buff (dark)",
+        "scope": "docs/",
+        "cssVar": "--panel-alt",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-panel-alt",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a241b",
+          "#474137",
+          "#676056",
+          "#888177",
+          "#aba499",
+          "#cfc8bd",
+          "#f1eee9"
+        ]
+      },
+      "site-border": {
+        "role": "neutral",
+        "displayName": "Ruled Edge",
+        "scope": "docs/",
+        "cssVar": "--border",
+        "darkToken": "site-border-dark",
+        "tonalRamp": [
+          "#100a01",
+          "#2e240d",
+          "#4b4129",
+          "#6b6048",
+          "#8d8168",
+          "#b0a48a",
+          "#d4c8af",
+          "#f3eee2"
+        ]
+      },
+      "site-border-dark": {
+        "role": "neutral",
+        "displayName": "Ruled Edge (dark)",
+        "scope": "docs/",
+        "cssVar": "--border",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-border",
+        "tonalRamp": [
+          "#0f0a05",
+          "#2c2318",
+          "#4a4034",
+          "#696052",
+          "#8b8173",
+          "#aea395",
+          "#d2c7ba",
+          "#f3eee7"
+        ]
+      },
+      "site-text": {
+        "role": "neutral",
+        "displayName": "Sepia Ink",
+        "scope": "docs/",
+        "cssVar": "--text",
+        "darkToken": "site-text-dark",
+        "tonalRamp": [
+          "#110902",
+          "#302210",
+          "#4e3f2d",
+          "#6f5e4b",
+          "#907f6b",
+          "#b4a28d",
+          "#d8c6b2",
+          "#f5ede4"
+        ]
+      },
+      "site-text-dark": {
+        "role": "neutral",
+        "displayName": "Sepia Ink (dark)",
+        "scope": "docs/",
+        "cssVar": "--text",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-text",
+        "tonalRamp": [
+          "#0f0a03",
+          "#2c2413",
+          "#4a412f",
+          "#6a604e",
+          "#8b816e",
+          "#aea490",
+          "#d2c8b5",
+          "#f3eee5"
+        ]
+      },
+      "site-muted": {
+        "role": "neutral",
+        "displayName": "Faded Sepia",
+        "scope": "docs/",
+        "cssVar": "--muted",
+        "darkToken": "site-muted-dark",
+        "tonalRamp": [
+          "#120901",
+          "#312208",
+          "#503f26",
+          "#705e44",
+          "#927f64",
+          "#b6a286",
+          "#d9c6ab",
+          "#f6ede1"
+        ]
+      },
+      "site-muted-dark": {
+        "role": "neutral",
+        "displayName": "Faded Sepia (dark)",
+        "scope": "docs/",
+        "cssVar": "--muted",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-muted",
+        "tonalRamp": [
+          "#110a00",
+          "#302306",
+          "#4e4024",
+          "#6f5f42",
+          "#908062",
+          "#b4a384",
+          "#d7c7a9",
+          "#f5eee0"
+        ]
+      },
+      "site-accent": {
+        "role": "primary",
+        "displayName": "Sienna",
+        "scope": "docs/",
+        "cssVar": "--accent",
+        "darkToken": "site-accent-dark",
+        "tonalRamp": [
+          "#190500",
+          "#401602",
+          "#6d2b06",
+          "#954823",
+          "#ba6a45",
+          "#e18d67",
+          "#ffb595",
+          "#ffe9e0"
+        ]
+      },
+      "site-accent-dark": {
+        "role": "primary",
+        "displayName": "Sienna (dark)",
+        "scope": "docs/",
+        "cssVar": "--accent",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-accent",
+        "tonalRamp": [
+          "#170600",
+          "#3e1901",
+          "#6a2f02",
+          "#934a1a",
+          "#b86c3e",
+          "#de8f61",
+          "#fdb790",
+          "#ffeade"
+        ]
+      },
+      "site-accent-hover": {
+        "role": "primary",
+        "displayName": "Burnt Sienna",
+        "scope": "docs/",
+        "cssVar": "--accent-hover",
+        "darkToken": "site-accent-hover-dark",
+        "tonalRamp": [
+          "#190500",
+          "#411602",
+          "#6e2a06",
+          "#924b2b",
+          "#b76c4c",
+          "#dd8f6e",
+          "#fdb698",
+          "#feeae1"
+        ]
+      },
+      "site-accent-hover-dark": {
+        "role": "primary",
+        "displayName": "Burnt Sienna (dark)",
+        "scope": "docs/",
+        "cssVar": "--accent-hover",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-accent-hover",
+        "tonalRamp": [
+          "#170600",
+          "#3e1901",
+          "#683003",
+          "#904d20",
+          "#b46e43",
+          "#da9165",
+          "#feb78e",
+          "#feeadf"
+        ]
+      },
+      "site-accent-text": {
+        "role": "primary",
+        "displayName": "On-Sienna Cream",
+        "scope": "docs/",
+        "cssVar": "--accent-text",
+        "darkToken": "site-accent-text-dark",
+        "tonalRamp": [
+          "#0d0b07",
+          "#29241d",
+          "#474139",
+          "#666058",
+          "#888178",
+          "#aaa49b",
+          "#cec8bf",
+          "#f1eeea"
+        ]
+      },
+      "site-accent-text-dark": {
+        "role": "primary",
+        "displayName": "On-Sienna Cream (dark)",
+        "scope": "docs/",
+        "cssVar": "--accent-text",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-accent-text",
+        "tonalRamp": [
+          "#0d0b07",
+          "#29241e",
+          "#46413a",
+          "#656059",
+          "#87827a",
+          "#aaa49c",
+          "#cdc8c1",
+          "#f0eeea"
+        ]
+      },
+      "site-card": {
+        "role": "neutral",
+        "displayName": "Plate Card",
+        "scope": "docs/",
+        "cssVar": "--card",
+        "darkToken": "site-card-dark",
+        "tonalRamp": [
+          "#0d0b07",
+          "#28251e",
+          "#45423a",
+          "#646159",
+          "#86827a",
+          "#a8a59c",
+          "#ccc9c1",
+          "#f0eeea"
+        ]
+      },
+      "site-card-dark": {
+        "role": "neutral",
+        "displayName": "Plate Card (dark)",
+        "scope": "docs/",
+        "cssVar": "--card",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-card",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a241c",
+          "#474138",
+          "#676057",
+          "#888177",
+          "#aba49a",
+          "#cfc8be",
+          "#f1eee9"
+        ]
+      },
+      "site-code-bg": {
+        "role": "neutral",
+        "displayName": "Listing Paper",
+        "scope": "docs/",
+        "cssVar": "--code-bg",
+        "darkToken": "site-code-bg-dark",
+        "tonalRamp": [
+          "#0d0b06",
+          "#28251c",
+          "#464238",
+          "#656157",
+          "#868277",
+          "#a9a599",
+          "#cdc9be",
+          "#f0eee9"
+        ]
+      },
+      "site-code-bg-dark": {
+        "role": "neutral",
+        "displayName": "Listing Paper (dark)",
+        "scope": "docs/",
+        "cssVar": "--code-bg",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-code-bg",
+        "tonalRamp": [
+          "#0e0b07",
+          "#29241d",
+          "#474139",
+          "#666058",
+          "#888179",
+          "#aba49b",
+          "#cec8bf",
+          "#f1eeea"
+        ]
+      },
+      "site-syn-cmd": {
+        "role": "syntax",
+        "displayName": "Command Plum",
+        "scope": "docs/",
+        "cssVar": "--syn-cmd",
+        "darkToken": "site-syn-cmd-dark",
+        "tonalRamp": [
+          "#1c010e",
+          "#48012b",
+          "#6e1f49",
+          "#924168",
+          "#b8628a",
+          "#de85ad",
+          "#ffadd0",
+          "#ffe7f0"
+        ]
+      },
+      "site-syn-cmd-dark": {
+        "role": "syntax",
+        "displayName": "Command Plum (dark)",
+        "scope": "docs/",
+        "cssVar": "--syn-cmd",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-syn-cmd",
+        "tonalRamp": [
+          "#1c0010",
+          "#43092e",
+          "#65294c",
+          "#88496c",
+          "#ac6a8e",
+          "#d28cb1",
+          "#f5b2d5",
+          "#ffe7f2"
+        ]
+      },
+      "site-syn-math": {
+        "role": "syntax",
+        "displayName": "Math Moss",
+        "scope": "docs/",
+        "cssVar": "--syn-math",
+        "darkToken": "site-syn-math-dark",
+        "tonalRamp": [
+          "#001000",
+          "#012f02",
+          "#204e1e",
+          "#406e3d",
+          "#61905d",
+          "#83b47f",
+          "#a9d8a5",
+          "#e0f6de"
+        ]
+      },
+      "site-syn-math-dark": {
+        "role": "syntax",
+        "displayName": "Math Moss (dark)",
+        "scope": "docs/",
+        "cssVar": "--syn-math",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-syn-math",
+        "tonalRamp": [
+          "#020f00",
+          "#0c2e02",
+          "#234e15",
+          "#426e36",
+          "#639157",
+          "#85b478",
+          "#abd89f",
+          "#e1f6db"
+        ]
+      },
+      "site-syn-env": {
+        "role": "syntax",
+        "displayName": "Environment Blue",
+        "scope": "docs/",
+        "cssVar": "--syn-env",
+        "darkToken": "site-syn-env-dark",
+        "tonalRamp": [
+          "#000c1b",
+          "#002745",
+          "#0e4570",
+          "#326593",
+          "#5487b7",
+          "#76aadc",
+          "#9dcffe",
+          "#e2f0ff"
+        ]
+      },
+      "site-syn-env-dark": {
+        "role": "syntax",
+        "displayName": "Environment Blue (dark)",
+        "scope": "docs/",
+        "cssVar": "--syn-env",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-syn-env",
+        "tonalRamp": [
+          "#000b1c",
+          "#012647",
+          "#214468",
+          "#40648a",
+          "#6086ad",
+          "#82a9d2",
+          "#a8cdf5",
+          "#e3f0ff"
+        ]
+      },
+      "site-syn-comment": {
+        "role": "syntax",
+        "displayName": "Comment Khaki",
+        "scope": "docs/",
+        "cssVar": "--syn-comment",
+        "darkToken": "site-syn-comment-dark",
+        "tonalRamp": [
+          "#120900",
+          "#322202",
+          "#513f1e",
+          "#715e3d",
+          "#947f5d",
+          "#b7a27e",
+          "#dbc6a4",
+          "#f7edde"
+        ]
+      },
+      "site-syn-comment-dark": {
+        "role": "syntax",
+        "displayName": "Comment Khaki (dark)",
+        "scope": "docs/",
+        "cssVar": "--syn-comment",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-syn-comment",
+        "tonalRamp": [
+          "#110a00",
+          "#302208",
+          "#4e4025",
+          "#6f5f44",
+          "#908064",
+          "#b4a385",
+          "#d7c7ab",
+          "#f5ede0"
+        ]
+      },
+      "site-syn-bracket": {
+        "role": "syntax",
+        "displayName": "Bracket Sienna",
+        "scope": "docs/",
+        "cssVar": "--syn-bracket",
+        "darkToken": "site-syn-bracket-dark",
+        "tonalRamp": [
+          "#190500",
+          "#401602",
+          "#6d2b06",
+          "#954823",
+          "#ba6a45",
+          "#e18d67",
+          "#ffb595",
+          "#ffe9e0"
+        ]
+      },
+      "site-syn-bracket-dark": {
+        "role": "syntax",
+        "displayName": "Bracket Sienna (dark)",
+        "scope": "docs/",
+        "cssVar": "--syn-bracket",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-syn-bracket",
+        "tonalRamp": [
+          "#170600",
+          "#3e1901",
+          "#6a2f02",
+          "#934a1a",
+          "#b86c3e",
+          "#de8f61",
+          "#fdb790",
+          "#ffeade"
+        ]
+      },
+      "site-cloth": {
+        "role": "neutral",
+        "displayName": "Sienna Bookcloth",
+        "scope": "docs/",
+        "cssVar": "--cloth",
+        "darkToken": "site-cloth-dark",
+        "tonalRamp": [
+          "#190500",
+          "#401705",
+          "#613422",
+          "#835441",
+          "#a77561",
+          "#cc9782",
+          "#efbca8",
+          "#fee9e1"
+        ]
+      },
+      "site-cloth-dark": {
+        "role": "neutral",
+        "displayName": "Sienna Bookcloth (dark)",
+        "scope": "docs/",
+        "cssVar": "--cloth",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-cloth",
+        "tonalRamp": [
+          "#120905",
+          "#312119",
+          "#4f3e36",
+          "#6f5d54",
+          "#917e75",
+          "#b5a097",
+          "#d9c4bb",
+          "#f6ece8"
+        ]
+      },
+      "site-cloth-weave": {
+        "role": "neutral",
+        "displayName": "Cloth Weave",
+        "scope": "docs/",
+        "cssVar": "--cloth-weave",
+        "darkToken": "site-cloth-weave-dark",
+        "tonalRamp": [
+          "#110902",
+          "#30220d",
+          "#4e3f2a",
+          "#6f5e48",
+          "#907f68",
+          "#b4a28a",
+          "#d8c6af",
+          "#f5ede2"
+        ]
+      },
+      "site-cloth-weave-dark": {
+        "role": "neutral",
+        "displayName": "Cloth Weave (dark)",
+        "scope": "docs/",
+        "cssVar": "--cloth-weave",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-cloth-weave",
+        "tonalRamp": [
+          "#140800",
+          "#361f01",
+          "#583b16",
+          "#795b36",
+          "#9c7c57",
+          "#c09f78",
+          "#e3c39f",
+          "#fbecdb"
+        ]
+      },
+      "site-cloth-ink": {
+        "role": "neutral",
+        "displayName": "Gilt Cream",
+        "scope": "docs/",
+        "cssVar": "--cloth-ink",
+        "darkToken": "site-cloth-ink-dark",
+        "tonalRamp": [
+          "#0f0a03",
+          "#2d2412",
+          "#4a412f",
+          "#6a604d",
+          "#8c816d",
+          "#afa48f",
+          "#d3c8b4",
+          "#f3eee5"
+        ]
+      },
+      "site-cloth-ink-dark": {
+        "role": "neutral",
+        "displayName": "Gilt Cream (dark)",
+        "scope": "docs/",
+        "cssVar": "--cloth-ink",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-cloth-ink",
+        "tonalRamp": [
+          "#0f0a03",
+          "#2c2413",
+          "#4a412f",
+          "#6a604e",
+          "#8b816e",
+          "#aea490",
+          "#d2c8b5",
+          "#f3eee5"
+        ]
+      },
+      "site-cloth-muted": {
+        "role": "neutral",
+        "displayName": "Worn Gilt",
+        "scope": "docs/",
+        "cssVar": "--cloth-muted",
+        "darkToken": "site-cloth-muted-dark",
+        "tonalRamp": [
+          "#120900",
+          "#332103",
+          "#513e21",
+          "#725e40",
+          "#947f60",
+          "#b8a181",
+          "#dbc6a7",
+          "#f7eddf"
+        ]
+      },
+      "site-cloth-muted-dark": {
+        "role": "neutral",
+        "displayName": "Worn Gilt (dark)",
+        "scope": "docs/",
+        "cssVar": "--cloth-muted",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-cloth-muted",
+        "tonalRamp": [
+          "#120900",
+          "#322204",
+          "#503f22",
+          "#705e40",
+          "#927f60",
+          "#b6a282",
+          "#dac6a8",
+          "#f6eddf"
+        ]
+      },
+      "site-ink": {
+        "role": "secondary",
+        "displayName": "Fountain Pen Blue",
+        "scope": "docs/",
+        "cssVar": "--ink",
+        "darkToken": "site-ink-dark",
+        "tonalRamp": [
+          "#000c1b",
+          "#002745",
+          "#0e4570",
+          "#326593",
+          "#5487b7",
+          "#76aadc",
+          "#9dcffe",
+          "#e2f0ff"
+        ]
+      },
+      "site-ink-dark": {
+        "role": "secondary",
+        "displayName": "Fountain Pen Blue (dark)",
+        "scope": "docs/",
+        "cssVar": "--ink",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-ink",
+        "tonalRamp": [
+          "#000b1c",
+          "#012647",
+          "#214468",
+          "#40648a",
+          "#6086ad",
+          "#82a9d2",
+          "#a8cdf5",
+          "#e3f0ff"
+        ]
+      },
+      "site-rule": {
+        "role": "neutral",
+        "displayName": "Fine Rule",
+        "scope": "docs/",
+        "cssVar": "--rule",
+        "darkToken": "site-rule-dark",
+        "tonalRamp": [
+          "#000c1b",
+          "#002745",
+          "#0e4570",
+          "#326593",
+          "#5487b7",
+          "#76aadc",
+          "#9dcffe",
+          "#e2f0ff"
+        ]
+      },
+      "site-rule-dark": {
+        "role": "neutral",
+        "displayName": "Fine Rule (dark)",
+        "scope": "docs/",
+        "cssVar": "--rule",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-rule",
+        "tonalRamp": [
+          "#000b1c",
+          "#012647",
+          "#214468",
+          "#40648a",
+          "#6086ad",
+          "#82a9d2",
+          "#a8cdf5",
+          "#e3f0ff"
+        ]
+      },
+      "site-rule-bold": {
+        "role": "neutral",
+        "displayName": "Fifth Rule",
+        "scope": "docs/",
+        "cssVar": "--rule-bold",
+        "darkToken": "site-rule-bold-dark",
+        "tonalRamp": [
+          "#000c1b",
+          "#002745",
+          "#0e4570",
+          "#326593",
+          "#5487b7",
+          "#76aadc",
+          "#9dcffe",
+          "#e2f0ff"
+        ]
+      },
+      "site-rule-bold-dark": {
+        "role": "neutral",
+        "displayName": "Fifth Rule (dark)",
+        "scope": "docs/",
+        "cssVar": "--rule-bold",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-rule-bold",
+        "tonalRamp": [
+          "#000b1c",
+          "#012647",
+          "#214468",
+          "#40648a",
+          "#6086ad",
+          "#82a9d2",
+          "#a8cdf5",
+          "#e3f0ff"
+        ]
+      },
+      "site-margin-red": {
+        "role": "neutral",
+        "displayName": "Margin Red",
+        "scope": "docs/",
+        "cssVar": "--margin-red",
+        "darkToken": "site-margin-red-dark",
+        "tonalRamp": [
+          "#1f0000",
+          "#4c0301",
+          "#7f0903",
+          "#ae261a",
+          "#d64e3e",
+          "#fb7765",
+          "#fdb4a8",
+          "#ffe9e5"
+        ]
+      },
+      "site-margin-red-dark": {
+        "role": "neutral",
+        "displayName": "Margin Red (dark)",
+        "scope": "docs/",
+        "cssVar": "--margin-red",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-margin-red",
+        "tonalRamp": [
+          "#1d0200",
+          "#4a0801",
+          "#791908",
+          "#9f3d2c",
+          "#c5604d",
+          "#ec836f",
+          "#ffb4a4",
+          "#ffe9e4"
+        ]
+      },
+      "site-tape": {
+        "role": "neutral",
+        "displayName": "Paper Tape",
+        "scope": "docs/",
+        "cssVar": "--tape",
+        "darkToken": "site-tape-dark",
+        "tonalRamp": [
+          "#0f0b01",
+          "#2c2409",
+          "#4a4227",
+          "#6a6145",
+          "#8b8265",
+          "#aea587",
+          "#d2c9ac",
+          "#f3eee1"
+        ]
+      },
+      "site-tape-dark": {
+        "role": "neutral",
+        "displayName": "Paper Tape (dark)",
+        "scope": "docs/",
+        "cssVar": "--tape",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-tape",
+        "tonalRamp": [
+          "#0f0a03",
+          "#2c2413",
+          "#4a412f",
+          "#6a604e",
+          "#8b816e",
+          "#aea490",
+          "#d2c8b5",
+          "#f3eee5"
+        ]
+      },
+      "site-tape-edge": {
+        "role": "neutral",
+        "displayName": "Tape Edge",
+        "scope": "docs/",
+        "cssVar": "--tape-edge",
+        "darkToken": "site-tape-edge-dark",
+        "tonalRamp": [
+          "#130900",
+          "#352000",
+          "#583c12",
+          "#795b33",
+          "#9c7c53",
+          "#c09f75",
+          "#e3c39c",
+          "#fbecda"
+        ]
+      },
+      "site-tape-edge-dark": {
+        "role": "neutral",
+        "displayName": "Tape Edge (dark)",
+        "scope": "docs/",
+        "cssVar": "--tape-edge",
+        "mode": "prefers-color-scheme: dark",
+        "lightToken": "site-tape-edge",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "site-error": {
+        "role": "status",
+        "displayName": "Correction Red",
+        "scope": "docs/",
+        "purpose": "Spelling squiggle, the error cross and deleted lines in the drawn mock-ups; both modes.",
+        "tonalRamp": [
+          "#1f0000",
+          "#4c0301",
+          "#7f0903",
+          "#ae261a",
+          "#d64e3e",
+          "#fb7765",
+          "#fdb4a8",
+          "#ffe9e5"
+        ]
+      },
+      "site-diff-add": {
+        "role": "status",
+        "displayName": "Insertion Green",
+        "scope": "docs/",
+        "purpose": "Tint of added lines in the history mock-up; both modes.",
+        "tonalRamp": [
+          "#000f05",
+          "#012e16",
+          "#03502b",
+          "#0a7442",
+          "#3c9762",
+          "#62bb84",
+          "#8cdfaa",
+          "#d5f9e0"
+        ]
+      },
+      "site-px-leaf": {
+        "role": "pixel",
+        "displayName": "Leaf",
+        "scope": "docs/",
+        "purpose": "Sprite stems and leaves.",
+        "tonalRamp": [
+          "#011000",
+          "#052e02",
+          "#0e5106",
+          "#227518",
+          "#48973f",
+          "#6bbc62",
+          "#94e08b",
+          "#d8fad3"
+        ],
+        "cssClass": ".px-g"
+      },
+      "site-px-leaf-deep": {
+        "role": "pixel",
+        "displayName": "Deep Leaf",
+        "scope": "docs/",
+        "purpose": "Sprite leaf shading.",
+        "tonalRamp": [
+          "#001000",
+          "#022f02",
+          "#065106",
+          "#277424",
+          "#4b9647",
+          "#6fbb6a",
+          "#97de92",
+          "#d9f9d6"
+        ],
+        "cssClass": ".px-G"
+      },
+      "site-px-sprout": {
+        "role": "pixel",
+        "displayName": "Sprout",
+        "scope": "docs/",
+        "purpose": "Young leaves.",
+        "tonalRamp": [
+          "#030f00",
+          "#112d01",
+          "#224e04",
+          "#35720c",
+          "#4d9821",
+          "#70bc4b",
+          "#98e078",
+          "#d9facc"
+        ],
+        "cssClass": ".px-l"
+      },
+      "site-px-brass": {
+        "role": "pixel",
+        "displayName": "Brass",
+        "scope": "docs/",
+        "purpose": "The key sprite and the laptop screen motif.",
+        "tonalRamp": [
+          "#110a00",
+          "#322200",
+          "#563d00",
+          "#7d5b02",
+          "#a67a06",
+          "#cf9c28",
+          "#f2c160",
+          "#feeccc"
+        ],
+        "cssClass": ".px-y"
+      },
+      "site-px-brass-light": {
+        "role": "pixel",
+        "displayName": "Lamp Yellow",
+        "scope": "docs/",
+        "purpose": "Highlights on brass.",
+        "tonalRamp": [
+          "#0f0b00",
+          "#2d2400",
+          "#4f4101",
+          "#746005",
+          "#9a800c",
+          "#c2a31b",
+          "#e5c85a",
+          "#fbefc2"
+        ],
+        "cssClass": ".px-Y"
+      },
+      "site-px-bloom": {
+        "role": "pixel",
+        "displayName": "Bloom Pink",
+        "scope": "docs/",
+        "purpose": "Flower petals.",
+        "tonalRamp": [
+          "#1c000c",
+          "#490127",
+          "#711c44",
+          "#963e63",
+          "#bb6085",
+          "#e282a7",
+          "#feaecb",
+          "#ffe7ef"
+        ],
+        "cssClass": ".px-r"
+      },
+      "site-px-bloom-heart": {
+        "role": "pixel",
+        "displayName": "Bloom Heart",
+        "scope": "docs/",
+        "purpose": "Flower centres.",
+        "tonalRamp": [
+          "#110a00",
+          "#302300",
+          "#543e01",
+          "#7a5c05",
+          "#a27c0b",
+          "#cc9e1a",
+          "#f1c251",
+          "#feedc6"
+        ],
+        "cssClass": ".px-o"
+      },
+      "site-px-pot": {
+        "role": "pixel",
+        "displayName": "Terracotta",
+        "scope": "docs/",
+        "purpose": "Flower pots and soil.",
+        "tonalRamp": [
+          "#190500",
+          "#401602",
+          "#6d2b06",
+          "#9a4417",
+          "#c0663c",
+          "#e6895f",
+          "#ffb595",
+          "#ffe9e0"
+        ],
+        "cssClass": ".px-t"
+      },
+      "site-px-pot-deep": {
+        "role": "pixel",
+        "displayName": "Deep Terracotta",
+        "scope": "docs/",
+        "purpose": "Pot rims and shading.",
+        "tonalRamp": [
+          "#1a0400",
+          "#421402",
+          "#702705",
+          "#94482a",
+          "#ba6a4b",
+          "#e08d6d",
+          "#feb59a",
+          "#fee9e2"
+        ],
+        "cssClass": ".px-T"
       }
     },
     "themeNote": "Values are the default Light theme. All 12 built-in themes (src/renderer/src/themes/*.json) and user themes set the same keys at runtime as CSS variables (--key, --syn-key) via applyTheme in themes.ts.",
@@ -338,6 +1433,61 @@
       "math-glyph": {
         "displayName": "Math glyph",
         "purpose": "Symbol and equation previews in Insert popovers."
+      },
+      "site-display": {
+        "displayName": "Display",
+        "purpose": "Page-one headline only; text-wrap balance.",
+        "scope": "docs/"
+      },
+      "site-headline": {
+        "displayName": "Headline",
+        "purpose": "Each page heading (h2).",
+        "scope": "docs/"
+      },
+      "site-title": {
+        "displayName": "Title",
+        "purpose": "Entry headings and install card titles (h3).",
+        "scope": "docs/"
+      },
+      "site-body": {
+        "displayName": "Body",
+        "purpose": "Reading text; 38em measure. Loaded from Google Fonts.",
+        "scope": "docs/"
+      },
+      "site-margin-note": {
+        "displayName": "Margin Note",
+        "purpose": "Italic. Margin notes and route links, in ink.",
+        "scope": "docs/"
+      },
+      "site-caption": {
+        "displayName": "Caption",
+        "purpose": "Italic. Plate captions (16px) and figure captions (17px), muted, led by an upright semibold \"Fig. N\".",
+        "scope": "docs/"
+      },
+      "site-field-label": {
+        "displayName": "Field Label",
+        "purpose": "Uppercase. The printed field names Date, Version and Page only.",
+        "scope": "docs/"
+      },
+      "site-field-value": {
+        "displayName": "Field Value",
+        "purpose": "Italic. Field values and page numbers, in ink.",
+        "scope": "docs/"
+      },
+      "site-button": {
+        "displayName": "Button",
+        "purpose": "The download button label.",
+        "scope": "docs/"
+      },
+      "site-brand": {
+        "displayName": "Brand",
+        "purpose": "\"OpenTex\" beside the icon in the band (24px) and footer (21px).",
+        "scope": "docs/"
+      },
+      "site-code": {
+        "displayName": "Code",
+        "purpose": "Drawn code listings. Loaded from Google Fonts.",
+        "scope": "docs/"
       }
     },
     "shadows": [
@@ -370,6 +1520,54 @@
         "name": "dialog",
         "value": "0 10px 40px rgba(0, 0, 0, 0.3)",
         "purpose": "Modal dialogs, with a rgba(0, 0, 0, 0.3) backdrop."
+      },
+      {
+        "name": "site-sheet",
+        "value": "0 2px 3px rgba(0, 0, 0, .2), 0 30px 60px -24px rgba(0, 0, 0, .55)",
+        "purpose": "The graph-paper sheet on the bookcloth.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-plate",
+        "value": "0 1px 2px rgba(50, 32, 18, .16), 0 12px 26px -14px rgba(50, 32, 18, .5)",
+        "purpose": "Plates, figures, the install sheet and the garden mirror (--plate-shadow).",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-plate-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, .4), 0 14px 30px -14px rgba(0, 0, 0, .8)",
+        "purpose": "--plate-shadow in dark mode.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-button",
+        "value": "0 1px 1px rgba(40, 24, 12, .22), 0 7px 16px -8px rgba(40, 24, 12, .5)",
+        "purpose": "The download button.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-mockup",
+        "value": "0 1px 2px rgba(0, 0, 0, .07), 0 10px 30px -10px rgba(0, 0, 0, .24)",
+        "purpose": "Drawn app popups and screenshot frames (--shadow).",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-mockup-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -10px rgba(0, 0, 0, .6)",
+        "purpose": "--shadow in dark mode.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-band-scrolled",
+        "value": "0 8px 18px -10px rgba(0, 0, 0, .6)",
+        "purpose": "The sticky cloth band once the page scrolls.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-tape",
+        "value": "0 0 0 1px var(--tape-edge) inset, 0 1px 2px rgba(0, 0, 0, .06)",
+        "purpose": "The edge of a strip of tape.",
+        "scope": "docs/"
       }
     ],
     "motion": [
@@ -397,6 +1595,24 @@
         "name": "card-flash",
         "value": "1.2s ease-out",
         "purpose": "Accent ring pulse on a comment card when jumped to."
+      },
+      {
+        "name": "site-button-lift",
+        "value": "background .15s ease, transform .15s ease",
+        "purpose": "Download button darkens and lifts 1px on hover; removed under prefers-reduced-motion.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-band-shadow",
+        "value": "box-shadow .2s ease",
+        "purpose": "The band gains its shadow once scrolled.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-caret-blink",
+        "value": "blink 1.1s steps(1) infinite",
+        "purpose": "The 2px caret in drawn listings; off under prefers-reduced-motion.",
+        "scope": "docs/"
       }
     ],
     "breakpoints": [
@@ -424,8 +1640,45 @@
         "name": "narrow",
         "value": "760px",
         "purpose": "Every tab drops its labels; welcome columns stack."
+      },
+      {
+        "name": "site-rail",
+        "value": "1179px",
+        "purpose": "At and below: no rail; the garden moves beside page one and a mirror appears at the close.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-install",
+        "value": "960px",
+        "purpose": "Install cards stack.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-narrow",
+        "value": "899px",
+        "purpose": "Full-width sheet; single-column entries; notes follow their passage.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-phone",
+        "value": "640px",
+        "purpose": "Optional band links hide; next steps stack; smaller Forest Timer frame.",
+        "scope": "docs/"
+      },
+      {
+        "name": "site-small",
+        "value": "480px",
+        "purpose": "16px padding; full-width download button.",
+        "scope": "docs/"
       }
-    ]
+    ],
+    "siteScope": {
+      "path": "docs/",
+      "tokenPrefix": "site-",
+      "darkSuffix": "-dark",
+      "fonts": "EB Garamond, Source Sans 3 and IBM Plex Mono load from Google Fonts (self-hosting is an open follow-up).",
+      "excludes": "docs/plugins/ are verbatim app plugins and follow the app system."
+    }
   },
   "components": [
     {
@@ -515,6 +1768,77 @@
       "description": "Word-style comment with an accent left bar.",
       "html": "<div class=\"ds-ccard\"><div class=\"ds-cmeta\"><b>Co-author</b> 2026-11-11</div><div class=\"ds-ctext\">This paragraph needs a figure.</div><div class=\"ds-cact\"><button>Reply</button><button>Resolve</button></div></div>",
       "css": ".ds-ccard { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; width: 260px; background: var(--bg, #ffffff); border: 1px solid var(--border, #dcdcd6); border-left: 3px solid var(--accent, #2f6feb); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--text, #24292f); cursor: pointer; } .ds-cmeta { color: var(--muted, #6e7781); font-size: 11px; } .ds-cmeta b { color: var(--text, #24292f); font-weight: 600; } .ds-ctext { margin: 3px 0 4px; } .ds-cact { display: flex; gap: 2px; margin-top: 6px; } .ds-cact button { font: inherit; font-size: 11px; padding: 1px 6px; color: var(--accent, #2f6feb); background: none; border: 0; border-radius: 6px; cursor: pointer; } .ds-cact button:hover { background: var(--panelAlt, #e8e8e4); } .ds-cact button:focus-visible { outline: 2px solid var(--accent, #2f6feb); }"
+    },
+    {
+      "name": "Site Download Button",
+      "kind": "button",
+      "refersTo": "site-button-download",
+      "scope": "docs/",
+      "description": "The sienna download button with a 2x pixel arrow; lifts 1px on hover.",
+      "html": "<a class=\"ds-site-btn\" href=\"#\"><svg viewBox=\"0 0 9 11\" width=\"18\" height=\"22\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"3\" y=\"0\" width=\"3\" height=\"4\" fill=\"currentColor\"/><rect x=\"0\" y=\"4\" width=\"9\" height=\"1\" fill=\"currentColor\"/><rect x=\"1\" y=\"5\" width=\"7\" height=\"1\" fill=\"currentColor\"/><rect x=\"2\" y=\"6\" width=\"5\" height=\"1\" fill=\"currentColor\"/><rect x=\"3\" y=\"7\" width=\"3\" height=\"1\" fill=\"currentColor\"/><rect x=\"4\" y=\"8\" width=\"1\" height=\"1\" fill=\"currentColor\"/><rect x=\"0\" y=\"10\" width=\"9\" height=\"1\" fill=\"currentColor\"/></svg><span>Download OpenTex</span></a>",
+      "css": ".ds-site-btn{display:inline-flex;align-items:center;gap:12px;background:var(--accent,#a0522d);color:var(--accent-text,#fff8ee);text-decoration:none;font:650 19px/1.1 'Source Sans 3',system-ui,sans-serif;padding:15px 22px 15px 18px;border-radius:3px;box-shadow:0 1px 1px rgba(40,24,12,.22),0 7px 16px -8px rgba(40,24,12,.5);transition:background .15s ease,transform .15s ease} .ds-site-btn:hover{background:var(--accent-hover,#8a4424);transform:translateY(-1px)} .ds-site-btn:active{transform:none} .ds-site-btn:focus-visible{outline:2px solid var(--accent,#a0522d);outline-offset:3px}"
+    },
+    {
+      "name": "Site Boxed Result",
+      "kind": "card",
+      "refersTo": "site-result-box",
+      "scope": "docs/",
+      "description": "The 3px double-ruled box around the download and its notes.",
+      "html": "<div class=\"ds-site-result\"><a class=\"ds-site-result-btn\" href=\"#\">Download OpenTex</a><p>For <a href=\"#\">Mac (Intel)</a> and <a href=\"#\">Windows</a></p></div>",
+      "css": ".ds-site-result{max-width:640px;padding:20px 22px 18px;border:3px double var(--text,#433422);background:#f8f1e3;color:#433422;font:18px/1.6 'Source Sans 3',system-ui,sans-serif} .ds-site-result p{font-size:15.5px;color:#6c5a40;margin:12px 0 0} .ds-site-result a{color:#a0522d;text-underline-offset:3px} .ds-site-result a:hover{color:#8a4424} .ds-site-result-btn{display:inline-block;background:#a0522d;color:#fff8ee!important;text-decoration:none;font-weight:650;padding:15px 22px;border-radius:3px}"
+    },
+    {
+      "name": "Site Cloth Band",
+      "kind": "nav",
+      "refersTo": "site-band",
+      "scope": "docs/",
+      "description": "The sticky bookcloth band with the brand and the page links.",
+      "html": "<header class=\"ds-site-band\"><a class=\"ds-site-brand\" href=\"#\">OpenTex</a><nav><a href=\"#\">Why switch</a><a href=\"#\">Install</a><a href=\"#\">GitHub</a></nav></header>",
+      "css": ".ds-site-band{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 32px;background-color:#5e3220;background-image:repeating-linear-gradient(45deg,rgba(255,236,210,.045) 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,rgba(0,0,0,.07) 0 1px,transparent 1px 3px)} .ds-site-brand{color:#f6ead4;text-decoration:none;font:600 24px 'EB Garamond',Georgia,serif} .ds-site-band nav{display:flex;gap:24px;font:16px 'Source Sans 3',system-ui,sans-serif} .ds-site-band nav a{color:#dcc5a4;text-decoration:none} .ds-site-band nav a:hover{color:#f6ead4;text-decoration:underline} .ds-site-band a:focus-visible{outline:2px solid #f6ead4;outline-offset:3px}"
+    },
+    {
+      "name": "Site Margin Note Entry",
+      "kind": "custom",
+      "refersTo": "site-margin-note",
+      "scope": "docs/",
+      "description": "An entry on graph paper: a blue-ink italic note left of the red double margin rule, text on the right.",
+      "html": "<div class=\"ds-site-entry\"><p class=\"ds-site-mn\">For people on Overleaf, TeXstudio or VS Code.</p><div class=\"ds-site-tx\"><h3>Local and private</h3><p>Your paper stays in your own folder as plain .tex files.</p></div></div>",
+      "css": ".ds-site-entry{position:relative;display:grid;grid-template-columns:170px minmax(0,1fr);column-gap:36px;padding:24px;background-color:#f8f1e3;background-image:linear-gradient(rgba(42,93,138,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(42,93,138,.15) 1px,transparent 1px),linear-gradient(rgba(42,93,138,.085) 1px,transparent 1px),linear-gradient(90deg,rgba(42,93,138,.085) 1px,transparent 1px);background-size:120px 120px,120px 120px,24px 24px,24px 24px;color:#433422;font:18px/1.6 'Source Sans 3',system-ui,sans-serif} .ds-site-entry::before{content:'';position:absolute;top:0;bottom:0;left:calc(24px + 170px + 18px - 2px);width:4px;background:linear-gradient(90deg,rgba(192,57,43,.5) 0 1px,transparent 1px 3px,rgba(192,57,43,.5) 3px 4px)} .ds-site-mn{margin:0;padding-top:5px;font:italic 400 18px/1.32 'EB Garamond',Georgia,serif;color:#2a5d8a} .ds-site-tx h3{margin:0;font:500 28px/1.1 'EB Garamond',Georgia,serif} .ds-site-tx p{margin:10px 0 0}"
+    },
+    {
+      "name": "Site Header Fields",
+      "kind": "custom",
+      "refersTo": "site-field-value",
+      "scope": "docs/",
+      "description": "Page one printed fields: uppercase label, italic ink value on an underline.",
+      "html": "<dl class=\"ds-site-fields\"><div><dt>Date</dt><dd>7 Dec 2026</dd></div><div><dt>Version</dt><dd>0.5.2</dd></div><div><dt>Page</dt><dd>1</dd></div></dl>",
+      "css": ".ds-site-fields{display:flex;align-items:baseline;gap:30px;margin:0;background:#f8f1e3;padding:16px} .ds-site-fields div{display:flex;align-items:baseline;gap:8px} .ds-site-fields dt{font:600 11.5px/1 'Source Sans 3',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6c5a40} .ds-site-fields dd{margin:0;min-width:84px;padding:0 6px 1px;border-bottom:1px solid #d8cbb0;font:italic 500 20px/1.2 'EB Garamond',Georgia,serif;color:#2a5d8a}"
+    },
+    {
+      "name": "Site Taped Plate",
+      "kind": "card",
+      "refersTo": "site-plate",
+      "scope": "docs/",
+      "description": "A card-coloured plate held by two strips of torn tape, with a numbered italic caption.",
+      "html": "<figure class=\"ds-site-plate ds-taped\"><div class=\"ds-site-plate-img\"></div><figcaption><b>Fig. 1</b> Writing Garden, running here for real.</figcaption></figure>",
+      "css": ".ds-site-plate{position:relative;margin:24px;padding:10px 10px 12px;width:260px;background:#fbf7ee;box-shadow:0 1px 2px rgba(50,32,18,.16),0 12px 26px -14px rgba(50,32,18,.5)} .ds-site-plate-img{height:140px;background:#efe6d3} .ds-site-plate figcaption{margin-top:10px;font:italic 16px/1.4 'EB Garamond',Georgia,serif;color:#6c5a40} .ds-site-plate figcaption b{font-style:normal;font-weight:600;color:#433422;margin-right:.3em} .ds-taped::before,.ds-taped::after{content:'';position:absolute;top:-11px;width:78px;height:24px;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 35%,rgba(255,255,255,.1) 70%,transparent),var(--tape,rgba(246,236,204,.72));box-shadow:0 0 0 1px var(--tape-edge,rgba(120,90,50,.14)) inset,0 1px 2px rgba(0,0,0,.06);clip-path:polygon(0 0,100% 0,100% 4px,calc(100% - 3px) 4px,calc(100% - 3px) 8px,100% 8px,100% 12px,calc(100% - 3px) 12px,calc(100% - 3px) 16px,100% 16px,100% 20px,calc(100% - 3px) 20px,calc(100% - 3px) 100%,3px 100%,3px 20px,0 20px,0 16px,3px 16px,3px 12px,0 12px,0 8px,3px 8px,3px 4px,0 4px)} .ds-taped::before{left:16px;transform:rotate(-5deg)} .ds-taped::after{right:14px;transform:rotate(4deg)}"
+    },
+    {
+      "name": "Site Install Card",
+      "kind": "card",
+      "refersTo": "site-install-card",
+      "scope": "docs/",
+      "description": "An install card with sienna-circled numbered steps and an outlined download chip.",
+      "html": "<div class=\"ds-site-card\"><h3>Windows <a href=\"#\">Download .exe</a></h3><ol><li>Double-click the installer.</li><li>Click More info, then Run anyway.</li></ol></div>",
+      "css": ".ds-site-card{background:#fbf7ee;border:1px solid #d8cbb0;border-radius:14px;padding:30px;box-shadow:0 1px 2px rgba(0,0,0,.06);color:#433422;font:17px/1.6 'Source Sans 3',system-ui,sans-serif} .ds-site-card h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 18px;font:500 28px/1.1 'EB Garamond',Georgia,serif} .ds-site-card h3 a{font:600 15px 'Source Sans 3',system-ui,sans-serif;color:#a0522d;text-decoration:none;border:1px solid #a0522d;padding:5px 12px;border-radius:8px} .ds-site-card h3 a:hover{background:#a0522d;color:#fff8ee} .ds-site-card ol{list-style:none;margin:0;padding:0;counter-reset:s} .ds-site-card li{counter-increment:s;position:relative;padding-left:46px;margin:0 0 16px} .ds-site-card li::before{content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:600 19px 'EB Garamond',Georgia,serif;color:#a0522d;border:1.5px solid #a0522d}"
+    },
+    {
+      "name": "Site Pixel Sprite",
+      "kind": "custom",
+      "scope": "docs/",
+      "description": "A sprite map drawn as SVG rects with crispEdges at a whole-pixel scale (here the pot, 4x).",
+      "html": "<span class=\"ds-site-px\"><svg viewBox=\"0 0 12 12\" width=\"48\" height=\"48\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"4\" y=\"0\" width=\"3\" height=\"1\" fill=\"#f08fb4\"/><rect x=\"3\" y=\"1\" width=\"2\" height=\"1\" fill=\"#f08fb4\"/><rect x=\"5\" y=\"1\" width=\"1\" height=\"1\" fill=\"#f6c445\"/><rect x=\"6\" y=\"1\" width=\"2\" height=\"1\" fill=\"#f08fb4\"/><rect x=\"4\" y=\"2\" width=\"3\" height=\"1\" fill=\"#f08fb4\"/><rect x=\"5\" y=\"3\" width=\"1\" height=\"1\" fill=\"#3f8f36\"/><rect x=\"2\" y=\"4\" width=\"1\" height=\"1\" fill=\"#84d160\"/><rect x=\"5\" y=\"4\" width=\"1\" height=\"1\" fill=\"#3f8f36\"/><rect x=\"8\" y=\"4\" width=\"1\" height=\"1\" fill=\"#84d160\"/><rect x=\"3\" y=\"5\" width=\"2\" height=\"1\" fill=\"#84d160\"/><rect x=\"5\" y=\"5\" width=\"1\" height=\"1\" fill=\"#3f8f36\"/><rect x=\"6\" y=\"5\" width=\"2\" height=\"1\" fill=\"#84d160\"/><rect x=\"5\" y=\"6\" width=\"1\" height=\"1\" fill=\"#3f8f36\"/><rect x=\"2\" y=\"7\" width=\"8\" height=\"1\" fill=\"#c66c42\"/><rect x=\"2\" y=\"8\" width=\"8\" height=\"1\" fill=\"#94482a\"/><rect x=\"3\" y=\"9\" width=\"6\" height=\"2\" fill=\"#c66c42\"/><rect x=\"4\" y=\"11\" width=\"4\" height=\"1\" fill=\"#c66c42\"/></svg></span>",
+      "css": ".ds-site-px{display:inline-block;line-height:0;padding:12px;background:#f8f1e3} .ds-site-px svg{display:block}"
     }
   ],
   "narrative": {
@@ -586,6 +1910,76 @@
       "Don't hard-code Light theme hex values in UI code.",
       "Don't use the accent as decoration or for more than one competing action per view.",
       "Don't introduce web fonts for the chrome; the system font is the interface's voice."
-    ]
+    ],
+    "scopes": {
+      "docs/": {
+        "title": "Download site (docs/)",
+        "northStar": "The Lab Notebook",
+        "overview": "The site is one researcher's lab notebook, opened on a desk. A sienna bookcloth cover is the ground of the whole page; on it lies a cream sheet of graph paper with a red double margin rule. The text sits on the ruled side of the margin, blue-ink notes in Garamond italic sit in the margin column, and pictures (screenshots, the live plugins, pixel doodles) are taped in like plates. The palette follows the app's own Sepia theme, so the site and the app share their warm colours without sharing chrome.\n\nEverything decorative is drawn in CSS or code: the bookcloth weave and the graph rules are gradients, the tape's torn ends are a whole-pixel clip path, and the pixel sprites are SVG rectangles built from character maps in site.js. Nothing on the page is a decorative photograph. The page is generous and bookish (18px body, 38em measure) and stays calm: motion is limited to the live plugins, the blinking caret in a drawn listing and a small lift on the download button.",
+        "keyCharacteristics": [
+          "A sienna bookcloth ground with a cream graph-paper sheet laid on it.",
+          "A red double margin rule; blue-ink Garamond italic notes on its left, text on its right.",
+          "Screenshots and live plugins taped in as plates with numbered italic captions.",
+          "Pixel sprites drawn in code at whole-pixel scale, in the page's own colours.",
+          "EB Garamond for headings and the hand of the notebook, Source Sans 3 for reading, IBM Plex Mono for code.",
+          "Every colour has a light and a dark value; dark mode is a dark leather cover with a dim sheet, not an inverted page."
+        ],
+        "rules": [
+          {
+            "name": "The Two Covers Rule",
+            "body": "Every site colour is a CSS variable with a dark value in the `prefers-color-scheme: dark` block. In dark mode the cloth goes to near-black leather, the rules and tape fade, and the ink lightens to a pale blue; nothing is simply inverted. The only literals are the pixel palette, Correction Red, Insertion Green and black-alpha shadows.",
+            "section": "colors"
+          },
+          {
+            "name": "The Ink and Sienna Rule",
+            "body": "Blue ink is the notebook writing; sienna is the thing to do. Margin notes, field values and numerals are ink; buttons, links and focus are sienna. Don't swap them.",
+            "section": "colors"
+          },
+          {
+            "name": "The Hand Is Garamond Italic Rule",
+            "body": "Anything \"written in\" (margin notes, captions, field values, page numbers, list numerals) is EB Garamond italic in ink or muted. There is no handwriting or script font.",
+            "section": "typography"
+          },
+          {
+            "name": "The Printed Field Rule",
+            "body": "Uppercase letter-spaced text (site-field-label) is reserved for the printed field names on page one. It never labels a heading or a section.",
+            "section": "typography"
+          },
+          {
+            "name": "The Paper on Cloth Rule",
+            "body": "Depth means paper lying on paper or on cloth: warm-brown or black shadows with a long negative-spread tail. Plates are held by tape, not by borders or glows.",
+            "section": "elevation"
+          },
+          {
+            "name": "The Whole Pixel Rule",
+            "body": "Pixel art is drawn in code at an integer scale with crisp edges, in the page's own colours. No raster sprites, no smoothing, no fractional scale (the one exception is the 75% doodle on narrow screens, set by `zoom`).",
+            "section": "components"
+          },
+          {
+            "name": "The Taped, Not Framed Rule",
+            "body": "Pictures enter the notebook as plates held by tape at the top corners, with a numbered italic caption beneath.",
+            "section": "components"
+          }
+        ],
+        "dos": [
+          "**Do** set every new site colour as a variable in `:root` with a dark value in the `prefers-color-scheme: dark` block.",
+          "**Do** write notes, captions, field values and numerals in EB Garamond italic in ink (site-ink) or muted.",
+          "**Do** keep reading text in Source Sans 3 at 18px with a 38em measure, and code in IBM Plex Mono.",
+          "**Do** put pictures in as taped plates or figures with a numbered \"Fig. N\" caption, and give them the plate shadow.",
+          "**Do** draw pixel art as sprite maps at whole-pixel scale with crisp edges.",
+          "**Do** keep sienna for the action, links and focus, and blue ink for the notebook's writing.",
+          "**Do** keep the app icon to the brand mark in the band and footer (and the favicon); it is protected by TRADEMARKS.md."
+        ],
+        "donts": [
+          "**Don't** use a handwriting or script font; the hand is Garamond italic.",
+          "**Don't** frame the site as an arcade or a game (\"PRESS START\", levels, pages to flip before the download).",
+          "**Don't** lay content out as a grid of feature cards; content is entries beside margin notes.",
+          "**Don't** round notebook surfaces beyond 3px; larger radii belong only to the drawn app mock-ups.",
+          "**Don't** use uppercase letter-spaced labels above headings or sections; uppercase is for the printed field names.",
+          "**Don't** add decorative photos or raster sprites.",
+          "**Don't** use the app icon at a larger size or as decoration."
+        ]
+      }
+    }
   }
 }

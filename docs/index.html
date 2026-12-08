@@ -3,157 +3,138 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OpenTex: LaTeX has never been easier</title>
-    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for scientists, for Mac and Windows. Simple, shareable comments, Word-style track changes, AI reviewers, local files, Word import and export." />
-    <meta property="og:title" content="OpenTex: LaTeX has never been easier" />
-    <meta property="og:description" content="A free, open-source LaTeX editor for scientists. Mac and Windows." />
+    <title>OpenTex: LaTeX on your own computer, and a pleasure to write in</title>
+    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for Mac and Windows. It uses your own TeX, keeps your files in your own folder, and has live preview, errors in plain English, Word-style track changes and comments." />
+    <meta property="og:title" content="OpenTex: LaTeX on your own computer, and a pleasure to write in" />
+    <meta property="og:description" content="A free, open-source LaTeX editor for Mac and Windows." />
     <meta property="og:image" content="https://austinhouston.github.io/OpenTex/img/app.jpg" />
-    <meta name="theme-color" content="#f8f1e3" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1d1913" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#5e3220" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#24150e" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="icon.png" />
     <link rel="apple-touch-icon" href="img/icon-512.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600;700&display=swap" />
+    <script>document.documentElement.classList.add('js')</script>
     <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+    <script src="plugins/writing-garden/garden.js" defer></script>
   </head>
   <body>
-    <header class="topbar" id="top">
-      <div class="wrap">
-        <a class="brand" href="#top"><img src="icon.png" alt="" width="32" height="32" />OpenTex</a>
-        <nav aria-label="Sections">
-          <a class="opt" href="#why">Why</a>
-          <a class="opt" href="#features">Features</a>
+    <header class="band" id="top">
+      <div class="band-in">
+        <a class="brand" href="#top"><img src="icon.png" alt="" width="28" height="28" />OpenTex</a>
+        <nav aria-label="Pages">
+          <a class="opt" href="#switch">Why switch</a>
+          <a class="opt" href="#new">New to LaTeX</a>
+          <a class="opt" href="#word">From Word</a>
           <a href="#install">Install</a>
           <a href="https://github.com/AustinHouston/OpenTex">GitHub</a>
         </nav>
       </div>
     </header>
 
-    <main>
-      <!-- ============ HERO ============ -->
-      <section class="hero">
-        <div class="wrap">
-          <img class="hero-icon" src="img/icon-512.png" alt="OpenTex icon" width="148" height="148" />
-          <p class="eyebrow">OpenTex &middot; free &amp; open source</p>
-          <h1>LaTeX has never been <em>easier</em></h1>
-          <p class="lede">A simple LaTeX editor for scientists. Write, compile, review and share, with your files staying on your own computer. For Mac and Windows.</p>
+    <div class="sheet">
+      <main class="pages">
+        <!-- ============ PAGE 1 ============ -->
+        <section class="page first" aria-labelledby="h-offer">
+          <dl class="fields">
+            <div><dt>Date</dt><dd>7 Dec 2026</dd></div>
+            <div><dt>Version</dt><dd>0.5.2</dd></div>
+            <div class="pg"><dt>Page</dt><dd>1</dd></div>
+          </dl>
 
-          <div class="cta">
-            <a class="btn dl-main" href="https://github.com/AustinHouston/OpenTex/releases/latest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-              <span>Download OpenTex</span>
-            </a>
-            <div class="alt dl-alt"></div>
-            <p class="cta-version">Version 0.5.2 &middot; New: <a href="#review">track changes and AI reviewers</a></p>
-            <p class="cta-note">No administrator rights needed. No TeX yet? OpenTex offers to install a small one (TinyTeX) for you on first launch.</p>
-          </div>
+          <div class="entry">
+            <nav class="mn routes" aria-label="Start here">
+              <a href="#switch">Already use LaTeX? <span>Why switch, p.&nbsp;2</span></a>
+              <a href="#new">New to LaTeX? <span>Start on p.&nbsp;3</span></a>
+              <a href="#word">Coming from Word? <span>p.&nbsp;4</span></a>
+            </nav>
+            <div class="tx offer">
+              <h1 id="h-offer">LaTeX on your own computer, and a pleasure to write in</h1>
+              <p class="lede">Your own TeX, your own folder, and your paper is never sent to a server. Live preview as you type, errors in plain English, and track changes your Word co-authors already know. For Mac and Windows.</p>
 
-          <div class="window">
-            <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img src="img/app.jpg" width="1400" height="868" alt="The OpenTex window: the ribbon on its Insert tab, file tree and outline, LaTeX source, the compiled PDF and a comment." />
-          </div>
-        </div>
-      </section>
+              <div class="result" id="get">
+                <div class="get">
+                  <a class="btn dl-main" href="https://github.com/AustinHouston/OpenTex/releases/latest">
+                    <span class="px" data-px="arrow" data-scale="2"></span>
+                    <span class="label">Download OpenTex</span>
+                  </a>
+                  <p class="alt dl-alt">For <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-apple-silicon.dmg">Mac (Apple silicon)</a>, <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg">Mac (Intel)</a> and <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe">Windows</a></p>
+                </div>
+                <p class="get-note">Free and open source. No administrator rights needed. No TeX yet? On first launch OpenTex offers to install a small one (TinyTeX) for you.</p>
+                <p class="get-new">New in 0.5.2: <a href="#review">track changes and AI reviewers</a></p>
+                <div class="next" id="next" aria-live="polite"></div>
+              </div>
 
-      <!-- ============ WHY ============ -->
-      <section class="why" id="why">
-        <div class="wrap">
-          <div class="sec-head">
-            <p class="eyebrow">Why OpenTex</p>
-            <h2>Everything a paper needs, nothing it doesn’t</h2>
-          </div>
-        </div>
-        <div class="wrap">
-          <div class="why-grid">
-            <div class="why-item">
-              <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" opacity="0"/><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg></span>
-              <h3>Simple</h3>
-              <p>Only the features you need.</p>
-              <p class="sub">Open a folder, write, press Compile.</p>
-            </div>
-            <div class="why-item">
-              <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="8" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 14.3c.9-.8 1.9-1.3 3-1.3 2.3 0 4.1 1.6 4.6 4.5"/></svg></span>
-              <h3>Shareable</h3>
-              <p>Send your paper out for review, and accept or reject each change that comes back.</p>
-              <p class="sub">Comments, changes and references live in the project folder, so they travel with it.</p>
-            </div>
-            <div class="why-item">
-              <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M2 19.5h20M10 15.5l-.5 4M14 15.5l.5 4"/><path d="M9 9.5h6M9 12h4"/></svg></span>
-              <h3>Local</h3>
-              <p>Own your files.</p>
-              <p class="sub">Plain files on your computer. The AI apps of your choice can review your paper and suggest changes.</p>
-            </div>
-            <div class="why-item">
-              <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span>
-              <h3>Adaptable</h3>
-              <p>Movable panels, expandable plugins.</p>
-              <p class="sub">Drag panels where you want them; turn plugins on in Settings to add new panels.</p>
-            </div>
-            <div class="why-item">
-              <span class="why-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l4 4V21a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 21V3a.5.5 0 0 1 .5-.5z"/><path d="M14 2.5V7h4"/><path d="M9 11.5l1.2 5 1.8-3.6 1.8 3.6 1.2-5"/></svg></span>
-              <h3>Word import/export</h3>
-              <p>Drag and drop your Word .docx and EndNote library. Export back to Word for co-authors.</p>
-              <p class="sub">Equations, figures and comments come along both ways, and a co-author’s tracked changes come back as suggestions.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ FEATURES ============ -->
-      <section class="features" id="features">
-        <div class="wrap">
-          <div class="sec-head">
-            <p class="eyebrow">Features</p>
-            <h2>A closer look</h2>
-          </div>
-
-          <!-- Classic + spellcheck -->
-          <div class="pair">
-            <div class="card">
-              <span class="tag">Editor</span>
-              <h3>Classic LaTeX features</h3>
-              <p>Syntax highlighting, and autocomplete for <code>\cite{}</code> (keys from your .bib files), <code>\ref{}</code> (from your <code>\label</code>s), environments and commands.</p>
-<pre class="code" aria-label="Example: typing \cite{ein shows matching keys from refs.bib"><span class="ln">9</span>Energy and mass are related by
-<span class="ln">10</span><span class="m">$E = mc^2$</span>, as shown by <span class="c">\cite</span><span class="b">{</span>ein<span class="caret"></span>
-<div class="popup" aria-hidden="true"><div class="on"><span>einstein1905</span><span>refs.bib</span></div></div></pre>
-            </div>
-            <div class="card">
-              <span class="tag">Editor</span>
-              <h3>Spellcheck</h3>
-              <p>Built-in spellcheck that ignores LaTeX commands and math. Right-click a word for suggestions, or to add it to your dictionary.</p>
-<pre class="code" aria-label="Example: a misspelled word underlined, with a right-click menu of suggestions"><span class="ln">6</span>We <span class="squig">solv</span> <span class="c">\begin</span><span class="b">{</span><span class="e">equation</span><span class="b">}</span>
-<span class="ln">7</span>  <span class="c">\nabla</span>^2 <span class="c">\phi</span> = -<span class="c">\frac</span><span class="b">{</span><span class="c">\rho</span><span class="b">}{</span><span class="c">\varepsilon</span>_0<span class="b">}</span>.
-<div class="popup" aria-hidden="true"><div class="on"><span>✓ solve</span><span></span></div><div><span>✓ sold</span><span></span></div><div><span>Add “solv” to dictionary</span><span></span></div><hr /><div><span>Add comment on this line</span><span></span></div><div><span>Show in PDF</span><span></span></div></div></pre>
+              <div class="slot" id="slot-p1">
+                <figure class="plate garden" id="garden-plate">
+                  <div class="scene" id="scene">
+                    <canvas id="garden" width="110" height="100" role="img" aria-label="Writing garden"></canvas>
+                    <button class="page-btn" id="older" tabindex="-1" aria-hidden="true">‹</button>
+                    <button class="page-btn" id="newer" tabindex="-1" aria-hidden="true">›</button>
+                    <div class="note" id="note"></div>
+                  </div>
+                  <figcaption>
+                    <b>Fig. 1</b> Writing Garden, one of OpenTex’s built-in plugins, running here for real. In the app it grows with the words you write; here it counts the words you read: <span class="readout" id="readout">none yet, so it is still a seed</span>.
+                    <span class="aside">The shelf of earlier days is made up.</span>
+                  </figcaption>
+                  <div hidden>
+                    <span id="words"></span><span id="stage"></span><span id="streak"></span>
+                    <button id="gear" tabindex="-1">Garden settings</button>
+                    <div id="pop">
+                      <input type="checkbox" id="goal-on" tabindex="-1" /><input type="number" id="goal" tabindex="-1" />
+                      <input type="checkbox" id="finished" tabindex="-1" /><span id="finished-label"></span>
+                      <ul id="rare"></ul>
+                    </div>
+                  </div>
+                </figure>
+              </div>
             </div>
           </div>
 
-          <!-- Errors + DOI -->
-          <div class="pair">
-            <div class="card">
-              <span class="tag">Help</span>
-              <h3>Errors in plain English</h3>
-              <p>Every LaTeX error comes with a short explanation of what went wrong and where, and, when the fix is clear, a button that makes it for you.</p>
+          <div class="entry wide">
+            <figure class="tx fig taped">
+              <img src="img/app.jpg" width="1400" height="868" alt="The OpenTex window: the ribbon on its Insert tab, file tree and outline, LaTeX source, the compiled PDF and a comment." />
+              <figcaption><b>Fig. 2</b> The OpenTex window: source and PDF side by side, with the outline, a comment and the ribbon.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <!-- ============ PAGE 2: already use LaTeX ============ -->
+        <section class="page" id="switch" aria-labelledby="h-switch">
+          <p class="pno">p.&nbsp;2</p>
+          <div class="entry">
+            <p class="mn">For people on Overleaf, TeXstudio or VS&nbsp;Code.</p>
+            <div class="tx">
+              <h2 id="h-switch">Why switch from the editor you use now</h2>
+              <p class="intro">OpenTex does one job, writing papers, and does it well. Three things set it apart.</p>
+            </div>
+          </div>
+
+          <div class="entry obs">
+            <div class="mn doodle"><span class="px" data-px="laptop" data-scale="4"></span></div>
+            <div class="tx">
+              <h3>Local and private</h3>
+              <p>OpenTex runs the TeX already on your computer, whether that’s MacTeX, TeX Live, MiKTeX or TinyTeX, with pdfLaTeX, XeLaTeX or LuaLaTeX, through latexmk when you have it. Your paper stays in your own folder as plain <code>.tex</code> and <code>.bib</code> files and is never sent to a server, so OpenTex works offline and behind your institution’s firewall.</p>
+              <p class="muted">Co-authors share the folder however they like, by email, Dropbox or git. OpenTex notices changes on disk and reloads.</p>
+            </div>
+          </div>
+
+          <div class="entry obs">
+            <div class="mn doodle"><span class="px" data-px="check" data-scale="4"></span></div>
+            <div class="tx">
+              <h3>Simple, and it just compiles</h3>
+              <p>Sensible defaults and few settings. Every LaTeX error comes with a short explanation of what went wrong and where, and, when the fix is clear, a button that makes it for you.</p>
 <div class="code prob" aria-label="Example: an Undefined control sequence error, explained, with an Add package button"><div class="prob-head"><span class="x">✗</span> results.tex:12 <span class="raw">Undefined control sequence.</span></div>
 <p class="prob-say"><code>\SI</code> comes from the <b>siunitx</b> package, which your paper doesn’t load yet.</p>
 <div class="prob-fix"><span class="fixbtn">Add \usepackage{siunitx}</span><span class="k">or press Undo afterwards</span></div></div>
-            </div>
-            <div class="card">
-              <span class="tag">Cite</span>
-              <h3>Add a reference by DOI</h3>
-              <p>Paste a DOI or arXiv ID. OpenTex looks the paper up, adds it to your .bib file and cites it, in one step.</p>
-<div class="code" aria-label="Example: a DOI looked up and cited"><div class="doi-in">10.1038/nature14539</div><div class="doi-out"><b>LeCun, Bengio &amp; Hinton (2015)</b> Deep learning. <i>Nature</i> 521, 436–444<span class="k"> → lecun2015deep</span></div><span class="ln">14</span>Neural networks learn features~<span class="c">\cite</span><span class="b">{</span>lecun2015deep<span class="b">}</span>.</div>
+              <p>Your work saves itself two seconds after you stop typing, and unsaved changes come back if your computer crashes. Every saved version is kept, so you can see exactly what changed and go back to any of them.</p>
             </div>
           </div>
-
-          <!-- History -->
-          <div class="row flip">
-            <div class="text">
-              <span class="tag">Safe</span>
-              <h3>Autosave and version history</h3>
-              <p>Your work saves itself a moment after you stop typing, and unsaved changes come back if your computer crashes.</p>
-              <p class="muted">Every saved version is kept, so you can see exactly what changed and go back to any of them. <b>Changes since…</b> shows what a co-author changed in the folder while you were away. Versions are kept in OpenTex’s own folder, so your project stays clean.</p>
-            </div>
+          <div class="entry">
+            <p class="mn"><b>Changes since…</b> shows what a co-author changed in the folder while you were away.</p>
+            <div class="tx">
             <div class="shot hist" aria-label="Example: a list of earlier versions and the changes in one of them">
               <ul class="hist-list"><li class="on"><b>Today, 3:42 pm</b><span>Saved by you · +2 lines</span></li><li><b>Today, 11:05 am</b><span>Changed outside OpenTex</span></li><li><b>Yesterday</b><span>Before a Design change</span></li></ul>
 <pre class="code hist-diff"><span class="ln">21</span>The signal decays within 4 ms.
@@ -162,38 +143,123 @@
 <span class="add"><span class="ln">23</span>which matches all eight runs.</span>
 <span class="ln">24</span>Residuals are shown in Fig.~<span class="c">\ref</span><span class="b">{</span>fig:res<span class="b">}</span>.</pre>
             </div>
+            </div>
           </div>
 
-          <!-- Comments -->
-          <div class="row">
-            <div class="text">
-              <span class="tag">Collaborate</span>
+          <div class="entry obs">
+            <div class="mn doodle"><span class="px" data-px="pot" data-scale="4"></span></div>
+            <div class="tx">
+              <h3>Pleasant to write in</h3>
+              <p>Live preview rebuilds the PDF about a second after you pause, saved or not, and keeps your place. On a 70-page paper each rebuild takes about half a second. Double-click anywhere in the PDF to jump to that line of source; press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>&nbsp;+&nbsp;<kbd>J</kbd> to jump back.</p>
+            </div>
+          </div>
+          <div class="entry">
+            <p class="mn">Live preview builds in its own temporary folder. Your files only change when you save.</p>
+            <figure class="tx fig taped">
+              <img src="img/synctex.jpg" width="1400" height="868" loading="lazy" alt="LaTeX source beside the compiled PDF, with the ribbon above." />
+              <figcaption><b>Fig. 3</b> Source and PDF, linked both ways.</figcaption>
+            </figure>
+          </div>
+
+          <div class="entry">
+            <div class="mn"></div>
+            <div class="tx">
+              <h3>And the everyday things, done properly</h3>
+              <p>Autocomplete for <code>\cite{}</code> keys from your .bib files, <code>\ref{}</code> from your <code>\label</code>s, environments and commands. A spellcheck that ignores commands and math. Paste a DOI or arXiv ID and OpenTex looks the paper up, adds it to your .bib file and cites it, in one step.</p>
+            </div>
+          </div>
+          <div class="entry wide">
+            <div class="tx mocks">
+<pre class="code" aria-label="Example: typing \cite{ein shows matching keys from refs.bib"><span class="ln">9</span>Energy and mass are related by
+<span class="ln">10</span><span class="m">$E = mc^2$</span>, as shown by <span class="c">\cite</span><span class="b">{</span>ein<span class="caret"></span>
+<div class="popup" aria-hidden="true"><div class="on"><span>einstein1905</span><span>refs.bib</span></div></div></pre>
+<pre class="code" aria-label="Example: a misspelled word underlined, with a right-click menu of suggestions"><span class="ln">6</span>We <span class="squig">solv</span> <span class="c">\begin</span><span class="b">{</span><span class="e">equation</span><span class="b">}</span>
+<span class="ln">7</span>  <span class="c">\nabla</span>^2 <span class="c">\phi</span> = -<span class="c">\frac</span><span class="b">{</span><span class="c">\rho</span><span class="b">}{</span><span class="c">\varepsilon</span>_0<span class="b">}</span>.
+<div class="popup" aria-hidden="true"><div class="on"><span>✓ solve</span><span></span></div><div><span>✓ sold</span><span></span></div><div><span>Add “solv” to dictionary</span><span></span></div><hr /><div><span>Add comment on this line</span><span></span></div><div><span>Show in PDF</span><span></span></div></div></pre>
+<div class="code" aria-label="Example: a DOI looked up and cited"><div class="doi-in">10.1038/nature14539</div><div class="doi-out"><b>LeCun, Bengio &amp; Hinton (2015)</b> Deep learning. <i>Nature</i> 521, 436–444<span class="k"> → lecun2015deep</span></div><span class="ln">14</span>Neural networks learn features~<span class="c">\cite</span><span class="b">{</span>lecun2015deep<span class="b">}</span>.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ PAGE 3: new to LaTeX ============ -->
+        <section class="page" id="new" aria-labelledby="h-new">
+          <p class="pno">p.&nbsp;3</p>
+          <div class="entry">
+            <div class="mn doodle"><span class="px" data-px="sprout" data-scale="4"></span></div>
+            <div class="tx">
+              <h2 id="h-new">New to LaTeX? Start with the example paper</h2>
+              <p class="intro">In LaTeX you write plain text with a few commands, and TeX turns it into a typeset PDF. OpenTex keeps the two side by side and explains anything that goes wrong.</p>
+              <ol class="method">
+                <li><b>Install OpenTex</b> (see <a href="#install">p.&nbsp;6</a>). No TeX on your computer? On first launch it offers to install a small one, TinyTeX, with no administrator rights.</li>
+                <li><b>Choose New Project, then the example paper.</b> Every section explains the LaTeX that made it: equations, a figure, a table, lists, citations and a comment.</li>
+                <li><b>Change a sentence and watch the PDF follow.</b> Press <b>Compile</b> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>&nbsp;+&nbsp;<kbd>Enter</kbd>) to make the final PDF in your folder.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="entry">
+            <p class="mn">Stuck? Errors come in plain English, with a fix button. See p.&nbsp;2.</p>
+            <div class="tx">
+              <h3>A ribbon like Word’s, panels where you want them</h3>
+              <p>Five tabs, <b>File</b>, <b>Insert</b>, <b>Design</b>, <b>Citations</b> and <b>Review</b>, plus <b>Settings</b>. <b>Design</b> switches the whole paper to an Article, Nature-, Science-, Physical Review- or IEEE-style look, or a double-spaced review draft, in one click, without touching your text.</p>
+              <p class="muted">Move panels around, stack them, collapse them or hide them. Here the Project list is collapsed and Comments sits beside the PDF. Click the open tab to fold the ribbon away.</p>
+            </div>
+          </div>
+          <div class="entry wide">
+            <figure class="tx fig taped">
+              <img src="img/layout.jpg" width="1400" height="868" loading="lazy" alt="The ribbon on its Design tab with journal presets, a collapsed Project panel, the outline, source, PDF and Comments." />
+              <figcaption><b>Fig. 4</b> The Design tab, with journal looks for the whole paper.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <!-- ============ PAGE 4: coming from Word ============ -->
+        <section class="page" id="word" aria-labelledby="h-word">
+          <p class="pno">p.&nbsp;4</p>
+          <div class="entry">
+            <div class="mn doodle"><span class="px" data-px="word" data-scale="4"></span></div>
+            <div class="tx">
+              <h2 id="h-word">Coming from Word? Bring your co-authors along</h2>
+              <p class="intro">Drag in a Word .docx or an EndNote library to start. Send your paper back out as a Word file whenever a co-author needs one: equations, figures and comments come along both ways.</p>
+            </div>
+          </div>
+
+          <div class="entry">
+            <div class="mn"></div>
+            <div class="tx">
               <h3>Comments that work just like Word</h3>
               <p>Select text in the editor or in the PDF, click <b>+&nbsp;Comment</b>, reply, resolve.</p>
               <p class="muted">Your .tex stays clean: comments are kept in a small file in the project folder, so they travel with it over email, Dropbox or git, and never appear in the PDF. If a collaborator edits the text in another editor, OpenTex finds each comment’s place again, and anything it can’t place gets a one-click Re-link.</p>
             </div>
-            <div class="shot"><img src="img/comments.jpg" width="1400" height="868" loading="lazy" alt="Commented text highlighted in the source, with the comment in the Comments panel: Reply, Resolve, Re-link and Delete." /></div>
+          </div>
+          <div class="entry">
+            <div class="mn"></div>
+            <figure class="tx fig taped">
+              <img src="img/comments.jpg" width="1400" height="868" loading="lazy" alt="Commented text highlighted in the source, with the comment in the Comments panel: Reply, Resolve, Re-link and Delete." />
+              <figcaption><b>Fig. 5</b> A comment on the source, in the Comments panel.</figcaption>
+            </figure>
           </div>
 
-          <!-- Track changes -->
-          <div class="row flip" id="review">
-            <div class="text">
-              <span class="tag">Review</span>
+          <div class="entry" id="review">
+            <p class="mn">Your .tex files only change when you accept, and Undo takes any change back.</p>
+            <div class="tx">
               <h3>Track changes, like Word</h3>
               <p>Choose <b>Send to Coworker</b>. Your co-author gets an ordinary Word file with Track Changes already on, edits it in Word and sends it back. Drop it on OpenTex and each change shows up in your LaTeX, struck through and underlined in their colour, with <b>Accept</b> and <b>Reject</b>.</p>
-              <p class="muted">Co-authors who have OpenTex get a review copy instead, and send it back with one click. Your .tex files only change when you accept, and Undo takes any change back. If you’ve edited the same sentence since, you see both versions and choose.</p>
+              <p class="muted">Co-authors who have OpenTex get a review copy instead, and send it back with one click. If you’ve edited the same sentence since, you see both versions and choose.</p>
             </div>
-            <div class="shot"><img src="img/changes.jpg" width="1400" height="868" loading="lazy" alt="Changes from a co-author and from an AI reviewer, struck through and underlined in the LaTeX source, with Accept and Reject on each card in the Changes panel." /></div>
+          </div>
+          <div class="entry wide">
+            <figure class="tx fig taped">
+              <img src="img/changes.jpg" width="1400" height="868" loading="lazy" alt="Changes from a co-author and from an AI reviewer, struck through and underlined in the LaTeX source, with Accept and Reject on each card in the Changes panel." />
+              <figcaption><b>Fig. 6</b> Suggested changes from a Word co-author and an AI reviewer, each with Accept and Reject.</figcaption>
+            </figure>
           </div>
 
-          <!-- AI reviewers -->
-          <div class="row">
-            <div class="text">
-              <span class="tag">AI review</span>
-              <h3>AI reviewers that suggest, never edit</h3>
-              <p>Claude Code, Claude Desktop and other AI apps connect to OpenTex through its small built-in MCP server. They read your paper and suggest edits and comments, which arrive in the same Changes panel, marked <b>AI</b>, each with its reason.</p>
+          <div class="entry">
+            <p class="mn">Optional. Nothing happens unless you connect an AI app.</p>
+            <div class="tx">
+              <h3>AI reviewers, if you want them</h3>
+              <p>Claude Code, Claude Desktop and other AI apps can connect to OpenTex through its small built-in MCP server. They read your paper and suggest edits and comments, which arrive in the same Changes panel, marked <b>AI</b>, each with its reason. They never edit your files.</p>
               <p class="muted">Ready-made reviews: a referee report, a copy edit, consistency, clarity, abstract and title, and fit for a chosen journal. A reviewer can see which of its changes you accepted or rejected, and why. Set it up in <b>Settings&nbsp;→&nbsp;AI reviewers</b>.</p>
-            </div>
             <div class="shot ai" aria-label="Example: an AI app running OpenTex’s copy edit, and one of its suggestions in OpenTex">
 <pre class="code ai-term"><span class="k">~/papers/example-paper $</span> claude
 <span class="ai-you">&gt; /mcp__opentex__copy_edit</span>
@@ -209,36 +275,33 @@ Two small wording changes are waiting in OpenTex.</pre>
                 <div class="sg-acts"><span>Accept</span><span>Reject</span><span>Reply</span></div>
               </div>
             </div>
-          </div>
-
-          <!-- SyncTeX -->
-          <div class="row flip">
-            <div class="text">
-              <span class="tag">Navigate</span>
-              <h3>Source and PDF, linked</h3>
-              <p><b>Double-click</b> anywhere in the PDF to jump to that line of source.</p>
-              <p>Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>&nbsp;+&nbsp;<kbd>J</kbd> to jump from the source to the matching spot in the PDF.</p>
             </div>
-            <div class="shot"><img src="img/synctex.jpg" width="1400" height="868" loading="lazy" alt="LaTeX source beside the compiled PDF, with the ribbon above." /></div>
           </div>
+        </section>
 
-          <!-- Layout -->
-          <div class="row">
-            <div class="text">
-              <span class="tag">Adapt</span>
-              <h3>A ribbon like Word’s, panels where you want them</h3>
-              <p>Five tabs, <b>File</b>, <b>Insert</b>, <b>Design</b>, <b>Citations</b> and <b>Review</b>, plus <b>Settings</b>. <b>Design</b> switches the whole paper to an Article, Nature-, Science-, Physical Review- or IEEE-style look, or a double-spaced review draft, in one click, without touching your text.</p>
-              <p class="muted">Move panels around, stack them, collapse them or hide them. Here the Project list is collapsed and Comments sits beside the PDF. Click the open tab to fold the ribbon away.</p>
+        <!-- ============ PAGE 5: writing that feels good ============ -->
+        <section class="page" id="focus" aria-labelledby="h-focus">
+          <p class="pno">p.&nbsp;5</p>
+          <div class="entry">
+            <div class="mn"></div>
+            <div class="tx">
+              <h2 id="h-focus">Writing that feels good</h2>
+              <p class="intro">Focus mode (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>D</kbd>, <kbd>Esc</kbd> to leave) hides everything but the text and dims all but the current paragraph.</p>
             </div>
-            <div class="shot"><img src="img/layout.jpg" width="1400" height="868" loading="lazy" alt="The ribbon on its Design tab with journal presets, a collapsed Project panel, the outline, source, PDF and Comments." /></div>
+          </div>
+          <div class="entry">
+            <div class="mn"></div>
+            <figure class="tx fig taped">
+              <img src="img/focus.jpg" width="1200" height="516" loading="lazy" alt="Focus mode in the Dark theme: only the source text, with the next paragraph dimmed." />
+              <figcaption><b>Fig. 7</b> Focus mode, in the Dark theme.</figcaption>
+            </figure>
           </div>
 
-          <!-- Themes -->
-          <div class="row flip">
-            <div class="text">
-              <span class="tag">Stylish</span>
+          <div class="entry">
+            <p class="mn">Drop your own theme file into the themes folder to add more.</p>
+            <div class="tx">
               <h3>Twelve themes, or your own</h3>
-              <p>Each built-in theme has a live preview. Drop your own theme file into the themes folder to add more.</p>
+              <p>Each built-in theme has a live preview in Settings.</p>
               <div class="swatches" aria-label="Built-in themes">
                 <span class="sw"><i style="--a:#ffffff;--b:#2f6feb"></i>Light</span>
                 <span class="sw"><i style="--a:#fffdf8;--b:#3b6ea8"></i>Paper</span>
@@ -254,155 +317,107 @@ Two small wording changes are waiting in OpenTex.</pre>
                 <span class="sw"><i style="--a:#000000;--b:#ffd400"></i>High Contrast</span>
               </div>
             </div>
-            <div class="shot"><img src="img/themes.jpg" width="1200" height="698" loading="lazy" alt="The Settings window with a grid of twelve theme previews." /></div>
           </div>
 
-          <!-- Focus -->
-          <div class="row">
-            <div class="text">
-              <span class="tag">Focus</span>
-              <h3>Just you and the text</h3>
-              <p>Focus mode (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>D</kbd>, <kbd>Esc</kbd> to leave) hides everything but the text and dims all but the current paragraph.</p>
+          <div class="entry">
+            <p class="mn">Plugins are small web pages in a sandbox. They see the theme, the word count and their own storage, and nothing else.</p>
+            <div class="tx">
+              <h3>The Forest Timer</h3>
+              <p>A Pomodoro timer whose pixel forest grows while you work, turns to autumn on short breaks and to winter on the long break. Also built in: Writing Garden, Lava Lamp, Starship and Readability. Turn any of them on in <b>Settings&nbsp;→&nbsp;Plugins</b>.</p>
             </div>
-            <div class="shot"><img src="img/focus.jpg" width="1200" height="516" loading="lazy" alt="Focus mode in the Dark theme: only the source text, with the next paragraph dimmed." /></div>
           </div>
-
-          <div class="sec-head" style="margin-bottom:0">
-            <h3>The Forest Timer</h3>
-            <p>A Pomodoro timer plugin whose pixel forest grows while you work, turns to autumn on short breaks and to winter on the long break. Also built in: Writing Garden, Lava Lamp, Starship and Readability. Turn any of them on in <b>Settings&nbsp;→&nbsp;Plugins</b>.</p>
-          </div>
-          <div class="forest">
-            <figure><img src="img/forest-focus.png" width="600" height="1000" loading="lazy" alt="Forest Timer during focus: a green summer meadow." /><figcaption>Focus &middot; summer</figcaption></figure>
-            <figure><img src="img/forest-short.png" width="600" height="1000" loading="lazy" alt="Forest Timer on a short break: autumn trees." /><figcaption>Short break &middot; autumn</figcaption></figure>
-            <figure><img src="img/forest-long.png" width="600" height="1000" loading="lazy" alt="Forest Timer on the long break: a snowy winter forest." /><figcaption>Long break &middot; winter</figcaption></figure>
-          </div>
-
-          <div class="sec-head" style="margin:96px auto 28px">
-            <div class="rule" aria-hidden="true">§</div>
-            <h3 style="margin-top:18px">And also</h3>
-          </div>
-          <div class="extras">
-            <div class="card"><div class="ico" aria-hidden="true">✓</div><h4>No admin rights</h4><p>Installs just for you, on work computers too.</p></div>
-            <div class="card"><div class="ico" aria-hidden="true">T<sub>E</sub>X</div><h4>One-click TinyTeX</h4><p>No LaTeX on your computer? OpenTex offers to install a small one.</p></div>
-            <div class="card"><div class="ico" aria-hidden="true">W</div><h4>Word import/export</h4><p>Bring a .docx in, or send your paper out as one, with figures, equations and comments.</p></div>
-            <div class="card"><div class="ico" aria-hidden="true">[1]</div><h4>Reference import</h4><p>Bring in your EndNote, Zotero or Mendeley library.</p></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ INSTALL ============ -->
-      <section class="install" id="install">
-        <div class="wrap">
-          <div class="sec-head">
-            <p class="eyebrow">Install</p>
-            <h2>Up and running in a minute</h2>
-            <p>The first launch shows a one-time security prompt. Here is how to get past it.</p>
-          </div>
-
-          <div class="os">
-            <div class="card" id="mac">
-              <h3>Mac <span class="dl-pair"><a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-apple-silicon.dmg">Apple silicon</a><a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg">Intel</a></span></h3>
-              <p class="note which-mac">Which one? Apple menu → <b>About This Mac</b>. <i>Chip: Apple M…</i> means Apple silicon (every Mac sold since 2023); <i>Processor: … Intel</i> means Intel.</p>
-              <ol class="steps">
-                <li>Open the <b>.dmg</b> and drag <b>OpenTex</b> into <b>Applications</b>. Not allowed to? Drag it to your <b>Desktop</b> or <b>Documents</b> instead. It runs from anywhere.</li>
-                <li>Open OpenTex. The first time, macOS says it can't verify the developer. Click <b>Done</b>.</li>
-                <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b> next to OpenTex. You only do this once.</li>
-              </ol>
-              <p class="note">On macOS 14 or earlier you can instead right-click the app, choose <b>Open</b>, then <b>Open</b> again.</p>
-            </div>
-
-            <div class="card" id="windows">
-              <h3>Windows <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe">Download .exe</a></h3>
-              <ol class="steps">
-                <li>Double-click <b>OpenTex-windows-setup.exe</b>. It installs just for you, with no admin prompt.</li>
-                <li>If Windows says <i>"Windows protected your PC"</i>, click <b>More info → Run anyway</b>.</li>
-              </ol>
-              <p class="note">
-                Installer blocked? Use the <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-portable.zip">portable version</a>:
-                right-click the zip → <b>Properties</b> → tick <b>Unblock</b> → <b>OK</b>, then <b>Extract All</b> and double-click <b>OpenTex.exe</b>.
-              </p>
+          <div class="entry live">
+            <div class="mn"></div>
+            <div class="tx">
+              <figure class="plate forest">
+                <iframe src="plugins/forest-timer/index.html" sandbox="allow-scripts" title="Forest Timer plugin" loading="lazy"></iframe>
+                <figcaption><b>Fig. 8</b> Forest Timer, running here in the same kind of sandboxed frame OpenTex gives it. Press <i>Start focus</i>, or <i>Skip</i> to change the season. <span class="aside">The two finished sessions are made up.</span></figcaption>
+              </figure>
             </div>
           </div>
 
-          <aside class="managed">
-            <h3>On a work or government computer?</h3>
-            <p>Some managed computers hide the <i>Open Anyway</i> / <i>Run anyway</i> buttons because policy only allows signed apps. If you don't see them, ask your IT help desk to approve OpenTex. It's open source, so they can review the code <a href="https://github.com/AustinHouston/OpenTex">on GitHub</a>.</p>
-          </aside>
-
-          <div class="final">
-            <h2>Ready to write?</h2>
-            <div class="cta" style="margin-top:0">
-              <a class="btn dl-main" href="https://github.com/AustinHouston/OpenTex/releases/latest">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-                <span>Download OpenTex</span>
-              </a>
-              <div class="alt dl-alt"></div>
+          <div class="entry">
+            <div class="mn"></div>
+            <div class="tx">
+              <h3>And also</h3>
+              <ul class="also">
+                <li><span class="px" data-px="key" data-scale="3"></span><div><b>No admin rights</b> Installs just for you, on work computers too.</div></li>
+                <li><span class="px" data-px="tex" data-scale="3"></span><div><b>One-click TinyTeX</b> No LaTeX on your computer? OpenTex offers to install a small one, and adds missing packages when a paper needs them.</div></li>
+                <li><span class="px" data-px="books" data-scale="3"></span><div><b>Reference import</b> Bring in your EndNote, Zotero or Mendeley library.</div></li>
+              </ul>
+              <p class="muted linux">On Linux? There’s no download yet. The source code is <a href="https://github.com/AustinHouston/OpenTex">on GitHub</a>.</p>
             </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+
+        <!-- ============ INSTALL ============ -->
+        <section class="install" id="install">
+          <p class="pno">p.&nbsp;6</p>
+          <div class="wrap taped">
+            <div class="sec-head">
+              <h2>Up and running in a minute</h2>
+              <p>The first launch shows a one-time security prompt. Here is how to get past it.</p>
+            </div>
+
+            <div class="os">
+              <div class="card" id="mac">
+                <h3>Mac <span class="dl-pair"><a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-apple-silicon.dmg">Apple silicon</a><a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg">Intel</a></span></h3>
+                <p class="note which-mac">Which one? Apple menu → <b>About This Mac</b>. <i>Chip: Apple M…</i> means Apple silicon (every Mac sold since 2023); <i>Processor: … Intel</i> means Intel.</p>
+                <ol class="steps">
+                  <li>Open the <b>.dmg</b> and drag <b>OpenTex</b> into <b>Applications</b>. Not allowed to? Drag it to your <b>Desktop</b> or <b>Documents</b> instead. It runs from anywhere.</li>
+                  <li>Open OpenTex. The first time, macOS says it can't verify the developer. Click <b>Done</b>.</li>
+                  <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b> next to OpenTex. You only do this once.</li>
+                </ol>
+                <p class="note">On macOS 14 or earlier you can instead right-click the app, choose <b>Open</b>, then <b>Open</b> again.</p>
+              </div>
+
+              <div class="card" id="windows">
+                <h3>Windows <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe">Download .exe</a></h3>
+                <ol class="steps">
+                  <li>Double-click <b>OpenTex-windows-setup.exe</b>. It installs just for you, with no admin prompt.</li>
+                  <li>If Windows says <i>"Windows protected your PC"</i>, click <b>More info → Run anyway</b>.</li>
+                </ol>
+                <p class="note">
+                  Installer blocked? Use the <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-portable.zip">portable version</a>:
+                  right-click the zip → <b>Properties</b> → tick <b>Unblock</b> → <b>OK</b>, then <b>Extract All</b> and double-click <b>OpenTex.exe</b>.
+                </p>
+              </div>
+            </div>
+
+            <aside class="managed">
+              <h3>On a work or government computer?</h3>
+              <p>Some managed computers hide the <i>Open Anyway</i> / <i>Run anyway</i> buttons because policy only allows signed apps. If you don't see them, ask your IT help desk to approve OpenTex. It's open source, so they can review the code <a href="https://github.com/AustinHouston/OpenTex">on GitHub</a>.</p>
+            </aside>
+
+            <div class="final">
+              <canvas class="mirror" id="garden-end" aria-hidden="true"></canvas>
+              <h2>Ready to write?</h2>
+              <div class="cta" style="margin-top:0">
+                <a class="btn dl-main" href="https://github.com/AustinHouston/OpenTex/releases/latest">
+                  <span class="px" data-px="arrow" data-scale="2"></span>
+                  <span class="label">Download OpenTex</span>
+                </a>
+                <div class="alt dl-alt"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="rail" id="rail" aria-label="Writing Garden"></aside>
+    </div>
 
     <footer>
-      <div class="wrap">
-        <a class="brand" href="#top"><img src="icon.png" alt="" width="26" height="26" />OpenTex</a>
+      <div class="foot-in">
+        <a class="brand" href="#top"><img src="icon.png" alt="" width="24" height="24" />OpenTex</a>
         <nav aria-label="Project links">
-          <a href="https://github.com/AustinHouston/OpenTex">Source code and documentation on GitHub</a>
+          <a href="https://github.com/AustinHouston/OpenTex#readme">Documentation</a>
+          <a href="https://github.com/AustinHouston/OpenTex">Source code</a>
           <a href="https://github.com/AustinHouston/OpenTex/releases">All versions</a>
           <a href="https://github.com/AustinHouston/OpenTex/issues/new">Report a bug</a>
           <a href="https://github.com/AustinHouston/OpenTex/blob/main/LICENSE">License: AGPL-3.0</a>
         </nav>
       </div>
     </footer>
-
-    <script>
-      // Point the big download buttons at the right file for this computer.
-      ;(function () {
-        var base = 'https://github.com/AustinHouston/OpenTex/releases/latest/download/'
-        var ua = navigator.userAgent
-        var silicon = base + 'OpenTex-mac-apple-silicon.dmg', intel = base + 'OpenTex-mac-intel.dmg'
-        var mac = 'Mac (<a href="' + silicon + '">Apple silicon</a> or <a href="' + intel + '">Intel</a>)'
-        var win = '<a href="' + base + 'OpenTex-windows-setup.exe">Windows</a>'
-        var portable = '<a href="' + base + 'OpenTex-windows-portable.zip">Windows portable</a>'
-        var href = null, label = null, alt
-        var isMac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua) && !(navigator.maxTouchPoints > 1)
-        var macFor = function (chip) {
-          // chip: 'arm', 'x86' or null when the browser can't tell (Safari). Most Macs are Apple silicon.
-          if (chip === 'x86') {
-            href = intel; label = 'Download for Mac (Intel)'
-            alt = '<a href="' + silicon + '">Apple silicon Mac?</a> &middot; also for ' + win
-          } else {
-            href = silicon; label = 'Download for Mac (Apple silicon)'
-            alt = '<a href="' + intel + '">Intel Mac?</a> <a href="#mac">How to tell</a> &middot; also for ' + win
-          }
-        }
-        if (isMac) {
-          macFor(null)
-          // Chrome and Edge can say which chip this Mac has; update the buttons when they answer.
-          if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-            navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (v) {
-              macFor(v.architecture === 'x86' ? 'x86' : v.architecture === 'arm' ? 'arm' : null)
-              apply()
-            }).catch(function () {})
-          }
-        } else if (/Windows/.test(ua)) {
-          href = base + 'OpenTex-windows-setup.exe'; label = 'Download for Windows'
-          alt = '<a href="' + base + 'OpenTex-windows-portable.zip">Portable version (no install)</a> &middot; also for ' + mac
-        } else {
-          alt = mac + ' &middot; ' + win + ' &middot; ' + portable
-        }
-        var apply = function () {
-          document.querySelectorAll('.dl-main').forEach(function (btn) {
-            if (href) { btn.href = href; btn.querySelector('span').textContent = label }
-          })
-          document.querySelectorAll('.dl-alt').forEach(function (el) { el.innerHTML = alt })
-        }
-        apply()
-
-        var bar = document.querySelector('.topbar')
-        var onScroll = function () { bar.classList.toggle('scrolled', window.scrollY > 8) }
-        window.addEventListener('scroll', onScroll, { passive: true }); onScroll()
-      })()
-    </script>
   </body>
 </html>

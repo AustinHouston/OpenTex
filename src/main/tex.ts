@@ -1,7 +1,7 @@
 import { spawn, ChildProcess } from 'child_process'
-import { existsSync, readdirSync, promises as fs } from 'fs'
+import { existsSync, readdirSync, realpathSync, promises as fs } from 'fs'
 import { homedir, setPriority } from 'os'
-import { basename, delimiter, dirname, join, relative, resolve, sep } from 'path'
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { CompileResult, Engine, Problem, TexInfo } from '../shared/types'
 import { addLogExtras } from './log-extras'
 
@@ -62,7 +62,8 @@ export interface CompileOptions {
   lowPriority?: boolean
 }
 
-function run(cmd: string, args: string[], cwd: string, binDir: string, key: string, opts: CompileOptions = {}): Promise<RunOut> {
+/** Runs a TeX program. With a key, it is the project's compile (Stop cancels it). */
+function run(cmd: string, args: string[], cwd: string, binDir: string, key: string | null, opts: CompileOptions = {}): Promise<RunOut> {
   return new Promise((done) => {
     const env = { ...process.env, PATH: binDir + delimiter + (process.env.PATH ?? '') }
     let output = ''
@@ -74,17 +75,18 @@ function run(cmd: string, args: string[], cwd: string, binDir: string, key: stri
         /* not allowed here: run at normal priority */
       }
     }
-    running.set(key, p)
+    if (key) running.set(key, p)
     const timer = setTimeout(() => p.kill(), 5 * 60_000)
     p.stdout.on('data', (d) => (output += d))
     p.stderr.on('data', (d) => (output += d))
     p.on('error', (e) => {
       clearTimeout(timer)
+      if (key && running.get(key) === p) running.delete(key)
       done({ code: -1, output: output + `\n${e.message}` })
     })
     p.on('close', (code) => {
       clearTimeout(timer)
-      running.delete(key)
+      if (key && running.get(key) === p) running.delete(key)
       done({ code, output })
     })
   })
@@ -96,6 +98,77 @@ export function cancelCompile(root: string): void {
     cancelled.add(root)
     p.kill()
   }
+}
+
+const LATEXMK_FLAG: Record<Engine, string> = { pdflatex: '-pdf', xelatex: '-pdfxe', lualatex: '-pdflua' }
+
+/**
+ * Where latexmk writes a document's files, relative to the .tex file's folder (or absolute). A
+ * .latexmkrc (the project's, or your own in your home folder) can send them elsewhere, for example
+ * `$out_dir = 'build'`; -jobname can rename them.
+ */
+export interface OutputDirs {
+  outDir: string // the PDF and .synctex.gz
+  auxDir: string // the .log, .aux, .bbl, .blg…
+  base: string // file name without extension, usually the .tex file's
+}
+
+/** Reads latexmk's -dir-report-only answer. Null when it isn't one (an old latexmk, say). */
+export function parseDirReport(out: string): OutputDirs | null {
+  const dirs = out.match(/Normalized aux dir[^\n]*:[ \t]*\r?\n[ \t]*'([^'\n]*)',[ \t]*'([^'\n]*)'/)
+  const base = out.match(/Base name of generated files:[ \t]*\r?\n[ \t]*'([^'\n]*)'/)
+  if (!dirs || !base || !base[1]) return null
+  return { auxDir: dirs[1] || '.', outDir: dirs[2] || '.', base: base[1] }
+}
+
+/** Asks latexmk where it puts its files (it reads the rc files and stops: about 0.1 s). */
+export async function latexmkDirs(cwd: string, name: string, binDir: string, engine: Engine): Promise<OutputDirs | null> {
+  const r = await run('latexmk', [LATEXMK_FLAG[engine], '-dir-report-only', name], cwd, binDir, null)
+  return r.code === 0 ? parseDirReport(r.output) : null
+}
+
+/**
+ * latexmk couldn't run at all: no Perl (MiKTeX on Windows often lacks it), or it couldn't start.
+ * Only these messages count: a file or folder that happens to contain "perl" (superlattice.tex)
+ * must not send the compile down the other road.
+ */
+export function latexmkUnusable(code: number | null, output: string): boolean {
+  if (code === 0) return false
+  if (code === -1 || code === 127) return true
+  return /script engine|\bperl(?:\.exe)?['"]?:? (?:is )?not (?:found|recognized)|\bperl(?:\.exe)?['"]?: No such file|Can't locate \S+\.pm in @INC|cannot find (?:the )?perl/i.test(output.slice(0, 4000))
+}
+
+/** `abs` as a project path, or null when it is outside the project (symlinks such as /tmp allowed for). */
+function projectRel(root: string, abs: string): string | null {
+  const inside = (r: string): boolean => r !== '' && !r.startsWith('..') && !isAbsolute(r)
+  let rel = relative(root, abs)
+  if (!inside(rel)) {
+    try {
+      rel = relative(realpathSync(root), realpathSync(abs))
+    } catch {
+      return null
+    }
+  }
+  return inside(rel) ? rel.split(sep).join('/') : null
+}
+
+/** Where a compile of `mainFile` puts its PDF and log, without compiling. */
+async function outputPaths(cwd: string, name: string, stem: string, binDir: string, engine: Engine, viaLatexmk: boolean): Promise<{ pdf: string; log: string; auxDir: string; base: string; dirs: OutputDirs | null }> {
+  const dirs = viaLatexmk ? await latexmkDirs(cwd, name, binDir, engine) : null
+  if (!dirs) return { pdf: join(cwd, `${stem}.pdf`), log: join(cwd, `${stem}.log`), auxDir: cwd, base: stem, dirs }
+  const auxDir = resolve(cwd, dirs.auxDir)
+  return { pdf: resolve(cwd, dirs.outDir, `${dirs.base}.pdf`), log: join(auxDir, `${dirs.base}.log`), auxDir, base: dirs.base, dirs }
+}
+
+/** The PDF Compile shows for `mainFile` (project path), if one has been made; for opening a project. */
+export async function outputPdf(root: string, mainFile: string, engine: Engine, tex: TexInfo, useLatexmk: boolean): Promise<string | null> {
+  if (!tex.found || !tex.binDir) return null
+  const mainAbs = resolve(root, mainFile)
+  const stem = basename(mainAbs).replace(/\.tex$/i, '')
+  if (!tex.engines.includes(engine)) engine = tex.engines[0]
+  const out = await outputPaths(dirname(mainAbs), basename(mainAbs), stem, tex.binDir, engine, useLatexmk && tex.latexmk)
+  for (const p of [out.pdf, join(dirname(mainAbs), `${stem}.pdf`)]) if (existsSync(p)) return projectRel(root, p)
+  return null
 }
 
 export async function compile(root: string, mainFile: string, engine: Engine, tex: TexInfo, useLatexmk: boolean, opts: CompileOptions = {}): Promise<CompileResult> {
@@ -113,7 +186,7 @@ export async function compile(root: string, mainFile: string, engine: Engine, te
 
   let usedLatexmk = false
   if (useLatexmk && tex.latexmk) {
-    const flag = { pdflatex: '-pdf', xelatex: '-pdfxe', lualatex: '-pdflua' }[engine]
+    const flag = LATEXMK_FLAG[engine]
     let r = await run('latexmk', [flag, '-f', ...common, name], cwd, binDir, root, opts)
     // After a failed run, latexmk won't try again until a file it knows about changes, so a package
     // installed since then (or a fix outside the folder) changes nothing: it just reports the old
@@ -122,8 +195,7 @@ export async function compile(root: string, mainFile: string, engine: Engine, te
       r = await run('latexmk', [flag, '-f', '-g', ...common, name], cwd, binDir, root, opts)
     }
     log += r.output
-    // latexmk needs Perl; MiKTeX on Windows often lacks it. Fall back to running the engine directly.
-    usedLatexmk = !/perl/i.test(r.output.slice(0, 2000)) || existsSync(join(cwd, `${stem}.pdf`))
+    usedLatexmk = !latexmkUnusable(r.code, r.output)
   }
   if (!usedLatexmk && !isCancelled()) {
     log = ''
@@ -145,22 +217,32 @@ export async function compile(root: string, mainFile: string, engine: Engine, te
     }
   }
 
+  // latexmk may have put everything in a build folder (.latexmkrc): ask it where, rather than guess.
+  const out = await outputPaths(cwd, name, stem, binDir, engine, usedLatexmk)
   // The .log file has the cleanest record of the final pass.
-  const texLog = await fs.readFile(join(cwd, `${stem}.log`), 'latin1').catch(() => '')
-  const pdfAbs = join(cwd, `${stem}.pdf`)
+  const texLog = await fs.readFile(out.log, 'latin1').catch(() => '')
   const { problems, missingFiles } = parseLog(texLog || log, root, cwd)
   // BibTeX says it its own way, in the compile output rather than the .log: offer to install that too.
   for (const m of log.matchAll(/I couldn't open style file (\S+\.bst)/g)) if (!missingFiles.includes(m[1])) missingFiles.push(m[1])
-  await addLogExtras(problems, texLog || log, log, root, cwd, stem)
-  const hasPdf = existsSync(pdfAbs)
+  await addLogExtras(problems, texLog || log, log, root, cwd, out.base, out.auxDir)
+  const hasPdf = existsSync(out.pdf)
+  const pdf = hasPdf ? projectRel(root, out.pdf) : null
+  if (hasPdf && !pdf) {
+    problems.push({ severity: 'error', file: null, line: null, message: `The PDF was written to ${out.pdf}, outside the project folder, so OpenTex can't show it. Point $out_dir in .latexmkrc at a folder inside the project.` })
+  } else if (!hasPdf && !isCancelled() && !problems.some((p) => p.severity === 'error')) {
+    // Never report a clean compile when there is nothing to show.
+    const where = projectRel(root, out.pdf) ?? out.pdf
+    problems.push({ severity: 'error', file: null, line: null, message: `No PDF was made (expected ${where}). See the full log for what TeX said.` })
+  }
   return {
-    ok: hasPdf && !problems.some((p) => p.severity === 'error'),
-    pdf: hasPdf ? relative(root, pdfAbs).split(sep).join('/') : null,
-    log: log + (texLog ? `\n\n===== ${stem}.log =====\n` + texLog : ''),
+    ok: !!pdf && !problems.some((p) => p.severity === 'error'),
+    pdf,
+    log: log + (texLog ? `\n\n===== ${basename(out.log)} =====\n` + texLog : ''),
     problems,
     missingFiles,
     durationMs: Date.now() - start,
-    cancelled: isCancelled()
+    cancelled: isCancelled(),
+    auxDir: resolve(out.auxDir) === resolve(root) ? '' : projectRel(root, out.auxDir)
   }
 }
 

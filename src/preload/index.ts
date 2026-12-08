@@ -25,6 +25,8 @@ const api = {
   setFullscreen: (on: boolean) => ipcRenderer.invoke('window:fullscreen', on),
   detectTex: () => ipcRenderer.invoke('tex:detect'),
   compile: (mainFile: string, engine: string) => ipcRenderer.invoke('tex:compile', mainFile, engine),
+  /** Where Compile puts mainFile's PDF (a .latexmkrc can say a build folder), if it exists yet. */
+  outputPdf: (mainFile: string, engine: string): Promise<string | null> => ipcRenderer.invoke('tex:outputPdf', mainFile, engine),
   cancelCompile: () => ipcRenderer.invoke('tex:cancel'),
   installTinyTex: () => ipcRenderer.invoke('tinytex:install'),
   canInstallPackages: () => ipcRenderer.invoke('tex:canInstallPackages'),

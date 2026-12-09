@@ -113,6 +113,7 @@ export interface CompileResult {
   missingFiles: string[] // e.g. ['siunitx.sty'] for the TinyTeX helper
   durationMs: number
   cancelled?: boolean
+  auxDir?: string | null // project path of the folder with the .aux and .log ('' = project folder; null = outside it)
 }
 
 export interface PluginInfo {

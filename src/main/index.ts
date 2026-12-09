@@ -3,7 +3,7 @@ import { existsSync, promises as fs } from 'fs'
 import { basename, dirname, join } from 'path'
 import { Engine, ProjectConfig, Settings } from '../shared/types'
 import { Project } from './project'
-import { cancelCompile, compile, detectTex } from './tex'
+import { cancelCompile, compile, detectTex, outputPdf } from './tex'
 import { gitStatus, synctexForward, synctexInverse } from './extras'
 import { builtinPluginsDir, listPlugins, pluginStorageGet, pluginStorageSet, registerPluginScheme, servePlugins, userPluginsDir } from './plugins'
 import { findPandoc, importWord, installPandoc, pandocVersion } from './pandoc'
@@ -426,6 +426,11 @@ function registerIpc(): void {
     const tex = detectTex(s.texPath)
     if (!tex.found) throw new Error('No TeX installation found. Set the TeX folder in Settings.')
     return compile(need(e).root, mainFile, engine, tex, s.useLatexmk)
+  })
+  ipcMain.handle('tex:outputPdf', async (e, mainFile: string, engine: Engine) => {
+    const s = await loadSettings()
+    const p = ctxOf(e)?.project
+    return p ? outputPdf(p.root, mainFile, engine, detectTex(s.texPath), s.useLatexmk).catch(() => null) : null
   })
   ipcMain.handle('tex:cancel', (e) => {
     const p = ctxOf(e)?.project

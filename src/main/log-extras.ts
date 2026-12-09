@@ -48,7 +48,7 @@ function head(p: Problem): string {
   return msg.slice(0, 30)
 }
 
-export async function addLogExtras(problems: Problem[], texLog: string, runLog: string, root: string, cwd: string, stem: string): Promise<void> {
+export async function addLogExtras(problems: Problem[], texLog: string, runLog: string, root: string, cwd: string, stem: string, auxDir = cwd): Promise<void> {
   const lines = texLog.split(/\r?\n/)
   // Only the paper's own source files: a warning "in" a .bbl or .aux should point at the paper.
   const inProject = (f: string): string | null => {
@@ -99,9 +99,9 @@ export async function addLogExtras(problems: Problem[], texLog: string, runLog: 
       bibProblems.push({ severity: 'error', file: null, line: null, message: `BibTeX: I couldn't open database file ${name}` })
   } else {
     // Only trust the .blg when the paper still uses BibTeX/Biber; otherwise it is left over.
-    const aux = await fs.readFile(join(cwd, `${stem}.aux`), 'utf8').catch(() => '')
-    const usesBib = /\\bibdata|\\abx@aux/.test(aux) || existsSync(join(cwd, `${stem}.bcf`))
-    const blg = usesBib ? await fs.readFile(join(cwd, `${stem}.blg`), 'utf8').catch(() => '') : ''
+    const aux = await fs.readFile(join(auxDir, `${stem}.aux`), 'utf8').catch(() => '')
+    const usesBib = /\\bibdata|\\abx@aux/.test(aux) || existsSync(join(auxDir, `${stem}.bcf`))
+    const blg = usesBib ? await fs.readFile(join(auxDir, `${stem}.blg`), 'utf8').catch(() => '') : ''
     const bl = blg.split(/\r?\n/)
     for (let i = 0; i < bl.length; i++) {
       const l = bl[i]
@@ -117,6 +117,12 @@ export async function addLogExtras(problems: Problem[], texLog: string, runLog: 
         bibProblems.push({ severity: 'error', file: null, line: null, message: `Biber: ${m[1]}` })
       else if ((m = l.match(/\bWARN - (Duplicate entry key .*)$/)))
         bibProblems.push({ severity: 'warning', file: null, line: null, message: `Biber: ${m[1]}` })
+    }
+    // Biber that can't even start (a broken install) writes no .blg: say so, or the paper just
+    // shows "[?]" for every citation with nothing to explain why.
+    if (!bibProblems.some((p) => p.severity === 'error' && p.message.startsWith('Biber')) && /Latexmk: Error return from 'biber|Could not open biber log file/.test(runLog)) {
+      const why = runLog.match(/^biber: (.+)$/m)?.[1] ?? runLog.match(/^(?:FATAL|ERROR) - (.+)$/m)?.[1]
+      bibProblems.push({ severity: 'error', file: null, line: null, message: `Biber failed to run${why ? `: ${why.trim()}` : ''}. Citations stay undefined until it runs; try biber from a terminal to see why.` })
     }
   }
   // "No \bibdata" usually comes with "no \citation" and "no \bibstyle"; keep one message.

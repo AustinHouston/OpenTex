@@ -872,7 +872,8 @@ export async function buildReviewPdf(project: Project, req: ReviewRequest, out: 
         await fs.rename(join(mirror, r.pdf), pdf)
       }
       // Notes that didn't fit in the margin and went to the list at the end.
-      const aux = await fs.readFile(join(mirror, mainFile.replace(/\.tex$/i, '.aux')), 'utf8').catch(() => '')
+      const auxRel = r.auxDir != null ? join(r.auxDir, basename(mainFile).replace(/\.tex$/i, '.aux')) : mainFile.replace(/\.tex$/i, '.aux')
+      const aux = await fs.readFile(join(mirror, auxRel), 'utf8').catch(() => '')
       const atEnd = new Set([...aux.matchAll(/\\otrv@at\{(c\d+)\}\{-1\}/g)].map((m) => m[1])).size
       return { clean: !!pdf && !errors.length, pdf, log: r.log, errors, atEnd, built }
     }

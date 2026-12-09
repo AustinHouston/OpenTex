@@ -91,6 +91,8 @@ let compiling = false
 let compileQueued = false
 let lastPdf: string | null = null
 let lastPdfLoad = 0
+/** Compile's PDF for each .tex it builds, once known: a .latexmkrc can put it in a build folder. */
+const outputPdfs = new Map<string, string>()
 let focusOn = false
 let completion: CompletionData = { citations: [], labels: [], commands: [] }
 let liveTimer = 0
@@ -208,6 +210,7 @@ async function setProject(info: ProjectInfo | null, confirmed = false): Promise<
   project = info
   projectSearch.reset()
   lastPdf = null
+  outputPdfs.clear()
   pdf.clear()
   live.projectPdfShown()
   showProblems([], false)
@@ -226,8 +229,7 @@ async function setProject(info: ProjectInfo | null, confirmed = false): Promise<
   restoringWorkspace = false
   if (info.mainFile) {
     if (!restored) await openFile(info.mainFile)
-    const pdfPath = info.mainFile.replace(/\.tex$/i, '.pdf')
-    if (allFiles(info.tree, (p) => p === pdfPath).length) void showPdf(pdfPath) // don't hold up opening the project
+    void showOutputPdf(info.mainFile, false) // don't hold up opening the project
   }
   await loadComments()
   await migrateLegacyComments()
@@ -463,7 +465,7 @@ function viewerHost(w: FileWindow): ViewerHost {
 function isOutputPdf(path: string): boolean {
   if (!project) return false
   const pdfOf = (p: string | null | undefined): string | null => (p ? p.replace(/\.tex$/i, '.pdf') : null)
-  return path === lastPdf || path === pdfOf(compileTarget()) || path === pdfOf(project.mainFile)
+  return path === lastPdf || [...outputPdfs.values()].includes(path) || path === pdfOf(compileTarget()) || path === pdfOf(project.mainFile)
 }
 
 async function openFile(path: string, into?: FileWindow): Promise<void> {
@@ -906,8 +908,24 @@ let lastTarget: string | null = null
 function followTargetPdf(): void {
   const target = compileTarget()
   if (!project || !target) return
-  const pdfPath = target.replace(/\.tex$/i, '.pdf')
-  if (pdfPath !== lastPdf && allFiles(project.tree, (x) => x === pdfPath).length) void showPdf(pdfPath)
+  const known = outputPdfs.get(target)
+  if (known) {
+    if (known !== lastPdf) void showPdf(known)
+  } else void showOutputPdf(target, true)
+}
+
+/**
+ * Shows the PDF Compile made of `target` last time, wherever it is: next to the .tex file, or in
+ * the build folder a .latexmkrc names. onlyIfTarget: skip it if you've moved on to another file.
+ */
+async function showOutputPdf(target: string, onlyIfTarget: boolean): Promise<void> {
+  const root = project?.root
+  const engine = ($('engine') as HTMLSelectElement).value
+  const path = await api.outputPdf(target, engine).catch(() => null)
+  if (!path || !project || project.root !== root) return
+  outputPdfs.set(target, path)
+  if (onlyIfTarget && compileTarget() !== target) return
+  if (path !== lastPdf && !compiling) await showPdf(path)
 }
 
 async function compile(): Promise<void> {
@@ -951,7 +969,10 @@ async function compile(): Promise<void> {
   if (r.missingFiles.length) setCompileStatus(`Missing package file: ${r.missingFiles.join(', ')}`, 'err')
   showProblems(r.problems, errors > 0)
   if (errors && !r.cancelled && !r.missingFiles.length) void statusInWords(r.problems, explainHost, $('st-compile'))
-  if (r.pdf) await showPdf(r.pdf)
+  if (r.pdf) {
+    outputPdfs.set(target, r.pdf)
+    await showPdf(r.pdf)
+  }
   finishCompile()
   if (r.missingFiles.length) offerMissing(r.missingFiles)
 }
@@ -2449,6 +2470,7 @@ async function showWelcome(): Promise<void> {
   void changes.load() // no folder: empty
   reviewCopy.clear()
   lastPdf = null
+  outputPdfs.clear()
   pdf.clear()
   live.compileStarting() // stop any background build of the closed folder
   live.projectPdfShown()
@@ -2715,7 +2737,7 @@ function wire(): void {
   buildInsertBar($('rb-insert'), $('ins-pop'), {
     tableMore: paste.tableButtons,
     view: () => (active?.endsWith('.tex') ? view : null),
-    images: () => (project ? allFiles(project.tree, (p) => /\.(png|jpe?g|eps|pdf)$/i.test(p) && p !== lastPdf && p !== project!.mainFile?.replace(/\.tex$/i, '.pdf')) : []),
+    images: () => (project ? allFiles(project.tree, (p) => /\.(png|jpe?g|eps|pdf)$/i.test(p) && p !== lastPdf && !isOutputPdf(p)) : []),
     hasPackage,
     mainText,
     ensurePackage,

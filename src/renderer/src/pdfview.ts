@@ -14,6 +14,8 @@ export class PdfView {
   private resizeTimer = 0
   private lastWidth = 0
   private pending: Uint8Array | null = null // a PDF that arrived while the panel was hidden
+  private pendingAt: number | undefined
+  private startAt: number | undefined // where a newly shown document opens (a fraction of its height)
 
   private scale = 1
   /** Called with a page point (PDF points from the top-left) when the user double-clicks the PDF. */
@@ -33,7 +35,7 @@ export class PdfView {
       if (this.pending && w > 0) {
         const data = this.pending
         this.pending = null
-        this.load(data)
+        this.load(data, this.pendingAt)
         return
       }
       if (this.zoom !== 'fit' || !this.doc || Math.abs(w - this.lastWidth) < 4) return
@@ -43,18 +45,31 @@ export class PdfView {
   }
 
   private loading: Promise<void> = Promise.resolve()
-  load(data: Uint8Array): Promise<void> {
-    this.loading = this.doLoad(data)
+  /**
+   * Show a PDF. A new version of the same document keeps the scroll position; pass `at` (a fraction
+   * of the document's height, from scrollRatio) when it is another document, to open it there.
+   */
+  load(data: Uint8Array, at?: number): Promise<void> {
+    this.loading = this.doLoad(data, at)
     return this.loading
   }
 
-  private async doLoad(data: Uint8Array): Promise<void> {
+  /** How far down the document is scrolled, as a fraction of its height. */
+  scrollRatio(): number {
+    if (this.pending) return this.pendingAt ?? 0
+    return this.host.scrollHeight > 0 ? this.host.scrollTop / this.host.scrollHeight : 0
+  }
+
+  private async doLoad(data: Uint8Array, at?: number): Promise<void> {
     // Drawing pages costs real time on every compile; while the panel is hidden, wait until it's shown.
     if (this.host.clientWidth === 0) {
       this.pending = data
+      this.pendingAt = at
       return
     }
     this.pending = null
+    this.pendingAt = undefined
+    this.startAt = at
     const task = pdfjs.getDocument({ data })
     const doc = await task.promise
     const old = this.task
@@ -83,8 +98,9 @@ export class PdfView {
     const doc = this.doc
     if (!doc) return
     const gen = ++this.generation
-    const keepRatio = this.host.scrollHeight > 0 ? this.host.scrollTop / this.host.scrollHeight : 0
-    const keepLeft = this.host.scrollLeft
+    const start = this.startAt
+    const keepRatio = start ?? (this.host.scrollHeight > 0 ? this.host.scrollTop / this.host.scrollHeight : 0)
+    const keepLeft = start === undefined ? this.host.scrollLeft : 0
     this.lastWidth = this.host.clientWidth
     const first = await doc.getPage(1)
     const base = first.getViewport({ scale: 1 })
@@ -127,6 +143,7 @@ export class PdfView {
     if (gen !== this.generation) return
 
     this.host.replaceChildren(wrap)
+    if (this.startAt === start) this.startAt = undefined
     this.host.scrollTop = keepRatio * this.host.scrollHeight
     this.host.scrollLeft = keepLeft
 
@@ -214,6 +231,7 @@ export class PdfView {
 
   clear(): void {
     this.pending = null
+    this.startAt = undefined
     this.task?.destroy()
     this.task = null
     this.doc = null

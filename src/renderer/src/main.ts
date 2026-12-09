@@ -209,9 +209,7 @@ async function setProject(info: ProjectInfo | null, confirmed = false): Promise<
   siblingCache.clear()
   project = info
   projectSearch.reset()
-  lastPdf = null
-  outputPdfs.clear()
-  pdf.clear()
+  clearPdfs()
   live.projectPdfShown()
   showProblems([], false)
   // The Project tree's folders start closed, or as this project's workspace left them.
@@ -227,10 +225,8 @@ async function setProject(info: ProjectInfo | null, confirmed = false): Promise<
   refreshGit()
   const restored = await restoreWorkspace(info)
   restoringWorkspace = false
-  if (info.mainFile) {
-    if (!restored) await openFile(info.mainFile)
-    void showOutputPdf(info.mainFile, false) // don't hold up opening the project
-  }
+  if (info.mainFile && !restored) await openFile(info.mainFile)
+  void restorePdfTabs(info) // don't hold up opening the project
   await loadComments()
   await migrateLegacyComments()
   await changes.load()
@@ -282,6 +278,8 @@ async function reloadTree(): Promise<void> {
   project.tree = info.tree
   siblingCache.clear()
   project.mainFile = info.mainFile
+  const exists = new Set(allFiles(info.tree, (p) => /\.pdf$/i.test(p)))
+  for (const p of pdfTabs.filter((x) => !exists.has(x))) closePdfTab(p)
   refreshProjectUi()
 }
 
@@ -461,15 +459,29 @@ function viewerHost(w: FileWindow): ViewerHost {
   }
 }
 
-/** A .pdf that Compile makes goes to the PDF panel; other PDFs are figures. */
-function isOutputPdf(path: string): boolean {
+const pdfOf = (p: string | null | undefined): string | null => (p ? p.replace(/\.tex$/i, '.pdf') : null)
+
+/** A complete document of its own (not a standalone figure), like the paper or its supplement. */
+const isRootDocument = (head: string): boolean => /^[^%\n]*\\documentclass(?!\s*(\[[^\]]*\])?\s*\{standalone\})/m.test(head)
+
+/**
+ * A .pdf that Compile makes goes to the PDF panel, the paper's and a supplement's alike (si.pdf
+ * next to a complete si.tex); other PDFs are figures.
+ */
+async function isOutputPdf(path: string): Promise<boolean> {
   if (!project) return false
-  const pdfOf = (p: string | null | undefined): string | null => (p ? p.replace(/\.tex$/i, '.pdf') : null)
-  return path === lastPdf || [...outputPdfs.values()].includes(path) || path === pdfOf(compileTarget()) || path === pdfOf(project.mainFile)
+  if (path === lastPdf || pdfTabs.includes(path) || [...outputPdfs.values()].includes(path) || path === pdfOf(compileTarget()) || path === pdfOf(project.mainFile)) return true
+  const tex = path.replace(/\.pdf$/i, '.tex')
+  if (!allFiles(project.tree, (x) => x === tex).length) return false
+  const head = (textOf(tex) ?? (await api.readFile(tex).catch(() => ''))).slice(0, 4000)
+  return isRootDocument(head)
 }
 
 async function openFile(path: string, into?: FileWindow): Promise<void> {
-  if (/\.pdf$/i.test(path) && isOutputPdf(path)) return showPdf(path)
+  if (/\.pdf$/i.test(path) && (await isOutputPdf(path))) {
+    if (!layout.isVisible('pdf')) layout.show('pdf')
+    return showPdf(path)
+  }
   const picture = isViewable(path)
   if (!picture && !isTextFile(path)) {
     api.reveal(path)
@@ -699,6 +711,7 @@ interface Workspace {
   focused: string
   cursors: Record<string, [number, number]> // anchor, head
   folders?: string[] // folders open in the Project tree
+  pdfs?: string[] // tabs in the PDF panel
 }
 const MAX_WORKSPACES = 40
 let restoringWorkspace = false
@@ -727,7 +740,8 @@ function saveWorkspaceNow(): void {
     windows: windows.map((w) => ({ id: w.id, tabs: [...w.tabs], active: w.active })),
     focused: focused.id,
     cursors,
-    folders: expandedFolders()
+    folders: expandedFolders(),
+    pdfs: [...pdfTabs]
   }
   const all = { ...(settings.workspaces ?? {}), [project.root]: ws } as Record<string, Workspace>
   const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_WORKSPACES)
@@ -986,16 +1000,88 @@ function finishCompile(): void {
   }
 }
 
+// ---------- The PDF panel: a tab for each compiled document (the paper, its supplement), like a file window ----------
+let pdfTabs: string[] = []
+const pdfScroll = new Map<string, number>() // where each PDF was scrolled to when you left its tab
+const pdfTabsEl = document.createElement('div')
+pdfTabsEl.className = 'tabs pdf-tabs'
+
+/** Show `path` in the PDF panel, in its own tab (the paper's PDF first). */
 async function showPdf(path: string): Promise<void> {
   try {
     const data: Uint8Array = await api.readBinary(path)
+    const other = lastPdf !== path
+    if (other && lastPdf) pdfScroll.set(lastPdf, pdf.scrollRatio())
+    if (!pdfTabs.includes(path)) {
+      const main = project?.mainFile
+      if (main && (path === outputPdfs.get(main) || path === pdfOf(main))) pdfTabs.unshift(path)
+      else pdfTabs.push(path)
+    }
     lastPdf = path
     lastPdfLoad = Date.now()
     live.projectPdfShown()
-    await pdf.load(data)
+    renderPdfTabs()
+    await pdf.load(data, other ? (pdfScroll.get(path) ?? 0) : undefined)
   } catch (e) {
     console.warn('Could not show PDF', e)
   }
+}
+
+function closePdfTab(path: string): void {
+  const i = pdfTabs.indexOf(path)
+  if (i < 0) return
+  pdfTabs.splice(i, 1)
+  pdfScroll.delete(path)
+  if (path === lastPdf) {
+    lastPdf = null
+    const next = pdfTabs[Math.min(i, pdfTabs.length - 1)]
+    if (next) void showPdf(next)
+    else pdf.clear()
+  }
+  renderPdfTabs()
+}
+
+/** The PDF tabs you had, with the PDF of what Compile builds now (the paper, or the supplement you were in) in front. */
+async function restorePdfTabs(info: ProjectInfo): Promise<void> {
+  const exists = new Set(allFiles(info.tree, (p) => /\.pdf$/i.test(p)))
+  const ws = settings.workspaces?.[info.root] as Workspace | undefined
+  for (const p of ws?.pdfs ?? []) if (exists.has(p) && !pdfTabs.includes(p)) pdfTabs.push(p)
+  renderPdfTabs()
+  const target = compileTarget() ?? info.mainFile
+  if (target) await showOutputPdf(target, false)
+  if (!lastPdf && info.mainFile && target !== info.mainFile) await showOutputPdf(info.mainFile, false) // the supplement has no PDF yet
+}
+
+/** Forget every PDF tab (another project is opening, or the folder closed). */
+function clearPdfs(): void {
+  outputPdfs.clear()
+  pdfTabs = []
+  pdfScroll.clear()
+  lastPdf = null
+  pdf.clear()
+  renderPdfTabs()
+}
+
+function renderPdfTabs(): void {
+  scheduleWorkspaceSave()
+  pdfTabsEl.classList.toggle('hidden', !pdfTabs.length)
+  pdfTabsEl.replaceChildren(
+    ...pdfTabs.map((p) => {
+      const tab = document.createElement('div')
+      tab.className = `tab${p === lastPdf ? ' active' : ''}`
+      tab.title = p
+      tab.innerHTML = `<span></span>${TAB_CLOSE}`
+      tab.firstElementChild!.textContent = p.split('/').pop()!
+      tab.addEventListener('mousedown', (e) => {
+        if (e.button === 1) closePdfTab(p)
+      })
+      tab.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.close')) closePdfTab(p)
+        else if (p !== lastPdf) void showPdf(p)
+      })
+      return tab
+    })
+  )
 }
 
 // Plain-English explanations and one-click fixes for the problems list (see explain/).
@@ -1878,7 +1964,7 @@ const plugins = new PluginPanels(layout, {
 const appHost: AppHost = {
   api, get view() { return view }, viewOf, files, project: () => project, active: () => active, openTabs: () => windows.flatMap((w) => w.tabs), syncStates, renamed: renamePaths,
   openFile, closeTab, newFile, renderTabs, reloadTree, setMainFile, threads: () => store, saveComments, scheduleComments,
-  lastPdf: () => lastPdf, showPdf, forgetPdf: () => ((lastPdf = null), pdf.clear()), refresh: () => (refreshIndex(), void refreshPreambles()), status: setCompileStatus
+  lastPdf: () => lastPdf, showPdf, forgetPdf: () => lastPdf && closePdfTab(lastPdf), refresh: () => (refreshIndex(), void refreshPreambles()), status: setCompileStatus
 }
 const fileOps = new FileOps(appHost)
 const projectSearch = new ProjectSearch(appHost)
@@ -1892,7 +1978,11 @@ function setupPanels(saved: unknown): void {
   addWindowPanel(primaryWindow())
   // File windows saved in the layout come back (empty) where they were.
   for (const id of layout.treeIds().filter((x) => /^files:\d+$/.test(x))) addWindowPanel(createWindow(id))
-  layout.add({ id: 'pdf', title: 'PDF', body: $('pdf'), extras: $('pdf-extras'), defaultZone: 'right' })
+  const pdfPane = document.createElement('div')
+  pdfPane.className = 'pdf-pane'
+  pdfPane.append(pdfTabsEl, $('pdf'))
+  renderPdfTabs()
+  layout.add({ id: 'pdf', title: 'PDF', body: pdfPane, extras: $('pdf-extras'), defaultZone: 'right' })
   layout.add({ id: 'comments', title: 'Comments', body: $('comments'), extras: $('comments-extras'), defaultZone: 'side', onVisible: () => scheduleComments() })
   layout.add({ id: 'problems', title: 'Problems', body: $('problems'), extras: $('problems-extras'), defaultZone: 'bottom', startHidden: true })
   changes.mount(layout)
@@ -2469,9 +2559,7 @@ async function showWelcome(): Promise<void> {
   clearWindows()
   void changes.load() // no folder: empty
   reviewCopy.clear()
-  lastPdf = null
-  outputPdfs.clear()
-  pdf.clear()
+  clearPdfs()
   live.compileStarting() // stop any background build of the closed folder
   live.projectPdfShown()
   showProblems([], false)

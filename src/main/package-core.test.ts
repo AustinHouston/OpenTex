@@ -16,7 +16,8 @@ vi.mock('electron', () => ({
   net: {}
 }))
 
-const { makeReview, unpackReview, makeReply, readReply, readPackageInfo, parsePackageInfo, safeEntry, overlaps, mapPos, REVIEW_FILES } = await import('./package-core')
+const { makeReview, unpackReview, makeReply, readReply, readPackageInfo, parsePackageInfo, safeEntry, overlaps, mapPos, phraseHunks, REVIEW_FILES } = await import('./package-core')
+const { hunks } = await import('../shared/hunks')
 const { parseReviewCopy, REVIEW_COPY_FILE, parseInbox } = await import('../shared/changes')
 const { locate } = await import('../shared/anchor')
 
@@ -196,6 +197,43 @@ describe('OpenTex review copies', () => {
     // A reply to another copy, or a review copy given as a reply, is refused.
     expect((await readReply({ root, data: new Uint8Array(readFileSync(reply.path)), sent: 'wother', current: {}, fileName: 'x' })).ok).toBe(false)
     expect((await readReply({ root, data, sent: sent.record.id, current: {}, fileName: 'x' })).ok).toBe(false)
+  })
+
+  it('keeps their text when you both add to the same place', async () => {
+    const root = owner()
+    const empty = '\\section{Conclusions}\n'
+    writeFileSync(join(root, 'sections', 'intro.tex'), empty)
+    const sent = await makeReview(root, { to: 'Sam', mainFile: 'main.tex', comments: false, from: 'Austin', app: 'test' })
+    const opened = await unpackReview(new Uint8Array(readFileSync(sent.path)), mkdtempSync(join(tmpdir(), 'otpkg-sam-')))
+    writeFileSync(join(opened.root, 'sections', 'intro.tex'), empty + 'Films below 50 nm drift twice as fast.\n')
+    const reply = await makeReply(opened.root, { from: 'Sam', app: 'test' })
+    // After sending, you wrote your own sentence at the end of the same empty section.
+    const mine = empty + 'Thinner films drift more.\n'
+    writeFileSync(join(root, 'sections', 'intro.tex'), mine)
+    const r = await readReply({ root, data: new Uint8Array(readFileSync(reply.path)), sent: sent.record.id, current: {}, fileName: 'reply.opentex' })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const sug = r.item.suggestions!
+    expect(sug).toHaveLength(1)
+    expect(sug[0]).toMatchObject({ status: 'pending', insert: 'Films below 50 nm drift twice as fast.\n' })
+    // It goes after your sentence: accepting it keeps both.
+    expect(applyAll(mine, sug)).toBe(mine + 'Films below 50 nm drift twice as fast.\n')
+    // The same sentence from both of you is no change at all.
+    const same = await readReply({ root, data: new Uint8Array(readFileSync(reply.path)), sent: sent.record.id, current: { 'sections/intro.tex': empty + 'Films below 50 nm drift twice as fast.\n' }, fileName: 'reply.opentex' })
+    expect(same.ok && same.item.suggestions).toEqual([])
+  })
+
+  it('marks a rewritten phrase or number as one change', () => {
+    const changes = (a: string, b: string): [string, string][] => phraseHunks(hunks(a, b), a, b).map((h) => [a.slice(h.aFrom, h.aTo), b.slice(h.bFrom, h.bTo)])
+    expect(changes('We see that thinner films drift more.\n', 'We see that the thinner film drifts more.\n')).toEqual([['thinner films drift', 'the thinner film drifts']])
+    expect(changes('The drift was 13.9 nm per kelvin.\n', 'The drift was 13.6 nm per kelvin.\n')).toEqual([['13.9', '13.6']])
+    expect(changes('A rate of 1.5 and 2,000 runs.\n', 'A rate of 2.5 and 2,500 runs.\n')).toEqual([['1.5 and 2,000', '2.5 and 2,500']])
+    // Changes in different sentences, or on different lines, stay apart.
+    expect(changes('One cat. A dog sat.\n', 'One bat. A dog sits.\n')).toEqual([
+      ['cat', 'bat'],
+      ['sat', 'sits']
+    ])
+    expect(changes('red one\nblue two\n', 'green one\nblue three\n')).toHaveLength(2)
   })
 
   it('refuses names that would land outside the folder', async () => {

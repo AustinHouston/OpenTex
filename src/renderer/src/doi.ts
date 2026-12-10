@@ -5,7 +5,9 @@ import './doi.css'
 import type { EditorView } from '@codemirror/view'
 import type { ProjectInfo } from '../../shared/types'
 import { allFiles } from './filetree'
-import { makeKey, mergeIntoBib, parseBibtex, Ref } from './refs-import'
+import { connectMainFile, TextChange, tieBefore } from './insert'
+import { joinPath, relPath } from './references'
+import { applyEdits, bibChoices, enableBibliography, hasBibliography, inputsOf, makeKey, mergeIntoBib, parseBibtex, Ref } from './refs-import'
 import { ask, whenClosed } from './ui'
 
 type LookUpResult = { ok: true; bibtex: string; source: string } | { ok: false; reason: 'not-found' | 'network' | 'no-bibtex' | 'bad-reply'; detail?: string }
@@ -280,8 +282,10 @@ function cite(view: EditorView, keys: string[], replace?: { from: number; to: nu
     const close = c.close + insert.length - (to - from)
     view.dispatch({ changes: { from, to, insert }, selection: { anchor: close + 1 }, scrollIntoView: true, userEvent: 'input' })
   } else {
-    const prev = view.state.sliceDoc(Math.max(0, from - 1), from)
-    insert = `${prev && !/\s|~/.test(prev) ? '~' : ''}\\cite{${keys.join(',')}}`
+    // One tie before it: "work \cite" and "work~~\cite" both become "work~\cite".
+    const t = tieBefore(doc.sliceString(doc.lineAt(from).from, from))
+    from -= t.drop
+    insert = `${t.tie}\\cite{${keys.join(',')}}`
     view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input' })
   }
   view.focus()
@@ -353,7 +357,7 @@ export function setupDoi(host: DoiHost): DoiTool {
       <textarea data-ids rows="4" spellcheck="false" placeholder="10.1126/science.1102896&#10;https://doi.org/10.1038/nature14539&#10;arXiv:1706.03762"></textarea>
       <ul class="doi-results" data-results></ul>
       <div class="doi-opts">
-        <label>Add to <select data-target>${[...bibs.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`), `<option value="__new">New file: refs.bib</option>`].join('')}</select></label>
+        <label>Add to <select data-target>${bibChoices(bibs).map((c) => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join('')}</select></label>
         ${canCite ? `<label><input type="checkbox" data-doi-cite checked /> ${replace ? 'Cite it where you pasted it' : `Cite at the cursor in ${esc(citeIn)}`}</label>` : ''}
       </div>
     </div>
@@ -505,36 +509,70 @@ export function setupDoi(host: DoiHost): DoiTool {
       cite(v, citeKeys, range)
     }
     const added = adding.length ? `Added ${adding.length} reference${adding.length === 1 ? '' : 's'} to ${bibPath}` : ''
-    const msg = [added, wantCite ? `cited as ${citeKeys.join(', ')}` : ''].filter(Boolean).join(', ')
-    if (msg) host.notice(msg)
-    if (adding.length) await offerBibliography(bibPath, msg)
+    const parts = [added, wantCite ? `cited as ${citeKeys.join(', ')}` : ''].filter(Boolean)
+    // Citing: make sure the paper prints its reference list (the blank template has it commented out).
+    const listOn = wantCite && v ? await turnOnBibliography(adding.length ? bibPath : undefined) : null
+    const msg = parts.join(', ') + (listOn ? `${parts.length > 1 ? ',' : ''} and ${listOn}` : '')
+    if (msg) host.notice(msg[0].toUpperCase() + msg.slice(1))
   }
 
-  /** Like Import References: if the main file doesn't list this .bib yet, offer to add a bibliography. */
-  async function offerBibliography(bibPath: string, summary: string): Promise<void> {
-    const p = host.project()
-    if (!p?.mainFile) return
-    const main = p.mainFile
-    const text = host.textOf(main) ?? (await api.readFile(main).catch(() => ''))
-    const base = bibPath.replace(/\.bib$/, '')
-    const hasBib = new RegExp(`\\\\(bibliography|addbibresource)\\{[^}]*${base.split('/').pop()}`).test(text)
-    if (hasBib || !/\\end\{document\}/.test(text)) return
-    const r = await ask(`${summary}.\n\nYour main file doesn’t list ${bibPath} yet, so the reference won’t appear in the PDF. Add a bibliography at the end of ${main}?`, ['Add bibliography', 'Not now'])
-    if (r !== 0) return
-    const add = `\\bibliographystyle{plain}\n\\bibliography{${base}}\n\n`
+  /**
+   * Change the main file: in the editor if it's the file being edited, else on disk (saving unsaved
+   * edits first; the open copy reloads). `make` gets the text and returns the edits. The path, or null.
+   */
+  async function editMain(make: (text: string) => TextChange[] | null): Promise<string | null> {
+    const main = host.project()?.mainFile
+    if (!main) return null
     const v = host.view()
     if (v && host.active() === main) {
-      const at = v.state.doc.toString().lastIndexOf('\\end{document}')
-      v.dispatch({ changes: { from: at, insert: add } })
+      const edits = make(v.state.doc.toString())
+      if (!edits?.length) return null
+      v.dispatch({ changes: edits, userEvent: 'input' })
       await host.save(main)
-    } else {
-      if (host.isDirty(main)) await host.save(main)
-      const now = host.textOf(main) ?? (await api.readFile(main))
-      const at = now.lastIndexOf('\\end{document}')
-      await api.writeFile(main, now.slice(0, at) + add + now.slice(at))
-      await host.changed(main)
+      return main
     }
+    if (host.isDirty(main)) await host.save(main)
+    const now = await api.readFile(main).catch(() => null)
+    const edits = now === null ? null : make(now)
+    if (now === null || !edits?.length) return null
+    try {
+      await api.writeFile(main, applyEdits(now, edits))
+    } catch (e) {
+      await ask(`Couldn’t save ${main}: ${(e as Error).message.replace(/^.*Error: /, '')}`, ['OK'])
+      return null
+    }
+    await host.changed(main)
+    return main
   }
+
+  /**
+   * After a citation: if the main file prints no reference list (\bibliography commented out, as in
+   * the blank template, or missing), switch it on. Returns what was done, for the status bar.
+   */
+  async function turnOnBibliography(bibPath?: string): Promise<string | null> {
+    const p = host.project()
+    const main = p?.mainFile
+    if (!p || !main) return null
+    const bibs = allFiles(p.tree, (x) => x.endsWith('.bib'))
+    const bib = bibPath ?? listedBib(bibs) ?? bibs[0]
+    if (!bib) return null
+    const read = async (f: string): Promise<string> => host.textOf(f) ?? (await api.readFile(f).catch(() => ''))
+    const mainDir = main.includes('/') ? main.slice(0, main.lastIndexOf('/')) : ''
+    const text = await read(main)
+    if (hasBibliography(text)) return null
+    // A reference list in a file the main file pulls in (back matter, say) counts too.
+    for (const name of inputsOf(text)) {
+      const path = joinPath(mainDir, /\.(tex|ltx)$/i.test(name) ? name : `${name}.tex`)
+      if (path && hasBibliography(await read(path))) return null
+    }
+    const base = relPath(mainDir, bib).replace(/\.bib$/, '')
+    const edited = await editMain((t) => enableBibliography(t, base)?.edits ?? null)
+    return edited ? `turned on the reference list in ${edited.split('/').pop()}` : null
+  }
+
+  connectMainFile(editMain, () =>
+    void turnOnBibliography().then((m) => m && host.notice(`${m[0].toUpperCase()}${m.slice(1)}, so your citations appear after the next compile`))
+  )
 
   // ---------- Pasting a DOI into the editor ----------
   const notice = document.createElement('div')

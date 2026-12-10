@@ -28,14 +28,17 @@
 //                 Files they added are saved in .opentex/received/<id>/ (named in the review's summary), never in the paper.
 //   rpkg:choose   () → string | null                           an Open dialog for a returned file (.docx or .opentex)
 //   rpkg:findProject (id) → string | null                      the recent project this copy was sent from (it has .opentex/sent/<id>.json)
+//   rpkg:saveCopy (path) → string | null                       a Save dialog (Desktop, else Downloads), then a copy of a file to share
+//                 (a sent .docx or .opentex, or a reply; the same files rword:share takes) there; null: cancelled
 //
 // A .opentex file opened from Finder/Explorer (double-click) reaches the page as the 'open-package' event (path).
 
 import { app, BrowserWindow, dialog, ipcMain, IpcMainInvokeEvent } from 'electron'
 import { existsSync, promises as fs } from 'fs'
-import { basename, isAbsolute, join, resolve } from 'path'
+import { basename, extname, isAbsolute, join, resolve } from 'path'
 import { CHANGES_FILE, parseChanges, Sent, SENT_DIR, SentRecord } from '../shared/changes'
 import { Project } from './project'
+import { allowedPath } from './send-word'
 import { loadSettings, saveSettings } from './settings'
 import { makeReply, makeReview, readPackageInfo, readReply, unpackReview } from './package-core'
 
@@ -148,6 +151,26 @@ export function registerReviewPackageIpc(need: (e: IpcMainInvokeEvent) => Projec
     const opts = { title: 'Open a returned file', properties: ['openFile' as const], filters: [{ name: 'Returned copies', extensions: ['docx', 'opentex'] }] }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : (r.filePaths[0] ?? null)
+  })
+
+  /** The file to share is in the hidden .opentex folder: a copy anywhere you like, to attach by hand. */
+  ipcMain.handle('rpkg:saveCopy', async (e, path: unknown) => {
+    const p = allowedPath(need(e), path)
+    if (!p) throw new Error('That file can’t be saved from here.')
+    let dir = app.getPath('downloads')
+    try {
+      if (existsSync(app.getPath('desktop'))) dir = app.getPath('desktop')
+    } catch {
+      /* no Desktop folder: Downloads */
+    }
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const ext = extname(p).slice(1).toLowerCase()
+    const opts = { title: 'Save a Copy', buttonLabel: 'Save', defaultPath: join(dir, basename(p)), filters: [{ name: ext === 'docx' ? 'Word document' : 'OpenTex file', extensions: [ext] }] }
+    const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+    if (r.canceled || !r.filePath) return null
+    const out = extname(r.filePath).toLowerCase() === `.${ext}` ? r.filePath : `${r.filePath}.${ext}`
+    if (resolve(out) !== p) await fs.copyFile(p, out)
+    return out
   })
 
   ipcMain.handle('rpkg:findProject', async (_e, id: unknown) => {

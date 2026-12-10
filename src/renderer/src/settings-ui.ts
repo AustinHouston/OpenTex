@@ -46,7 +46,7 @@ export function openSettings(s: Settings, themes: Theme[], tex: TexInfo, api: Ap
       <label>Go full screen</label><input type="checkbox" name="focusFullscreen" />
       <h3>Saving</h3>
       <label>Save automatically</label><input type="checkbox" name="autoSave" />
-      <span></span><span class="note">Saves your changes 2 seconds after you stop typing. Automatic saves don’t compile; press Ctrl/Cmd+S or Compile for that. OpenTex also keeps earlier versions of each file (File → History…).</span>
+      <span></span><span class="note">Saves your changes 2 seconds after you stop typing. Automatic saves don’t compile; press Ctrl/Cmd+S or Compile for that. OpenTex also keeps earlier versions of each file (Review → Version History).</span>
       <h3>Compiling</h3>
       <label>Default engine</label><select name="engine">${opt('pdflatex', 'pdfLaTeX', s.engine)}${opt('xelatex', 'XeLaTeX', s.engine)}${opt('lualatex', 'LuaLaTeX', s.engine)}</select>
       <label>Compile on save</label><input type="checkbox" name="compileOnSave" />
@@ -60,9 +60,7 @@ export function openSettings(s: Settings, themes: Theme[], tex: TexInfo, api: Ap
       <h3>AI reviewers</h3>
       <span></span><span class="note ai-lead">An AI app can review your paper the way a coworker would: its suggested edits and comments appear in the Changes panel, and you accept or reject each one. Your files don’t change until you do.</span>
       <label>Claude Code</label><span class="ai-code"><code data-mcp="claude">…</code><button class="link" data-copy="claude">Copy</button></span>
-      <span></span><span class="note">Run this once in a terminal. Then start <code>claude</code> in your paper’s folder and type <code>/mcp__opentex__copy_edit</code>, or one of ${REVIEW_PROMPTS.filter((p) => p !== 'copy_edit')
-        .map((p) => `<code>${p}</code>`)
-        .join(', ')}.</span>
+      <span></span><span class="note">Run this once in a terminal. Then start <code>claude</code> in your paper’s folder and type one of ${REVIEW_PROMPTS.map((p) => `<code>/mcp__opentex__${p}</code>`).join(', ')}.</span>
       <label>Claude Desktop</label><span class="ai-code"><pre data-mcp="desktop">…</pre><button class="link" data-copy="desktop">Copy</button></span>
       <span></span><span class="note">In Claude Desktop, open Settings → Developer → Edit Config, add this to the file, and replace the last path with your paper’s folder.</span>
       <span></span><span class="note" data-mcp="note" hidden></span>

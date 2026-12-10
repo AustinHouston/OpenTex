@@ -5,9 +5,12 @@
 // outside; superscript is ^{…} in math and \textsuperscript{…} in text. Anything that needs a
 // package not yet loaded offers to add it.
 
+import { StateEffect } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
-import type { EditorView } from '@codemirror/view'
-import { startCompletion } from '@codemirror/autocomplete'
+import { ViewPlugin } from '@codemirror/view'
+import type { EditorView, ViewUpdate } from '@codemirror/view'
+import { completionStatus, currentCompletions, startCompletion } from '@codemirror/autocomplete'
+import { labelsIn, nextLabels } from './tables'
 
 export interface InsertHost {
   view: () => EditorView | null // null when no .tex file is open
@@ -15,6 +18,8 @@ export interface InsertHost {
   ensurePackage: (pkg: string) => Promise<boolean> // true if loaded (or just added)
   hasPackage: (pkg: string) => boolean
   mainText?: () => string // the main .tex file's text, to see if it already has a table of contents
+  labels?: () => string[] // every \label in the project, so new eq:N / tab:N labels are unique
+  addPictures?: (files: File[]) => void // copy picture files into figures/ and add figures (paste.ts); else a drop is simulated
   notice: (msg: string) => void
   tableMore?: (el: HTMLElement) => void // extra buttons under the table grid (paste.ts)
   addByDoi?: () => void // no longer used here: citations (and Add by DOI) moved to the Citations tab
@@ -43,15 +48,106 @@ export function inMath(state: EditorState, pos: number): boolean {
   return dollars % 2 === 1
 }
 
+/**
+ * Before a ~\ref or ~\cite: how many spaces just before the cursor to replace, and the tie to put
+ * there. "Equation |" gives "Equation~\ref", "work~|" doesn't get a second ~, and there's no ~ at the
+ * start of a line or after an opening bracket. `before` is the line up to the cursor.
+ */
+export function tieBefore(before: string): { drop: number; tie: string } {
+  const spaces = before.match(/[ \t]+$/)?.[0].length ?? 0
+  const prev = before.slice(0, before.length - spaces)
+  if (!prev.trim() || /[([{]$/.test(prev)) return { drop: 0, tie: '' }
+  if (prev.endsWith('~')) return { drop: spaces, tie: '' }
+  return { drop: spaces, tie: '~' }
+}
+
 /** Insert text at the selection; `¦` marks where the cursor goes (the selection fills the first `¦`). */
 export function insertSnippet(view: EditorView, snippet: string, opts: { ownLine?: boolean } = {}): void {
   const sel = view.state.selection.main
   const selected = view.state.sliceDoc(sel.from, sel.to)
   let text = snippet
+  let from = sel.from
+  // ~\ref{…}, ~\cite{…}: one tie, in place of a space typed before it.
+  if (text.startsWith('~\\')) {
+    const t = tieBefore(view.state.sliceDoc(view.state.doc.lineAt(from).from, from))
+    from -= t.drop
+    text = t.tie + text.slice(1)
+  }
+  // An empty \ref{} or \cite{} whose list is dismissed without a choice is taken out again.
+  const placeholder = !selected && /^~?\\(?:ref|cite)\{¦\}$/.test(text)
+  const original = view.state.sliceDoc(from, sel.from)
   // If text was selected, it goes where the cursor marker is.
   if (selected && text.includes(CURSOR)) text = text.replace(CURSOR, selected + CURSOR)
-  put(view, sel.from, sel.to, text, opts.ownLine)
+  put(view, from, sel.to, text, opts.ownLine)
+  if (placeholder) view.dispatch({ effects: armPlaceholder.of({ from, to: from + text.length - 1, original }) })
 }
+
+// ---------- Taking an unused \ref{} / \cite{} out again ----------
+const armPlaceholder = StateEffect.define<{ from: number; to: number; original: string }>()
+
+/**
+ * Cross-reference and Cite insert ~\ref{} / ~\cite{} and open the list of labels or references.
+ * If that list is closed without a choice (Escape, or clicking away), the empty command would print
+ * "??", so it is replaced by the text that was there before. (Part of the editor's extensions.)
+ */
+export const refPlaceholder = ViewPlugin.fromClass(
+  class {
+    pending: { from: number; to: number; text: string; original: string; shown: boolean } | null = null
+    update(u: ViewUpdate): void {
+      let armed = false
+      for (const tr of u.transactions)
+        for (const e of tr.effects)
+          if (e.is(armPlaceholder)) {
+            this.pending = { ...e.value, text: u.state.sliceDoc(e.value.from, e.value.to), shown: false }
+            armed = true
+          }
+      const p = this.pending
+      if (!p) return
+      if (u.docChanged && !armed) {
+        p.from = u.changes.mapPos(p.from, 1)
+        p.to = u.changes.mapPos(p.to, -1)
+      }
+      // Typed into, or a label or reference was chosen: it stays.
+      if (p.to <= p.from || u.state.sliceDoc(p.from, p.to) !== p.text) return void (this.pending = null)
+      if (currentCompletions(u.state).length) return void (p.shown = true)
+      if (!p.shown) {
+        // The list never opened (no labels yet, say) and the cursor has moved on: leave it.
+        const head = u.state.selection.main.head
+        if (head < p.from || head > p.to) this.pending = null
+        return
+      }
+      if (completionStatus(u.state) !== null) return
+      this.pending = null
+      const view = u.view
+      setTimeout(() => {
+        if (view.state.sliceDoc(p.from, p.to) !== p.text) return
+        view.dispatch({ changes: { from: p.from, to: p.to, insert: p.original }, selection: { anchor: p.from + p.original.length }, userEvent: 'delete' })
+      }, 0)
+    }
+  }
+)
+
+// ---------- Changing the main file from any file ----------
+// doi.ts, which can read, save and reload project files, connects these when the window starts.
+export interface TextChange {
+  from: number
+  to: number
+  insert: string
+}
+type MainEditor = (make: (text: string) => TextChange[] | null) => Promise<string | null>
+let mainEditor: MainEditor | null = null
+let onCited: (() => void) | null = null
+
+export function connectMainFile(edit: MainEditor, cited: () => void): void {
+  mainEditor = edit
+  onCited = cited
+}
+
+/** Change the main file (open or not): `make` gets its text and returns the edits. Resolves with its path, or null if nothing changed. */
+export const editMainFile = (make: (text: string) => TextChange[] | null): Promise<string | null> => (mainEditor ? mainEditor(make) : Promise.resolve(null))
+
+/** A citation was just inserted (a key chosen from the \cite list): make sure the paper prints a reference list. */
+export const citationInserted = (): void => onCited?.()
 
 /**
  * Replace `from`–`to` with `text` in one edit (so one Undo takes it back). The first `¦` is where
@@ -118,23 +214,64 @@ function insertList(view: EditorView, env: 'itemize' | 'enumerate'): void {
   put(view, from, to, `\\begin{${env}}\n${items.join('\n')}\n\\end{${env}}`, true)
 }
 
-const uncommented = (s: string): string => s.replace(/(^|[^\\])%.*$/gm, '$1')
+/** Comments blanked out with spaces, so positions still match. */
+const uncommented = (s: string): string => s.replace(/(^|[^\\])(%.*)$/gm, (_m, a: string, c: string) => a + ' '.repeat(c.length))
 
-/** Table of contents, list of figures or list of tables, once, on its own line in the document body. */
+/** A numbered equation with its label; the cursor goes in the body. */
+const numberedEquation = (label: string): string => `\\begin{equation}\n  ¦\n  \\label{${label}}\n\\end{equation}`
+
+/** Insert → Equation → Numbered (also the menu's): `taken` is labels used elsewhere in the paper. */
+export function insertNumberedEquation(view: EditorView, taken: string[] = []): void {
+  insertSnippet(view, numberedEquation(nextLabels('eq', [...labelsIn(view.state.doc.toString()), ...taken])[0]), { ownLine: true })
+}
+
+/** Table of contents, list of figures or list of tables: once, near the top of the main file. */
 const CONTENTS: Record<string, [cmd: string, name: string]> = {
   toc: ['\\tableofcontents', 'table of contents'],
   lof: ['\\listoffigures', 'list of figures'],
   lot: ['\\listoftables', 'list of tables']
 }
-function insertContents(view: EditorView, host: InsertHost, kind: string): void {
+
+/**
+ * Where a table of contents (or list of figures/tables) goes in the main file: at the end of the
+ * \maketitle line (after \begin{document} if there's none); a list of figures after the table of
+ * contents, a list of tables after the list of figures. Null if there's no \begin{document}.
+ */
+export function contentsSpot(main: string, kind: string): { at: number; after: string } | null {
+  const clean = uncommented(main)
+  const anchors = { toc: ['\\maketitle'], lof: ['\\tableofcontents', '\\maketitle'], lot: ['\\listoffigures', '\\tableofcontents', '\\maketitle'] }[kind] ?? []
+  const begin = /\\begin\{document\}/.exec(clean)
+  if (!begin) return null
+  for (const a of [...anchors, '\\begin{document}']) {
+    const m = new RegExp(`${a.replace(/[\\{}]/g, '\\$&')}(?![a-zA-Z])`).exec(clean.slice(begin.index))
+    if (!m) continue
+    const pos = begin.index + m.index + m[0].length
+    const eol = main.indexOf('\n', pos)
+    return { at: eol < 0 ? main.length : eol, after: a }
+  }
+  return null
+}
+
+async function insertContents(view: EditorView, host: InsertHost, kind: string): Promise<void> {
   const [cmd, name] = CONTENTS[kind]
+  const has = new RegExp(`\\${cmd}(?![a-zA-Z])`)
+  const main = host.mainText?.() ?? ''
+  if (has.test(uncommented(main)) || has.test(uncommented(view.state.doc.toString())))
+    return host.notice(`This document already has a ${name} (${cmd}).`)
+  // It belongs near the top of the main file, wherever the cursor is.
+  let after = ''
+  const file = await editMainFile((text) => {
+    const spot = has.test(uncommented(text)) ? null : contentsSpot(text, kind)
+    if (!spot) return null
+    after = spot.after
+    return [{ from: spot.at, to: spot.at, insert: `\n${cmd}` }]
+  })
+  if (file) return host.notice(`Added a ${name} after ${after} in ${file.split('/').pop()} (filled in after the next compile)`)
+  // No main file to put it in: at the cursor, in the document body.
   const doc = view.state.doc.toString()
   const begin = /^[^%\n]*\\begin\{document\}/m.exec(doc)
   if (begin && view.state.selection.main.from < begin.index + begin[0].length)
     return host.notice(`Put the cursor after \\begin{document}: the ${name} goes in the body of the document.`)
-  const has = new RegExp(`\\${cmd}(?![a-zA-Z])`)
-  if (has.test(uncommented(doc)) || has.test(uncommented(host.mainText?.() ?? '')))
-    return host.notice(`This document already has a ${name} (${cmd}).`)
   insertSnippet(view, cmd + CURSOR, { ownLine: true })
 }
 
@@ -254,6 +391,9 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
     if (!v) host.notice('Open a .tex file and put the cursor where you want to insert.')
     return v
   }
+  /** Unused numbered labels (eq:1, eq:2, …), checked against the whole paper. */
+  const freeLabels = (v: EditorView, prefix: string, n = 1): string[] =>
+    nextLabels(prefix, [...labelsIn(v.state.doc.toString()), ...labelsIn(host.mainText?.() ?? ''), ...(host.labels?.() ?? [])], n)
   const mathSnippet = async (snippet: string, pkg?: string): Promise<void> => {
     const v = need()
     if (!v) return
@@ -279,6 +419,8 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
     </section>
     <section class="ins-sec"><h4>Figure</h4>
       <div class="ins-row"><select data-figure></select><button class="ins-btn wide" data-insert-figure>Insert figure</button></div>
+      <div class="ins-row"><button class="ins-btn wide" data-choose-figure title="Pick a PNG, JPG, PDF or EPS file; it is copied into the project’s figures folder">Choose a picture…</button></div>
+      <div class="ins-hint">You can also paste or drop a picture into the text.</div>
     </section>
     <section class="ins-sec"><h4>Symbols</h4>
       <input type="text" class="ins-search" placeholder="Search symbols (e.g. alpha, arrow, approx)" data-search />
@@ -334,7 +476,7 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
       '\\begin{table}[tb]',
       '  \\centering',
       '  \\caption{¦}',
-      '  \\label{tab:}',
+      `  \\label{${freeLabels(v, 'tab')[0]}}`,
       `  \\begin{tabular}{${'l'.repeat(cols)}}`,
       `    ${top}`,
       `    ${cells('Header')} \\\\`,
@@ -353,9 +495,12 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
       if (!v) return
       const kind = b.dataset.eq
       if (kind === 'inline') insertSnippet(v, '$¦$')
-      else if (kind === 'equation') insertSnippet(v, '\\begin{equation}\n  ¦\n  \\label{eq:}\n\\end{equation}', { ownLine: true })
+      else if (kind === 'equation') insertSnippet(v, numberedEquation(freeLabels(v, 'eq')[0]), { ownLine: true })
       else if (kind === 'display') insertSnippet(v, '\\[\n  ¦\n\\]', { ownLine: true })
-      else if (await host.ensurePackage('amsmath')) insertSnippet(v, '\\begin{align}\n  ¦a &= b \\\\\n  c &= d\n\\end{align}', { ownLine: true })
+      else if (await host.ensurePackage('amsmath')) {
+        const [a, b] = freeLabels(v, 'eq', 2)
+        insertSnippet(v, `\\begin{align}\n  ¦a &= b \\label{${a}} \\\\\n  c &= d \\label{${b}}\n\\end{align}`, { ownLine: true })
+      }
     }
   })
   el.querySelectorAll<HTMLButtonElement>('[data-tmpl]').forEach((b) => {
@@ -392,25 +537,54 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
     })
   })
 
-  // Figure: choose one of the project's images.
+  // Figure: one of the project's images, or a picture file from anywhere (copied into figures/).
   const figSel = el.querySelector<HTMLSelectElement>('[data-figure]')!
+  const insertFig = el.querySelector<HTMLButtonElement>('[data-insert-figure]')!
   const refreshImages = (): void => {
     const imgs = host.images()
     figSel.innerHTML = imgs.length ? imgs.map((p) => `<option>${esc(p)}</option>`).join('') : '<option value="">(no images in this project yet)</option>'
+    figSel.disabled = !imgs.length
+    insertFig.disabled = !imgs.length
+    insertFig.style.opacity = imgs.length ? '' : '0.45' // (styles.css has no disabled look for .ins-btn)
+    insertFig.title = imgs.length ? 'Insert the chosen picture as a figure' : 'There are no pictures in the project yet: choose one below'
   }
   figSel.addEventListener('focus', refreshImages)
   figSel.addEventListener('mousedown', refreshImages)
   refreshImages()
-  el.querySelector<HTMLButtonElement>('[data-insert-figure]')!.onclick = async () => {
+  insertFig.onclick = async () => {
     const v = need()
     if (!v) return
     refreshImages()
     const img = figSel.value
-    if (!img) return host.notice('Drag an image (PNG, JPG or PDF) into the project folder first; it will appear here.')
+    if (!img) return host.notice('There are no pictures in this project yet. Use Choose a picture…, or paste or drop one into the text.')
     if (!(await host.ensurePackage('graphicx'))) return
     const name = img.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()
     insertSnippet(v, `\\begin{figure}[tb]\n  \\centering\n  \\includegraphics[width=0.8\\linewidth]{${img}}\n  \\caption{¦}\n  \\label{fig:${name}}\n\\end{figure}`, { ownLine: true })
   }
+  el.querySelector<HTMLButtonElement>('[data-choose-figure]')!.onclick = () => {
+    if (!need()) return
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = true
+    input.accept = '.png,.jpg,.jpeg,.pdf,.eps,image/png,image/jpeg,application/pdf'
+    input.onchange = () => {
+      const files = [...(input.files ?? [])]
+      if (files.length) addPictures(host, files)
+    }
+    input.click()
+  }
+}
+
+/**
+ * Picture files chosen with "Choose a picture…": they go the same way as pictures dropped onto the
+ * text (paste.ts copies them into figures/ and writes a figure with a label from the file name).
+ */
+function addPictures(host: InsertHost, files: File[]): void {
+  if (host.addPictures) return host.addPictures(files)
+  const dt = new DataTransfer()
+  files.forEach((f) => dt.items.add(f))
+  // Dropped outside the text, so the figure goes at the cursor (paste.ts handles drops on the window).
+  document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
 }
 
 export { insertSnippet as insertAtCursor }
@@ -468,7 +642,7 @@ export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertH
   contents.querySelectorAll<HTMLButtonElement>('[data-contents]').forEach((b) => {
     b.onclick = () => {
       const v = host.view()
-      if (v) insertContents(v, host, b.dataset.contents!)
+      if (v) void insertContents(v, host, b.dataset.contents!)
     }
   })
   const tool = (id: string, label: string, title: string, dropdown: boolean): string =>
@@ -517,7 +691,7 @@ export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertH
     if (id === 'symbol') setTimeout(() => byName.symbol.querySelector<HTMLInputElement>('[data-search]')?.focus(), 0)
     if (id === 'figure') byName.figure.querySelector('select')?.dispatchEvent(new Event('focus'))
     // Opened from the keyboard: move into the drop-down (Escape comes back to the tile).
-    if (fromKeyboard && id !== 'symbol') pop.querySelector<HTMLElement>('button, select, input')?.focus()
+    if (fromKeyboard && id !== 'symbol') pop.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled), input')?.focus()
   }
   bar.addEventListener('mousedown', (e) => e.preventDefault()) // keep the editor's cursor
   bar.querySelectorAll<HTMLButtonElement>('.rb-btn').forEach((b) => {

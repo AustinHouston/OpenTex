@@ -26,6 +26,8 @@ export interface LiveHost {
   compiling(): boolean
   pdfVisible(): boolean
   jump(file: string, line: number): void
+  /** A good live build is showing: the text compiles again. */
+  liveShown?(): void
 }
 
 export interface LivePreview {
@@ -116,6 +118,7 @@ export function setupLivePreview(h: LiveHost): LivePreview {
       showingLive = true
       await h.pdf.load(r.pdf)
       setChip(null)
+      h.liveShown?.()
       builds++
       Object.assign(h.pdfEl.dataset, { liveBuilds: String(builds), liveMs: String(r.ms), livePasses: String(r.passes), liveShownAt: String(Date.now()) })
       if (file && /\.tex$/i.test(file)) void flash(file, line)

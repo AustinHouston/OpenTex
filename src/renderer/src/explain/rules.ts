@@ -5,6 +5,8 @@
 // null to let a later rule try. To support a new message: compile a small example, copy
 // the message from the log, and add a rule. The lookup tables live in data.ts.
 import { BIB_STYLES, COMMAND_PACKAGES, ALSO_FROM, ENV_PACKAGES, FONT_SERIES, FONT_SHAPES, INTERNAL_NAMES, INVISIBLE, KERNEL_COMMANDS, KNOWN_ENVS, KNOWN_PACKAGES, MATH_ONLY, SI_UNITS, THEOREM_LIKE, UNICODE } from './data'
+import { joinPath } from '../references'
+import { enableBibliography, hasBibliography, inputsOf } from '../refs-import'
 import { addToPreamble, closest, compileFix, Ctx, deleteLine, Explanation, Fix, insertLines, orderedTexFiles, packageFix, reEsc, replaceAllInFile, replaceAt, replaceInLine, searchProject, Spot, stripComment, tick } from './tools'
 
 export interface Rule {
@@ -160,6 +162,18 @@ function relPath(c: Ctx, f: string): string {
   let i = 0
   while (i < dir.length && dir[i] === parts[i]) i++
   return [...Array(dir.length - i).fill('..'), ...parts.slice(i)].join('/')
+}
+
+/** True if the main file, or a file it \input's, has a reference list (not commented out). */
+async function printsBibliography(c: Ctx, main: string, text: string): Promise<boolean> {
+  // (biblatex finds citations with \addbibresource alone, even if the list isn't printed.)
+  if (hasBibliography(text) || /\\addbibresource\b/.test(text.split('\n').map(stripComment).join('\n'))) return true
+  const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/')) : ''
+  for (const name of inputsOf(text)) {
+    const path = joinPath(dir, /\.(tex|ltx)$/i.test(name) ? name : `${name}.tex`)
+    if (path && hasBibliography((await c.read(path)) ?? '')) return true
+  }
+  return false
 }
 
 const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.pdf', '.eps']
@@ -891,17 +905,30 @@ export const RULES: Rule[] = [
       if (keys.includes(key)) {
         const main = c.host.target() ?? c.host.mainFile()
         const mainText = main ? ((await c.read(main)) ?? '') : ''
-        if (!/\\(bibliography|addbibresource|printbibliography)\b/.test(mainText.split('\n').map(stripComment).join('\n')) && !/\\input\{/.test(mainText)) {
+        if (main && !(await printsBibliography(c, main, mainText))) {
+          const name = main.split('/').pop()
           const bib = c.host.files().find((f) => f.endsWith('.bib'))
-          if (main && bib)
+          const base = bib ? relPath(c, bib).replace(/\.bib$/, '') : ''
+          const plan = bib ? enableBibliography(mainText, base) : null
+          if (plan)
             fixes.push({
-              label: `Add a bibliography (${tick(bib)})`,
+              label: plan.how === 'uncommented' ? 'Turn on the reference list' : `Add a reference list (${tick(bib!)})`,
+              key: 'bibliography',
               run: async () => {
-                const text = (await c.read(main)) ?? ''
-                const end = text.split('\n').findIndex((l) => /^\s*\\end\{document\}/.test(l))
-                return insertLines(c.host, main, end >= 0 ? end + 1 : text.split('\n').length + 1, `\\bibliographystyle{plain}\n\\bibliography{${relPath(c, bib).replace(/\.bib$/, '')}}`)
+                await c.host.openFile(main)
+                const v = c.host.view
+                const now = enableBibliography(v.state.doc.toString(), base)
+                if (!now) return false
+                v.dispatch({ changes: now.edits, scrollIntoView: true })
+                v.focus()
+                c.host.status(`Turned on the reference list in ${name}`, 'ok')
+                return true
               }
             })
+          if (plan?.how === 'uncommented') {
+            const cmd = /^[ \t]*%+[ \t]*\\printbibliography/m.test(mainText) && !/^[ \t]*%+[ \t]*\\bibliography\{/m.test(mainText) ? '\\printbibliography' : '\\bibliography{…}'
+            return { text: `The reference list is turned off: remove the ${tick('%')} before ${tick(cmd)} in ${name}${cmd === '\\printbibliography' ? '' : ` (and before ${tick('\\bibliographystyle{…}')})`}. ${tick(key)} is in your .bib file, so it shows up once the list is on.`, short: `Reference list is off (${key})`, fixes, at }
+          }
           return { text: `${tick(key)} is in your .bib file, but the paper has no ${tick('\\bibliography{…}')} line, so the reference list is never made.`, short: `No bibliography for ${key}`, fixes, at }
         }
         return { text: `${tick(key)} is in your .bib file, so it just needs another compile to show up. If it stays, check that ${tick('\\bibliography{…}')} names the right .bib file.`, short: `Citation ${key}: compile again`, fixes: [compileFix(c.host)], at }
@@ -914,7 +941,7 @@ export const RULES: Rule[] = [
       }
       fixes.push({ label: 'Import references…', recompile: false, run: () => c.host.importRefs() })
       return {
-        text: `There’s no reference with the key ${tick(key)} in your .bib files. Add it: import it from your reference manager (File → Import References), or paste its BibTeX entry into your .bib file.${keys.length ? '' : ' Your project has no references yet.'}`,
+        text: `There’s no reference with the key ${tick(key)} in your .bib files. Add it: import it from your reference manager (Citations → Import References), or paste its BibTeX entry into your .bib file.${keys.length ? '' : ' Your project has no references yet.'}`,
         short: `Unknown citation ${key}`,
         fixes,
         at

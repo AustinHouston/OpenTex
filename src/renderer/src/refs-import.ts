@@ -265,3 +265,103 @@ export function mergeIntoBib(existingText: string, incoming: Ref[]): MergeResult
   const sep = existingText.trim() ? '\n\n' : ''
   return { added, duplicates, text: added.length ? existingText.replace(/\s*$/, '') + sep + body + '\n' : existingText }
 }
+
+// ---------- Where new references go ----------
+/**
+ * The "Add to" choices: each .bib in the project, and a new refs.bib unless the project already
+ * has one (offering "New file: refs.bib" beside an existing refs.bib only confuses).
+ */
+export function bibChoices(bibs: string[]): { value: string; label: string }[] {
+  const out = bibs.map((b) => ({ value: b, label: b }))
+  if (!bibs.includes('refs.bib')) out.push({ value: '__new', label: 'New file: refs.bib' })
+  return out
+}
+
+// ---------- The reference list (\bibliography) in the main file ----------
+/** A change to a text: replace from–to with insert. */
+export interface TextEdit {
+  from: number
+  to: number
+  insert: string
+}
+
+/** The text with comments blanked (\% is kept), so positions still match. */
+const uncomment = (tex: string): string => tex.replace(/(^|[^\\])(%.*)$/gm, (_m, a: string, c: string) => a + ' '.repeat(c.length))
+
+/** True if the text prints a reference list: \bibliography, \printbibliography or thebibliography, not commented out. */
+export function hasBibliography(tex: string): boolean {
+  return /\\(?:bibliography|printbibliography)(?![a-zA-Z])|\\begin\{thebibliography\}/.test(uncomment(tex))
+}
+
+/** The files a .tex file pulls in with \input / \include (as written, without comments). */
+export function inputsOf(tex: string): string[] {
+  return [...uncomment(tex).matchAll(/\\(?:input|include|subfile)\s*\{([^}]+)\}/g)].map((m) => m[1].trim())
+}
+
+/** Apply edits (in any order, not overlapping) to a text. */
+export function applyEdits(text: string, edits: TextEdit[]): string {
+  // From the end, so earlier positions still hold; at one spot, the deletion before the insertion.
+  return [...edits].sort((a, b) => b.from - a.from || b.to - a.to).reduce((t, e) => t.slice(0, e.from) + e.insert + t.slice(e.to), text)
+}
+
+// The note the blank template had above its commented-out lines (wrong once they are switched on).
+const OLD_NOTE = /^%[ \t]*Once you cite something with \\cite\{\.\.\.\}, remove the % signs below\r?\n%[ \t]*to print the reference list from ([^\n]*?)\.?[ \t]*\r?\n/m
+
+/**
+ * The edits that switch the reference list on in a main file: remove the % before commented-out
+ * \bibliographystyle / \bibliography lines (or biblatex's \addbibresource / \printbibliography),
+ * or add them before \end{document}. `bib` is the .bib file relative to the main file's folder,
+ * without .bib. Null when the list is already on, or there is no \end{document} to put it before.
+ */
+export function enableBibliography(tex: string, bib: string): { edits: TextEdit[]; how: 'uncommented' | 'added' } | null {
+  if (hasBibliography(tex)) return null
+  const clean = uncomment(tex)
+  const biblatex = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bbiblatex\b/.test(clean)
+  const lines: { from: number; text: string }[] = []
+  for (let at = 0; at <= tex.length; ) {
+    const nl = tex.indexOf('\n', at)
+    const end = nl < 0 ? tex.length : nl
+    lines.push({ from: at, text: tex.slice(at, end).replace(/\r$/, '') })
+    if (nl < 0) break
+    at = nl + 1
+  }
+  const beginDoc = lines.findIndex((l) => /^[ \t]*\\begin\{document\}/.test(l.text))
+  let endDoc = -1
+  lines.forEach((l, i) => /^[ \t]*\\end\{document\}/.test(l.text) && (endDoc = i))
+  if (endDoc < 0) return null
+  const edits: TextEdit[] = []
+  const on = new Set<string>() // the commands that will be active
+  for (const m of clean.matchAll(/\\(bibliographystyle|addbibresource|printbibliography)(?![a-zA-Z])/g)) on.add(m[1])
+  const cmds = biblatex ? ['addbibresource', 'printbibliography'] : ['bibliographystyle', 'bibliography']
+  let listed: { line: number; names: string[]; close: number } | null = null
+  for (let i = 0; i < endDoc; i++) {
+    const l = lines[i]
+    const m = l.text.match(/^([ \t]*)(%+[ \t]*)\\([a-zA-Z]+)/)
+    if (!m || !cmds.includes(m[3]) || on.has(m[3])) continue
+    // \addbibresource belongs in the preamble; \bibliography and \printbibliography in the document.
+    if (m[3] === 'addbibresource' ? beginDoc >= 0 && i > beginDoc : m[3] !== 'bibliographystyle' && i < beginDoc) continue
+    edits.push({ from: l.from + m[1].length, to: l.from + m[1].length + m[2].length, insert: '' })
+    on.add(m[3])
+    const arg = m[3] === 'bibliography' ? l.text.match(/\\bibliography\s*\{([^}]*)\}/) : null
+    if (arg) listed = { line: i, names: arg[1].split(',').map((n) => n.trim().replace(/\.bib$/, '')), close: l.from + arg.index! + arg[0].length - 1 }
+  }
+  const how = edits.length ? 'uncommented' : 'added'
+  const endAt = lines[endDoc].from
+  if (biblatex) {
+    if (!on.has('printbibliography')) edits.push({ from: endAt, to: endAt, insert: '\\printbibliography\n\n' })
+    if (!on.has('addbibresource')) {
+      const at = beginDoc >= 0 ? lines[beginDoc].from : 0
+      edits.push({ from: at, to: at, insert: `\\addbibresource{${bib}.bib}\n` })
+    }
+  } else if (!listed) {
+    edits.push({ from: endAt, to: endAt, insert: `${on.has('bibliographystyle') ? '' : '\\bibliographystyle{plain}\n'}\\bibliography{${bib}}\n\n` })
+  } else {
+    const l = listed
+    if (!l.names.includes(bib)) edits.push({ from: l.close, to: l.close, insert: l.names.filter(Boolean).length ? `,${bib}` : bib })
+    if (!on.has('bibliographystyle')) edits.push({ from: lines[l.line].from, to: lines[l.line].from, insert: '\\bibliographystyle{plain}\n' })
+  }
+  // The template's note said to remove the % signs; once they're gone, say what the lines are.
+  const note = how === 'uncommented' ? OLD_NOTE.exec(tex) : null
+  if (note) edits.push({ from: note.index, to: note.index + note[0].length, insert: `% The reference list, printed from ${note[1]} once you cite something.\n` })
+  return { edits: edits.sort((a, b) => a.from - b.from || a.to - b.to), how }
+}

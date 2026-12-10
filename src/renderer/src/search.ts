@@ -118,7 +118,10 @@ export class ProjectSearch {
       this.q.value = this.opts.regex ? text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : text
       this.schedule(0)
     }
+    // Opening: give the results a real share of the column (half), not a sliver between Project and Outline.
+    const wasOpen = this.layout?.isVisible('search')
     this.layout?.show('search')
+    if (!wasOpen) this.layout?.grow('search', 0.5)
     setTimeout(() => {
       this.q.focus()
       this.q.select()

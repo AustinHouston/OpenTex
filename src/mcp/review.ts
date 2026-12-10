@@ -8,7 +8,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { join } from 'path'
 import { anchorAt } from '../shared/anchor'
 import { CHANGES_FILE, INBOX_DIR, InboxItem, IncomingComment, newReviewId, newSuggestionId, parseChanges, parseInbox, Review, Suggestion } from '../shared/changes'
-import { cleanPath, readText } from './paper'
+import { cleanPath, isPaperRoot, readText } from './paper'
 
 export type Result = { ok: true; text: string } | { ok: false; error: string }
 
@@ -86,6 +86,15 @@ export class ReviewSession {
 }
 
 // ---------- The inbox ----------
+
+/**
+ * Why nothing can be written for the paper in root, or null. OpenTex only reads the inbox in the
+ * folder it opened, so .opentex/ is never made in a folder that isn't a paper's own.
+ */
+export function notPaperRoot(root: string): string | null {
+  if (isPaperRoot(root)) return null
+  return `${root} isn't a paper's own folder (it has no .tex file with \\documentclass, and OpenTex hasn't opened it), so OpenTex would never see suggestions written here. Start the AI app in the paper's folder, or pass --project <folder> to the OpenTex MCP server.`
+}
 
 let seq = 0
 
@@ -208,6 +217,8 @@ export interface EditArgs {
 }
 
 export function suggestEdit(s: ReviewSession, a: EditArgs): Result {
+  const bad = notPaperRoot(s.root)
+  if (bad) return { ok: false, error: bad }
   const f = editableFile(s.root, a.file)
   if ('error' in f) return { ok: false, error: f.error }
   const at = findOnce(f.text, a.find, f.rel, 'change')
@@ -242,6 +253,8 @@ export interface CommentArgs {
 }
 
 export function addComment(s: ReviewSession, a: CommentArgs): Result {
+  const bad = notPaperRoot(s.root)
+  if (bad) return { ok: false, error: bad }
   const f = editableFile(s.root, a.file)
   if ('error' in f) return { ok: false, error: f.error }
   const body = String(a.text ?? '').trim()
@@ -266,6 +279,8 @@ export function addComment(s: ReviewSession, a: CommentArgs): Result {
 }
 
 export function submitReview(s: ReviewSession, a: { title: string; summary: string }): Result {
+  const bad = notPaperRoot(s.root)
+  if (bad) return { ok: false, error: bad }
   const title = String(a.title ?? '').trim()
   const summary = String(a.summary ?? '').trim()
   if (!summary) return { ok: false, error: 'Write the report in `summary` (Markdown).' }
@@ -316,9 +331,27 @@ export function getDecisions(root: string, author: string, review?: string): Res
   }
   const changes = parseChanges(raw)
   if (!changes) return { ok: false, error: `${CHANGES_FILE} couldn't be read.` }
+  // Items in .opentex/inbox/ are waiting for OpenTex to merge them (it does while the paper is open).
   const inbox = readInbox(root)
   const waiting = inbox.reduce((n, i) => n + (i.suggestions?.length ?? 0), 0)
-  const unseen = waiting ? `\n${waiting} suggestion${waiting === 1 ? ' has' : 's have'} not been seen by the author yet (OpenTex hasn't been opened on this paper since).` : ''
+  const unseen = waiting
+    ? `\n${waiting} suggestion${waiting === 1 ? ' is' : 's are'} waiting for OpenTex to pick ${waiting === 1 ? 'it' : 'them'} up (it does when the paper is open in OpenTex), so the author hasn't seen ${waiting === 1 ? 'it' : 'them'} yet.`
+    : ''
+  const queued = new Map<string, { review: Review; suggestions: number; comments: number }>()
+  for (const i of inbox) {
+    const q = queued.get(i.review.id) ?? { review: i.review, suggestions: 0, comments: 0 }
+    q.suggestions += i.suggestions?.length ?? 0
+    q.comments += i.comments?.length ?? 0
+    if (i.review.title) q.review = { ...q.review, title: i.review.title }
+    queued.set(i.review.id, q)
+  }
+  const queuedNote = (id: string): string => {
+    const q = queued.get(id)
+    if (!q || !(q.suggestions + q.comments)) return ''
+    return `, plus ${q.suggestions} suggestion${q.suggestions === 1 ? '' : 's'} and ${q.comments} comment${q.comments === 1 ? '' : 's'} OpenTex hasn't picked up yet`
+  }
+  // Reviews of this reviewer's that are still only in the inbox (OpenTex hasn't merged any of them yet).
+  const onlyQueued = [...queued.values()].filter((q) => q.review.kind === 'agent' && q.review.author === author && !changes.reviews.some((r) => r.id === q.review.id))
 
   const mine = changes.reviews.filter((r) => r.kind === 'agent' && r.author === author).sort((a, b) => a.date.localeCompare(b.date))
   let reviews: Review[]
@@ -328,8 +361,15 @@ export function getDecisions(root: string, author: string, review?: string): Res
     const decided = mine.filter((r) => changes.suggestions.some((s) => s.review === r.id && s.status !== 'pending'))
     reviews = decided.length ? [decided[decided.length - 1]] : mine.slice(-1)
   }
-  if (review && review !== 'all' && !reviews.length) return { ok: false, error: `There's no review "${review}". Call get_decisions with review "all" to see every review by ${author}.` }
+  const queuedHeads = (list: typeof onlyQueued): string[] =>
+    list.map((q) => `## ${q.review.title ?? 'Review'} (${q.review.id}, ${q.review.date.slice(0, 10)}): ${q.suggestions} suggestion${q.suggestions === 1 ? '' : 's'} and ${q.comments} comment${q.comments === 1 ? '' : 's'}, all waiting for OpenTex to pick them up, so the author hasn't seen them yet`)
+  if (review && review !== 'all' && !reviews.length) {
+    const q = queued.get(review) // not merged yet
+    if (q) return { ok: true, text: queuedHeads([q]).join('\n') }
+    return { ok: false, error: `There's no review "${review}". Call get_decisions with review "all" to see every review by ${author}.` }
+  }
   if (!reviews.length) {
+    if (review === 'all' && onlyQueued.length) return { ok: true, text: queuedHeads(onlyQueued).join('\n') + unseen }
     const others = changes.reviews.filter((r) => r.kind === 'agent').map((r) => `${r.id} by ${r.author}${r.title ? ` ("${r.title}")` : ''}`)
     return { ok: true, text: `The author hasn't decided on any review by ${author} yet.${others.length ? `\nOther AI reviews: ${others.join('; ')}.` : ''}${unseen}` }
   }
@@ -338,7 +378,7 @@ export function getDecisions(root: string, author: string, review?: string): Res
   for (const r of reviews) {
     const list = changes.suggestions.filter((s) => s.review === r.id)
     const count = (st: string): number => list.filter((s) => s.status === st).length
-    parts.push(`## ${r.title ?? 'Review'} (${r.id}, ${r.date.slice(0, 10)}): ${list.length} suggestions, ${count('accepted')} accepted, ${count('rejected')} rejected, ${count('pending')} waiting`)
+    parts.push(`## ${r.title ?? 'Review'} (${r.id}, ${r.date.slice(0, 10)}): ${list.length} suggestions, ${count('accepted')} accepted, ${count('rejected')} rejected, ${count('pending')} waiting${queuedNote(r.id)}`)
     for (const s of list) {
       const what = s.quote ? (s.insert ? `"${clip(s.quote, 100)}" → "${clip(s.insert, 100)}"` : `delete "${clip(s.quote, 100)}"`) : `insert "${clip(s.insert, 100)}"`
       const lines = [`- ${STATUS[s.status] ?? s.status}: ${s.file}: ${what}${s.note ? ` (your reason: ${clip(s.note, 120)})` : ''}`]
@@ -347,6 +387,8 @@ export function getDecisions(root: string, author: string, review?: string): Res
       parts.push(lines.join('\n'))
     }
   }
+
+  if (review === 'all') parts.push(...queuedHeads(onlyQueued))
 
   // Replies to the reviewer's comments (OpenTex keeps comments in comments.opentex.json).
   try {

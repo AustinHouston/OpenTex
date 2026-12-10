@@ -308,10 +308,13 @@ export function registerHistoryIpc(need: (e: IpcMainInvokeEvent) => Project): vo
       for (const v of list) if (v.t <= t && DISK_SOURCES.has(v.src)) base = v
       const now = rel in live ? live[rel] : await readText(p, rel)
       const outside = list.some((v) => v.t > t && v.src === 'outside')
+      const first = list[0]
+      // OpenTex wasn't keeping history yet at that time: compare with the text it first saw (the
+      // dialog says changes before that aren't known), as for a project made a moment ago.
+      if (!base && first && first.t > t && first.src === 'open') base = first
       if (!base) {
-        // New since then, unless OpenTex simply wasn't keeping history yet.
-        const first = list[0]
-        if (now !== null && first && first.t > t && first.src !== 'open') out.push({ path: rel, status: 'added', base: null, added: now.split('\n').length, removed: 0, outside })
+        // New since then.
+        if (now !== null && first && first.t > t) out.push({ path: rel, status: 'added', base: null, added: now.split('\n').length, removed: 0, outside })
         continue
       }
       if (now === null) {

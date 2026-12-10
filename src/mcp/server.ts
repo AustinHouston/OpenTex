@@ -5,12 +5,13 @@
 //
 // Run with OpenTex's own Electron as Node (Settings → AI reviewers shows the exact command):
 //   ELECTRON_RUN_AS_NODE=1 <OpenTex executable> <resources>/app.asar.unpacked/out/main/mcp.js [--project <folder>]
-// The paper's folder defaults to the working directory (or the nearest folder above it with a paper).
+// The paper's folder defaults to the working directory (or the nearest folder above it with a paper,
+// or the one folder below it with a paper).
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { findProjectRoot } from './paper'
+import { findProject } from './paper'
 import { INSTRUCTIONS, PROMPTS } from './prompts'
 import { addComment, getDecisions, Result, ReviewSession, reviewerName, submitReview, suggestEdit } from './review'
 import { overview, problemsText, readFile, readPaper, searchPaper } from './tools'
@@ -28,7 +29,9 @@ const answer = (r: Result): { content: { type: 'text'; text: string }[]; isError
   r.ok ? { content: [{ type: 'text', text: r.text }] } : { content: [{ type: 'text', text: r.error }], isError: true }
 
 async function main(): Promise<void> {
-  const root = findProjectRoot(argValue('--project') ?? process.env.OPENTEX_PROJECT ?? process.cwd())
+  const { root, error } = findProject(argValue('--project') ?? process.env.OPENTEX_PROJECT ?? process.cwd())
+  // Started above several papers: every tool explains, rather than reading or writing the wrong folder.
+  const run = async (f: () => Result | Promise<Result>): Promise<ReturnType<typeof answer>> => answer(error ? { ok: false, error } : await f())
   const server = new McpServer({ name: 'opentex', title: 'OpenTex', version: VERSION }, { instructions: INSTRUCTIONS })
   const author = (): string => argValue('--name') ?? process.env.OPENTEX_REVIEWER ?? reviewerName(server.server.getClientVersion()?.title ?? server.server.getClientVersion()?.name)
   const session = new ReviewSession(root, author)
@@ -42,7 +45,7 @@ async function main(): Promise<void> {
       description: "The paper's main file, its files in reading order, the outline with word counts, and the author's standing instructions for reviewers. Call this first.",
       annotations: read
     },
-    async () => answer(overview(root))
+    () => run(() => overview(root))
   )
 
   server.registerTool(
@@ -56,7 +59,7 @@ async function main(): Promise<void> {
       },
       annotations: read
     },
-    async ({ start, limit }) => answer(readPaper(root, start ?? 1, limit ?? 600))
+    ({ start, limit }) => run(() => readPaper(root, start ?? 1, limit ?? 600))
   )
 
   server.registerTool(
@@ -71,7 +74,7 @@ async function main(): Promise<void> {
       },
       annotations: read
     },
-    async ({ file, start, end }) => answer(readFile(root, file, start ?? 1, end))
+    ({ file, start, end }) => run(() => readFile(root, file, start ?? 1, end))
   )
 
   server.registerTool(
@@ -86,7 +89,7 @@ async function main(): Promise<void> {
       },
       annotations: read
     },
-    async ({ query, regex, case_sensitive }) => answer(searchPaper(root, query, regex ?? false, case_sensitive ?? false))
+    ({ query, regex, case_sensitive }) => run(() => searchPaper(root, query, regex ?? false, case_sensitive ?? false))
   )
 
   server.registerTool(
@@ -96,7 +99,7 @@ async function main(): Promise<void> {
       description: 'Errors and warnings from the last time the paper was compiled (undefined references, missing citations, overfull lines...), with file:line.',
       annotations: read
     },
-    async () => answer(await problemsText(root))
+    () => run(() => problemsText(root))
   )
 
   server.registerTool(
@@ -109,7 +112,7 @@ async function main(): Promise<void> {
       },
       annotations: read
     },
-    async ({ review }) => answer(getDecisions(root, author(), review))
+    ({ review }) => run(() => getDecisions(root, author(), review))
   )
 
   server.registerTool(
@@ -128,7 +131,7 @@ async function main(): Promise<void> {
       },
       annotations: write
     },
-    async (a) => answer(suggestEdit(session, a))
+    (a) => run(() => suggestEdit(session, a))
   )
 
   server.registerTool(
@@ -144,7 +147,7 @@ async function main(): Promise<void> {
       },
       annotations: write
     },
-    async (a) => answer(addComment(session, a))
+    (a) => run(() => addComment(session, a))
   )
 
   server.registerTool(
@@ -158,7 +161,7 @@ async function main(): Promise<void> {
       },
       annotations: write
     },
-    async (a) => answer(submitReview(session, a))
+    (a) => run(() => submitReview(session, a))
   )
 
   for (const p of PROMPTS) {
@@ -171,7 +174,7 @@ async function main(): Promise<void> {
 
   await server.connect(new StdioServerTransport())
   // stdout is the protocol; notes go to stderr, which MCP clients show in their logs.
-  console.error(`OpenTex MCP server ${VERSION}: reviewing the paper in ${root}`)
+  console.error(error ? `OpenTex MCP server ${VERSION}: ${error}` : `OpenTex MCP server ${VERSION}: reviewing the paper in ${root}`)
 }
 
 main().catch((e) => {

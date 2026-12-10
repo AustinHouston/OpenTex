@@ -113,7 +113,8 @@ export async function problemsText(root: string): Promise<Result> {
   const r = await problems(root, main)
   if (!r.log) return { ok: true, text: `The paper hasn't been compiled here yet (no ${main.replace(/\.tex$/i, '.log')}), so there are no compile problems to report.` }
   const when = r.when ? ` (compiled ${r.when.toISOString().slice(0, 16).replace('T', ' ')} UTC)` : ''
-  if (!r.problems.length) return { ok: true, text: `No errors or warnings in ${r.log}${when}.` }
+  const boxes = r.boxes ? ` ${plural(r.boxes, 'overfull or underfull box notice')} (lines that are a little too long or too loose) ${r.boxes === 1 ? 'is' : 'are'} not listed.` : ''
+  if (!r.problems.length) return { ok: true, text: `No errors or warnings that need fixing in ${r.log}${when}.${boxes}` }
   const lines = r.problems.slice(0, 150).map((p) => `${p.severity === 'error' ? 'Error' : 'Warning'}${p.file ? ` ${p.file}${p.line ? `:${p.line}` : ''}` : p.line ? ` line ${p.line}` : ''}: ${p.message}`)
-  return { ok: true, text: `From ${r.log}${when}:\n${lines.join('\n')}${r.problems.length > 150 ? `\n…and ${r.problems.length - 150} more.` : ''}` }
+  return { ok: true, text: `From ${r.log}${when}:\n${lines.join('\n')}${r.problems.length > 150 ? `\n…and ${r.problems.length - 150} more.` : ''}${boxes ? `\n${boxes.trim()}` : ''}` }
 }

@@ -291,6 +291,9 @@ async function buildMenu(): Promise<void> {
     {
       role: 'help',
       submenu: [
+        { label: 'Getting Started', click: () => send('getting-started') },
+        { label: 'Keyboard Shortcuts', click: () => send('keyboard-shortcuts') },
+        { type: 'separator' },
         { label: 'Open the Example Paper', click: () => send('open-example') },
         { label: 'OpenTex on GitHub', click: () => shell.openExternal('https://github.com/AustinHouston/OpenTex') },
         { label: 'Check for Updates…', click: () => send('check-updates') },

@@ -13,7 +13,7 @@ import type { ProjectInfo } from '../../shared/types'
 import type { OpenTexApi } from '../../preload/index'
 import { allFiles } from './filetree'
 import { ask } from './ui'
-import { buildTable, Cell, cellsFromText, detectTable, Grid, gridToTsv, guessDelimiter, parseDelimited, parseHtmlTable } from './tables'
+import { buildTable, Cell, cellsFromText, detectTable, Grid, gridToTsv, guessDelimiter, labelsIn, nextLabels, parseDelimited, parseHtmlTable } from './tables'
 
 const api = (window as unknown as { opentex: OpenTexApi }).opentex
 
@@ -201,7 +201,7 @@ function figureDialog(previewUrl: string, defaultName: string, folder: string, t
 }
 
 // ---------- Install ----------
-export function installPaste(host: PasteHost): { tableButtons: (el: HTMLElement) => void } {
+export function installPaste(host: PasteHost): { tableButtons: (el: HTMLElement) => void; addPictures: (files: File[]) => void } {
   // The focused file window's editor; refreshed at the start of every paste, drop and button press.
   let view = host.view
 
@@ -300,13 +300,7 @@ export function installPaste(host: PasteHost): { tableButtons: (el: HTMLElement)
   }
 
   // ----- Tables -----
-  const nextLabel = (): string => {
-    const text = view.state.doc.toString() + host.mainText()
-    const used = new Set([...text.matchAll(/\\label\{tab:table(\d+)\}/g)].map((m) => Number(m[1])))
-    let n = 1
-    while (used.has(n)) n++
-    return `tab:table${n}`
-  }
+  const nextLabel = (): string => nextLabels('tab', [...labelsIn(view.state.doc.toString()), ...labelsIn(host.mainText())])[0]
   const build = (rows: Cell[][], booktabs = host.hasPackage('booktabs')): ReturnType<typeof buildTable> & { tabular: string } => {
     const t = buildTable(rows, { booktabs, siunitx: host.hasPackage('siunitx'), graphicx: host.hasPackage('graphicx'), label: nextLabel() })
     const tabular = t.text.slice(t.text.indexOf('\\begin{tabular}'), t.text.indexOf('\\end{tabular}'))
@@ -482,6 +476,10 @@ export function installPaste(host: PasteHost): { tableButtons: (el: HTMLElement)
   )
 
   return {
+    addPictures: (files) => {
+      view = host.view
+      void dropImages(files, null)
+    },
     tableButtons: (el) => {
       el.innerHTML = `<button class="ins-btn wide" data-paste-table title="Turn cells copied from Excel, Google Sheets, Numbers or Word into a LaTeX table">Paste from Excel</button><button class="ins-btn wide" data-csv-table title="Make a table from a CSV file (comma, semicolon or tab separated)">From a CSV file…</button>`
       el.querySelector<HTMLButtonElement>('[data-paste-table]')!.onclick = () => void pasteFromClipboard()

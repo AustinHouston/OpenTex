@@ -115,7 +115,10 @@ export class Ribbon {
       const run = (a: string) => () => this.host.run(a)
       // The menu hangs from the button's right edge, since Help sits at the window's right end (180px is .ctx-menu's min-width).
       contextMenu(Math.max(4, r.right - 180), r.bottom + 4, [
-        ['Report a Bug…', run('report-bug'), 'Tell us what went wrong. OpenTex shows you what it will send, then opens a GitHub issue in your browser.'],
+        ['Getting Started', run('getting-started'), 'How to write, compile, cite, add figures and tables, and send the paper to a coworker'],
+        ['Keyboard Shortcuts', run('keyboard-shortcuts'), 'Every keyboard shortcut in OpenTex'],
+        null,
+        ['Report a Bug…',run('report-bug'), 'Tell us what went wrong. OpenTex shows you what it will send, then opens a GitHub issue in your browser.'],
         ['Suggest a Feature…', run('suggest-feature'), 'Something OpenTex should do. Opens a GitHub issue in your browser for you to fill in.'],
         ['See All Issues on GitHub', () => window.open(ISSUES_URL), 'Known bugs and ideas. Opens GitHub in your browser.'],
         null,

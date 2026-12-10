@@ -4,9 +4,9 @@ import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { locate } from '../shared/anchor'
 import { CHANGES_FILE, emptyChanges, INBOX_DIR, parseInbox, serializeChanges } from '../shared/changes'
-import { expandPaper, findProjectRoot, mainFile, outline } from './paper'
+import { expandPaper, findProject, findProjectRoot, mainFile, outline } from './paper'
 import { addComment, getDecisions, occurrences, ReviewSession, reviewerName, submitReview, suggestEdit, tighten } from './review'
-import { overview, readPaper } from './tools'
+import { overview, problemsText, readPaper } from './tools'
 
 let root: string
 
@@ -44,6 +44,36 @@ describe('reading the paper', () => {
   it('finds the folder and the main file', () => {
     expect(findProjectRoot(join(root, 'sections'))).toBe(root)
     expect(mainFile(root)).toBe('main.tex')
+  })
+  it('finds the paper one or two folders below the start folder, and refuses to guess between several', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'opentex-outer-'))
+    try {
+      mkdirSync(join(outer, 'Paper', 'sections'), { recursive: true })
+      writeFileSync(join(outer, 'Paper', 'main.tex'), MAIN)
+      writeFileSync(join(outer, 'Paper', 'sections', 'intro.tex'), INTRO)
+      writeFileSync(join(outer, 'notes.tex'), 'Just notes, no document.')
+      expect(findProject(outer)).toEqual({ root: join(outer, 'Paper') })
+      // The review goes where OpenTex reads it.
+      const s = new ReviewSession(findProjectRoot(outer), () => 'Claude')
+      expect(suggestEdit(s, { file: 'sections/intro.tex', find: 'very happy', replace: 'happy', note: '' }).ok).toBe(true)
+      expect(readdirSync(join(outer, 'Paper', '.opentex', 'inbox'))).toHaveLength(1)
+      expect(readdirSync(outer)).not.toContain('.opentex')
+
+      mkdirSync(join(outer, 'drafts', 'Old'), { recursive: true })
+      writeFileSync(join(outer, 'drafts', 'Old', 'paper.tex'), MAIN)
+      const two = findProject(outer)
+      expect(two.root).toBe(outer)
+      expect(two.error).toContain('drafts/Old, Paper')
+      expect(two.error).toContain('--project')
+      // Writing from a folder that isn't a paper's own is refused, and makes no .opentex there.
+      const wrong = new ReviewSession(outer, () => 'Claude')
+      const r = suggestEdit(wrong, { file: 'Paper/sections/intro.tex', find: 'very happy', replace: 'happy', note: '' })
+      expect(!r.ok && r.error).toContain("isn't a paper's own folder")
+      expect(submitReview(wrong, { title: 'x', summary: 'y' }).ok).toBe(false)
+      expect(readdirSync(outer)).not.toContain('.opentex')
+    } finally {
+      rmSync(outer, { recursive: true, force: true })
+    }
   })
   it('pastes \\input files in after the line that includes them', () => {
     const lines = expandPaper(root, 'main.tex')
@@ -178,5 +208,27 @@ describe('get_decisions', () => {
     expect(all.ok && all.text).toContain('"dog" → "dogs"')
     expect(getDecisions(root, 'Claude', 'nope').ok).toBe(false)
     expect(getDecisions(root, 'Gemini').ok && getDecisions(root, 'Gemini')).toMatchObject({ ok: true })
+  })
+
+  it('counts reviews still waiting in the inbox, and says so truthfully', () => {
+    const s = new ReviewSession(root, () => 'Claude')
+    suggestEdit(s, { file: 'main.tex', find: 'the cat.', replace: 'the cats.', note: '' })
+    addComment(s, { file: 'main.tex', quote: 'We measured the dog.', text: 'How?' })
+    submitReview(s, { title: 'Copy edit', summary: 'Fine.' })
+    const latest = getDecisions(root, 'Claude')
+    expect(latest.ok && latest.text).toContain('1 suggestion is waiting for OpenTex to pick it up (it does when the paper is open in OpenTex)')
+    expect(latest.ok && latest.text).not.toContain('hasn’t been opened')
+    const all = getDecisions(root, 'Claude', 'all')
+    expect(all.ok && all.text).toContain('## Copy edit (')
+    expect(all.ok && all.text).toContain('1 suggestion and 1 comment, all waiting for OpenTex to pick them up')
+  })
+})
+
+describe('problems', () => {
+  it('doesn’t claim a log with box notices is clean', async () => {
+    writeFileSync(join(root, 'main.log'), 'This is pdfTeX, Version 3.141592653\n(./main.tex\nUnderfull \\hbox (badness 10000) in paragraph at lines 7--8\n[]\\OT1/cmr/m/n/10 We\n\n[1] )\nOutput written on main.pdf (1 page, 1234 bytes).\n')
+    const r = await problemsText(root)
+    expect(r.ok && r.text).toContain('No errors or warnings that need fixing in main.log')
+    expect(r.ok && r.text).toContain('1 overfull or underfull box notice')
   })
 })

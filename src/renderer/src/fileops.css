@@ -1,4 +1,4 @@
-/* File list: drag and drop, and the "update references" dialog (fileops.ts). */
+/* File list: drag and drop, the "update references" dialog and the New File dialog (fileops.ts). */
 .tree .row.ft-dragging { opacity: 0.5; }
 .tree li.ft-drop {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -28,3 +28,18 @@
 .fo-change ins { color: var(--accent); text-decoration: none; font-weight: 600; }
 .fo-more { color: var(--muted); }
 .fo-refs .hint { color: var(--muted); font-size: 12px; }
+
+/* New File dialog: the folder, then the name; the \input offer for .tex files. */
+.fo-new { width: 440px; max-width: 80vw; }
+.fo-name {
+  display: flex; align-items: center;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+}
+.fo-name:focus-within { border-color: var(--accent); }
+.fo-prefix { padding-left: 8px; color: var(--muted); white-space: nowrap; font-size: 12px; }
+.fo-name input[type='text'] { flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 2px; outline: none; }
+.fo-name .fo-prefix + input[type='text'] { padding-left: 1px; }
+.fo-check { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 13px; }
+.fo-check[hidden] { display: none; }
+.fo-check code { font-family: var(--editor-font); font-size: 12px; }
+.fo-problem { margin: 8px 0 0; color: var(--error); font-size: 12px; }

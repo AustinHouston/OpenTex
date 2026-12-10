@@ -36,6 +36,8 @@ export interface ChangesHost {
   /** Apply a transaction made from stateOf(path) to that file, in its editor if it is showing. */
   dispatchTo: (path: string, tr: ReturnType<EditorState['update']>) => void
   markDirty: (path: string) => void
+  /** Save an open file (main.ts's save, without compiling), so accepted changes don't sit unsaved. */
+  saveFile?: (path: string) => Promise<void>
   openFile: (path: string) => Promise<void>
   versions: { before: (path: string, text: string | null, src: VersionSource) => Promise<unknown> }
   /** Add comments that came with a review to comments.opentex.json; returns how many were new. */
@@ -425,6 +427,18 @@ export class ChangesStore {
     this.statusChanged(list)
   }
 
+  /** Accepted text is saved straight away, like the decision itself (Version History keeps the text from before). */
+  private async saveAccepted(paths: Iterable<string>): Promise<void> {
+    if (!this.h.saveFile) return
+    for (const p of paths) {
+      try {
+        await this.h.saveFile(p)
+      } catch (e) {
+        this.h.status(`Could not save ${p}: ${(e as Error).message.replace(/^.*Error: /, '')}`, 'err')
+      }
+    }
+  }
+
   /** Open the file a suggestion is in (accepting edits it, like History's restore); `show` brings its tab to the front. */
   private async ensureOpen(path: string, show = false): Promise<boolean> {
     if (show || !this.h.stateOf(path)) await this.h.openFile(path)
@@ -451,6 +465,7 @@ export class ChangesStore {
       return false
     }
     this.apply(s.file, spec)
+    await this.saveAccepted([s.file])
     return true
   }
 
@@ -523,6 +538,7 @@ export class ChangesStore {
     for (const s of list) byFile.set(s.file, [...(byFile.get(s.file) ?? []), s])
     let done = 0
     let missing = 0
+    const edited: string[] = []
     for (const [file, items] of byFile) {
       if (status === 'rejected' && !this.h.stateOf(file)) {
         // Rejecting changes nothing in the text: no need to open the file.
@@ -565,13 +581,15 @@ export class ChangesStore {
           return setSuggestionStatus.of({ id: c.s.id, status: 'accepted', from, to: from + c.s.insert.length })
         })
         this.apply(file, { changes, effects, annotations: isolateHistory.of('full'), userEvent: 'review.accept' })
+        edited.push(file)
       }
       done += chosen.length
     }
+    await this.saveAccepted(edited)
     const verb = status === 'accepted' ? 'Accepted' : 'Rejected'
     let msg = `${verb} ${plural(done, 'change')}`
     if (missing) msg += `; ${plural(missing, 'change')} could not be applied (the text changed, or they overlap): see the Changes panel`
-    else if (status === 'accepted' && done) msg += '. Version History keeps the text from before.'
+    else if (status === 'accepted' && done) msg += `${this.h.saveFile ? ' and saved' : ''}. Version History keeps the text from before.`
     this.h.status(msg, missing ? 'warn' : 'ok')
     this.refresh(0)
   }

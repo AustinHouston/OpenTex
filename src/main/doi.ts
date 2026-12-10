@@ -25,14 +25,35 @@ async function get(url: string, accept: string): Promise<Got> {
 
 const isBibtex = (s: string): boolean => /^\s*@\w+\s*\{/.test(s)
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** The first version's date from arXiv's API (Atom): <published>, not <updated> (the latest revision). */
+export function arxivPublished(atom: string): { year: string; month: string } | null {
+  const m = atom.match(/<entry\b[\s\S]*?<published>\s*(\d{4})-(\d{2})-\d{2}/)
+  return m ? { year: m[1], month: MONTHS[Number(m[2]) - 1] ?? '' } : null
+}
+
+/**
+ * arxiv.org's BibTeX gives the year of the latest revision (Attention Is All You Need, 2017, comes
+ * out as 2023). Put the first version's year in, and its month if the entry has a month.
+ */
+export function withArxivDate(bibtex: string, date: { year: string; month: string }): string {
+  let out = bibtex.replace(/(\byear\s*=\s*)(\{\s*\d{4}\s*\}|"\s*\d{4}\s*"|\d{4})/i, (_m, a: string, v: string) => a + v.replace(/\d{4}/, date.year))
+  if (date.month) out = out.replace(/(\bmonth\s*=\s*)(\{[^{}]*\}|"[^"]*"|[a-z]+)/i, (_m, a: string, v: string) => a + (/^[a-z]+$/i.test(v) ? date.month : `${v[0]}${date.month[0].toUpperCase()}${date.month.slice(1)}${v[v.length - 1]}`))
+  return out
+}
+
 /** `id` is a bare DOI (10.xxxx/…) or a bare arXiv ID (2101.00001, hep-th/9901001). */
 export async function lookUp(id: string, kind: 'doi' | 'arxiv'): Promise<DoiResult> {
   if (kind === 'arxiv') {
-    const r = await get(`https://arxiv.org/bibtex/${encodeURIComponent(id).replace(/%2F/gi, '/')}`, 'text/plain')
+    const enc = encodeURIComponent(id).replace(/%2F/gi, '/')
+    // The API knows when the first version came out; the BibTeX only the latest revision's year.
+    const [r, api] = await Promise.all([get(`https://arxiv.org/bibtex/${enc}`, 'text/plain'), get(`https://export.arxiv.org/api/query?id_list=${enc}`, 'application/atom+xml')])
     if ('error' in r) return { ok: false, reason: 'network', detail: r.error }
     if (r.status === 404 || (r.status === 200 && !isBibtex(r.text))) return { ok: false, reason: 'not-found' }
     if (r.status !== 200) return { ok: false, reason: 'bad-reply', detail: `arxiv.org answered ${r.status}` }
-    return { ok: true, bibtex: r.text, source: 'arxiv.org' }
+    const date = 'error' in api ? null : arxivPublished(api.text)
+    return { ok: true, bibtex: date ? withArxivDate(r.text, date) : r.text, source: 'arxiv.org' }
   }
   // DOIs may contain characters like < > # ; keep the slashes readable.
   const path = id.split('/').map(encodeURIComponent).join('/')

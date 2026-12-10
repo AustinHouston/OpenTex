@@ -76,6 +76,7 @@ const HEAD = 32 // title bar height (matches .panel-head in styles.css)
 const STRIP = 34 // width of a panel collapsed inside a row
 const EDGE = 18 // px at the workspace border that mean "split the whole workspace"
 const MIN = 80 // smallest panel a splitter will make
+const USEFUL = 140 // shorter than this, a panel shows only a few lines: opening another collapses one instead
 const BAND = 0.3 // share of a panel, from each edge, that splits it on that side
 
 // ---------- Tree helpers (pure) ----------
@@ -311,6 +312,8 @@ export class Layout {
   private preview = document.createElement('div')
   private ghost = document.createElement('div')
   private frame = 0
+  /** When each panel was last clicked or opened, to choose which one to collapse for room. */
+  private used = new Map<string, number>()
   /** Right-click on a panel's title bar. */
   onHeaderMenu: ((id: string, x: number, y: number) => void) | null = null
 
@@ -377,6 +380,8 @@ export class Layout {
       e.stopPropagation()
       this.onHeaderMenu?.(def.id, e.clientX, e.clientY)
     })
+    el.addEventListener('pointerdown', () => this.used.set(def.id, Date.now()), true)
+    el.addEventListener('focusin', () => this.used.set(def.id, Date.now()))
     this.panels.set(def.id, { def, el, rect: '', visible: false })
     if (!this.knows(def.id)) {
       if (def.startHidden) this.state.hidden[def.id] = null
@@ -454,7 +459,45 @@ export class Layout {
     const near = spot?.near.filter((x) => this.panels.has(x) && leaves(this.state.root).includes(x)) ?? []
     if (spot && near.length && this.state.root !== null) this.state.root = tidy(insertNear(this.state.root, commonNode(this.state.root, near), spot.side, id, spot.frac))
     else this.placeDefault(id)
+    this.used.set(id, Date.now())
+    this.makeRoom(id)
     this.commit()
+  }
+
+  /** Give a shown panel at least `share` of its column's height (Find in Project's results need room). */
+  grow(id: string, share: number): void {
+    const p = this.state.root === null ? null : parentOf(this.state.root, id)
+    if (!p || p.parent.type !== 'col' || this.state.collapsed.includes(id)) return
+    const col = p.parent
+    const flex = col.children.map((c, i) => (this.present(c) && !this.allCollapsed(c) ? col.weights[i] : 0))
+    const want = ((sum(flex) - flex[p.index]) * share) / (1 - share)
+    if (col.weights[p.index] >= want) return
+    col.weights[p.index] = want
+    const total = sum(col.weights)
+    col.weights = col.weights.map((w) => w / total)
+    this.makeRoom(id)
+    this.commit()
+  }
+
+  /**
+   * A panel just opened (or grew) in a column. If that leaves a panel there too short to be useful,
+   * collapse the neighbour used least recently (one click expands it again) rather than squeezing
+   * them all. File windows and the PDF are never collapsed for this.
+   */
+  private makeRoom(id: string): void {
+    const p = this.state.root === null ? null : parentOf(this.state.root, id)
+    this.measure()
+    if (!p || p.parent.type !== 'col' || this.size.h < USEFUL) return // not laid out yet (a hidden window)
+    const col = p.parent
+    for (let i = 0; i < col.children.length; i++) {
+      this.layoutNow()
+      const open = col.children.filter((c): c is string => typeof c === 'string' && this.panels.has(c) && !this.state.collapsed.includes(c))
+      if (!open.some((c) => (this.rects.get(c)?.h ?? Infinity) < USEFUL)) return
+      const candidates = open.filter((c) => c !== id && c !== 'pdf' && !/^files(:|$)/.test(c))
+      if (!candidates.length) return
+      const oldest = candidates.reduce((a, b) => ((this.used.get(b) ?? 0) < (this.used.get(a) ?? 0) ? b : a))
+      this.state.collapsed.push(oldest)
+    }
   }
 
   hide(id: string): void {

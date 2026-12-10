@@ -10,6 +10,7 @@ import { bracketMatching, HighlightStyle, indentOnInput, StreamLanguage, syntaxH
 import { acceptCompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { CompletionData, latexCompletions, spellCompartment, spellExtension } from './assist'
+import { refPlaceholder } from './insert'
 import { tags as t } from '@lezer/highlight'
 
 // Syntax colors come from CSS variables, so switching theme needs no editor reconfiguration.
@@ -120,6 +121,58 @@ export const pluginMarks = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
+// ---------- Enter in a list ----------
+/** The innermost itemize / enumerate / description still open at the end of `before`, if any. */
+export function openList(before: string): string | null {
+  const stack: string[] = []
+  for (const m of before.matchAll(/\\(begin|end)\{(itemize|enumerate|description)\}/g)) {
+    if (m[1] === 'begin') stack.push(m[2])
+    else if (stack[stack.length - 1] === m[2]) stack.pop()
+  }
+  return stack.pop() ?? null
+}
+
+/**
+ * What Enter does on a `\item` line with the cursor at `col`: at the end of an item with text, start
+ * a new `\item` at the same indent; on an empty `\item`, end the list (like Word, where Enter on an
+ * empty bullet ends the bullets). Null: an ordinary new line.
+ */
+export function listEnterAction(line: string, col: number): { kind: 'item'; indent: string } | { kind: 'empty'; indent: string } | null {
+  const m = line.match(/^([ \t]*)\\item(?![a-zA-Z@])(\[[^\]]*\])?[ \t]*/)
+  if (!m || col < m[1].length + 5 || line.slice(col).trim()) return null
+  return m[2] || line.slice(m[0].length).trim() ? { kind: 'item', indent: m[1] } : { kind: 'empty', indent: m[1] }
+}
+
+function listEnter(view: EditorView): boolean {
+  const { state } = view
+  if (state.selection.ranges.length !== 1 || !state.selection.main.empty) return false
+  const pos = state.selection.main.head
+  const line = state.doc.lineAt(pos)
+  if (!/^[ \t]*\\item(?![a-zA-Z@])/.test(line.text)) return false
+  const act = listEnterAction(line.text, pos - line.from)
+  if (!act || !openList(state.doc.sliceString(Math.max(0, line.from - 20000), line.from))) return false
+  if (act.kind === 'item') {
+    const insert = `\n${act.indent}\\item `
+    view.dispatch({ changes: { from: pos, to: line.to, insert }, selection: { anchor: pos + insert.length }, scrollIntoView: true, userEvent: 'input' })
+    return true
+  }
+  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null
+  const end = next?.text.match(/^([ \t]*)\\end\{(itemize|enumerate|description)\}/)
+  const prev = line.number > 1 ? state.doc.line(line.number - 1) : null
+  const begin = prev?.text.match(/^([ \t]*)\\begin\{(itemize|enumerate|description)\}\s*$/)
+  if (prev && begin && next && end && begin[2] === end[2]) {
+    // The only item: the list goes (an empty list doesn't compile).
+    view.dispatch({ changes: { from: prev.from, to: next.to, insert: begin[1] }, selection: { anchor: prev.from + begin[1].length }, scrollIntoView: true, userEvent: 'delete' })
+  } else if (next && end) {
+    // The last item: take the empty \item away and carry on after \end{…}.
+    const changes = state.changes([{ from: line.from, to: next.from }, { from: next.to, insert: `\n${end[1]}` }])
+    view.dispatch({ changes, selection: { anchor: changes.mapPos(next.to, 1) }, scrollIntoView: true, userEvent: 'delete' })
+  } else {
+    view.dispatch({ changes: { from: line.from, to: line.to, insert: act.indent }, selection: { anchor: line.from + act.indent.length }, userEvent: 'delete' })
+  }
+  return true
+}
+
 export interface EditorHooks {
   onChange: (view: EditorView) => void
   onCursor: (line: number, col: number, view: EditorView) => void
@@ -151,8 +204,10 @@ export function makeExtensions(hooks: EditorHooks, dimOn: boolean, completion: (
     dimCompartment.of(dimExtension(dimOn)),
     spellCompartment.of(spellExtension(false)),
     latexCompletions(completion),
-    // Tab accepts an open autocomplete suggestion; with none open it indents as usual.
-    keymap.of([{ key: 'Tab', run: acceptCompletion }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab]),
+    refPlaceholder,
+    // Tab accepts an open autocomplete suggestion; with none open it indents as usual. Enter on an
+    // \item line starts the next item (before the default Enter; an open suggestion list still comes first).
+    keymap.of([{ key: 'Tab', run: acceptCompletion }, { key: 'Enter', run: listEnter }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab]),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) {
         hooks.onChange(u.view)

@@ -31,17 +31,46 @@ function texIn(dir: string): string[] {
   }
 }
 
+/** True when dir holds a paper itself: OpenTex has opened it (.opentex/), or a .tex file in it starts a document. */
+export function isPaperRoot(dir: string): boolean {
+  if (hasDir(join(dir, '.opentex'))) return true
+  return texIn(dir).some((n) => /\\documentclass/.test(readSafe(join(dir, n)).slice(0, 20000)))
+}
+
+/** Folders below dir (at most `depth` levels down) that hold a paper themselves; a paper's own subfolders aren't searched. */
+function papersBelow(dir: string, depth: number): string[] {
+  if (depth <= 0) return []
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  const out: string[] = []
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!e.isDirectory() || e.name.startsWith('.') || IGNORED_DIRS.has(e.name)) continue
+    const sub = join(dir, e.name)
+    if (isPaperRoot(sub)) out.push(sub)
+    else out.push(...papersBelow(sub, depth - 1))
+    if (out.length > 20) break
+  }
+  return out
+}
+
 /**
  * The paper's folder: walking up from start, the first folder OpenTex has opened (it has
- * .opentex/), else the first with a .tex file that starts a document, else the first with any
- * .tex file, else start itself.
+ * .opentex/), else the first with a .tex file that starts a document. When there is neither
+ * (started one folder above the paper, say), the one folder within two levels below start that
+ * holds a paper; with several, `error` lists them and root is start. Else the first folder above
+ * with any .tex file, else start itself.
  */
-export function findProjectRoot(start: string): string {
-  let dir = resolve(start)
+export function findProject(start: string): { root: string; error?: string } {
+  const from = resolve(start)
+  let dir = from
   let withMain: string | null = null
   let withTex: string | null = null
   for (let i = 0; i < 8; i++) {
-    if (hasDir(join(dir, '.opentex'))) return dir
+    if (hasDir(join(dir, '.opentex'))) return { root: dir }
     const tex = texIn(dir)
     if (tex.length) {
       withTex ??= dir
@@ -51,7 +80,22 @@ export function findProjectRoot(start: string): string {
     if (up === dir) break
     dir = up
   }
-  return withMain ?? withTex ?? resolve(start)
+  if (withMain) return { root: withMain }
+  const below = papersBelow(from, 2)
+  if (below.length === 1) return { root: below[0] }
+  if (below.length > 1) {
+    const names = below.slice(0, 10).map((p) => relative(from, p).split(sep).join('/'))
+    return {
+      root: from,
+      error: `${from} isn't a paper's folder, and ${below.length > 10 ? 'more than 10' : below.length} folders in it hold one: ${names.join(', ')}. Start the AI app in the paper's own folder (the one with its main .tex file), or pass --project <folder> to the OpenTex MCP server.`
+    }
+  }
+  return { root: withTex ?? from }
+}
+
+/** The paper's folder (see findProject). */
+export function findProjectRoot(start: string): string {
+  return findProject(start).root
 }
 
 function readSafe(abs: string): string {
@@ -309,7 +353,7 @@ export function search(root: string, query: string, opts: { regex?: boolean; cas
 // ---------- Problems from the last compile ----------
 
 /** Errors and warnings in the main file's .log (from the last compile in OpenTex or anywhere else). */
-export async function problems(root: string, main: string): Promise<{ problems: Problem[]; log: string | null; when: Date | null }> {
+export async function problems(root: string, main: string): Promise<{ problems: Problem[]; log: string | null; when: Date | null; boxes: number }> {
   const cwd = join(root, dirname(main))
   const stem = basename(main).replace(/\.tex$/i, '')
   const logPath = join(cwd, `${stem}.log`)
@@ -319,9 +363,11 @@ export async function problems(root: string, main: string): Promise<{ problems: 
     texLog = readFileSync(logPath, 'latin1')
     when = statSync(logPath).mtime
   } catch {
-    return { problems: [], log: null, when: null }
+    return { problems: [], log: null, when: null, boxes: 0 }
   }
   const { problems: list } = parseLog(texLog, root, cwd)
   await addLogExtras(list, texLog, '', root, cwd, stem).catch(() => {})
-  return { problems: list, log: relative(root, logPath).split(sep).join('/'), when }
+  // Overfull and underfull boxes (line-breaking notices) aren't in the list: count them, so "no problems" doesn't overclaim.
+  const boxes = (texLog.match(/^(?:Over|Under)full \\[hv]box/gm) ?? []).length
+  return { problems: list, log: relative(root, logPath).split(sep).join('/'), when, boxes }
 }

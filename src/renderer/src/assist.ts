@@ -1,8 +1,9 @@
 // Editor helpers: autocomplete for citations, labels, environments and commands, and
 // spellchecking that skips LaTeX commands, math and arguments like \cite{...}.
-import { autocompletion, Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
+import { autocompletion, Completion, CompletionContext, CompletionResult, pickedCompletion } from '@codemirror/autocomplete'
 import { Compartment, Extension, RangeSetBuilder } from '@codemirror/state'
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from '@codemirror/view'
+import { citationInserted } from './insert'
 
 export interface CompletionData {
   citations: { key: string; title: string }[]
@@ -14,7 +15,7 @@ const ENVIRONMENTS = ['equation', 'equation*', 'align', 'align*', 'figure', 'fig
 const COMMANDS = ['section', 'subsection', 'subsubsection', 'paragraph', 'chapter', 'part', 'label', 'ref', 'eqref', 'cite', 'citep', 'citet', 'emph', 'textbf', 'textit', 'texttt', 'underline', 'footnote', 'caption', 'includegraphics', 'begin', 'end', 'item', 'frac', 'sqrt', 'sum', 'int', 'prod', 'lim', 'infty', 'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'theta', 'lambda', 'mu', 'nu', 'pi', 'rho', 'sigma', 'tau', 'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Sigma', 'Phi', 'Psi', 'Omega', 'partial', 'nabla', 'cdot', 'times', 'leq', 'geq', 'neq', 'approx', 'sim', 'pm', 'mathrm', 'mathbf', 'mathcal', 'mathbb', 'left', 'right', 'quad', 'qquad', 'hline', 'centering', 'usepackage', 'documentclass', 'newcommand', 'renewcommand', 'input', 'include', 'bibliography', 'bibliographystyle', 'maketitle', 'title', 'author', 'date', 'tableofcontents', 'url', 'href', 'SI', 'si', 'num', 'autoref', 'cref', 'Cref']
 
 export function latexCompletions(data: () => CompletionData): Extension {
-  return autocompletion({
+  return [autocompletion({
     activateOnTyping: true,
     icons: false,
     override: [
@@ -36,7 +37,12 @@ export function latexCompletions(data: () => CompletionData): Extension {
         return null
       }
     ]
-  })
+  }),
+  // A reference chosen from the \cite list (the only completions of type 'text'): make sure the
+  // paper prints a reference list, or the citation shows as [?].
+  EditorView.updateListener.of((u) => {
+    if (u.transactions.some((tr) => tr.annotation(pickedCompletion)?.type === 'text')) setTimeout(citationInserted, 0)
+  })]
 }
 
 /** Scan project text for \label{...} and \newcommand{\name}. */

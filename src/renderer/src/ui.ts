@@ -54,7 +54,7 @@ export function promptText(message: string, initial = ''): Promise<string | null
 }
 
 /** A menu row: label, action and an optional tooltip; null draws a separator. */
-export type MenuItem = [string, () => void, string?] | null | MenuHeading | MenuCheck
+export type MenuItem = [string, () => void, string?] | null | MenuHeading | MenuCheck | MenuAction
 
 /** A section's name above its rows (not a row itself: the arrow keys skip it). */
 export interface MenuHeading {
@@ -67,6 +67,14 @@ export interface MenuCheck {
   run: () => void
   checked: boolean
   radio?: boolean
+  tip?: string
+}
+
+/** A plain row that can be greyed out (Cut and Copy with nothing selected). */
+export interface MenuAction {
+  label: string
+  run: () => void
+  disabled?: boolean
   tip?: string
 }
 
@@ -99,7 +107,7 @@ export function contextMenu(x: number, y: number, items: MenuItem[], opts: MenuO
       if ('heading' in item) return Object.assign(document.createElement('div'), { className: 'ctx-head', role: 'presentation', textContent: item.heading })
       const [label, fn, tip] = Array.isArray(item) ? item : [item.label, item.run, item.tip]
       const b = document.createElement('button')
-      if (!Array.isArray(item)) {
+      if (!Array.isArray(item) && 'checked' in item) {
         b.innerHTML = CHECK
         b.append(Object.assign(document.createElement('span'), { textContent: label }))
         b.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox')
@@ -110,6 +118,7 @@ export function contextMenu(x: number, y: number, items: MenuItem[], opts: MenuO
       }
       b.tabIndex = -1
       if (tip) b.title = tip
+      if (!Array.isArray(item) && 'disabled' in item && item.disabled) b.disabled = true
       b.onclick = () => {
         // Back to the opener first, so a dialog the item opens can still take the focus from there.
         const hadFocus = m.contains(document.activeElement)
@@ -127,7 +136,7 @@ export function contextMenu(x: number, y: number, items: MenuItem[], opts: MenuO
   const r = m.getBoundingClientRect()
   if (r.right > window.innerWidth - 4) m.style.left = `${Math.max(4, window.innerWidth - r.width - 4)}px`
   if (r.bottom > window.innerHeight - 4) m.style.top = `${Math.max(4, window.innerHeight - r.height - 4)}px`
-  const rows = (): HTMLButtonElement[] => [...m.querySelectorAll<HTMLButtonElement>('button')]
+  const rows = (): HTMLButtonElement[] => [...m.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
   // Arrow keys walk the rows, Escape closes and hands the focus back to the opener, Tab just closes.
   const onKey = (e: KeyboardEvent): void => {
     const list = rows()

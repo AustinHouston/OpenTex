@@ -6,7 +6,11 @@
 //   %@resolved
 //   The line being commented on comes right after the thread. The {quoted text} part is
 //   optional; when present, that text is highlighted in the lines below the thread.
+//
+// It also has the box comments and replies are typed in (promptComment).
 
+import { esc } from './apphost'
+import { whenClosed } from './ui'
 
 export interface CommentEntry {
   author: string
@@ -81,4 +85,33 @@ export function findQuote(text: string, quote: string): [number, number] | null 
   const re = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'))
   const m = re.exec(text)
   return m ? [m.index, m.index + m[0].length] : null
+}
+
+/**
+ * Ask for a comment or a reply in a box of a few lines: Enter starts a new line, and
+ * Cmd/Ctrl+Enter (or the button) saves it. Resolves to the trimmed text, or null when cancelled.
+ */
+export function promptComment(message: string, initial = '', button = 'Comment'): Promise<string | null> {
+  const d = document.getElementById('modal') as HTMLDialogElement
+  const mac = navigator.platform.startsWith('Mac')
+  d.innerHTML = `<form method="dialog"><div class="modal-body"><p>${esc(message)}</p>
+    <textarea rows="4" spellcheck="true" aria-label="${esc(message)}"
+      style="display:block;box-sizing:border-box;width:min(460px,80vw);min-height:5.5em;max-height:50vh;resize:vertical;padding:6px 8px;font:inherit;line-height:1.45;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:6px"></textarea>
+    <p style="margin:6px 0 0;font-size:11px;color:var(--muted)">${mac ? '⌘↩' : 'Ctrl+Enter'} to save. Enter starts a new line.</p></div>
+    <div class="modal-actions"><button value="cancel" type="button" data-cancel>Cancel</button><button class="primary" value="ok">${esc(button)}</button></div></form>`
+  const input = d.querySelector('textarea')!
+  input.value = initial
+  return new Promise((resolve) => {
+    d.querySelector('[data-cancel]')!.addEventListener('click', () => d.close('cancel'))
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) {
+        e.preventDefault()
+        d.close('ok')
+      }
+    })
+    whenClosed(d, () => resolve(d.returnValue === 'ok' && input.value.trim() ? input.value.trim() : null))
+    d.returnValue = ''
+    d.showModal()
+    input.focus()
+  })
 }

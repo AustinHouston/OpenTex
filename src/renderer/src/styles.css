@@ -274,7 +274,7 @@ dialog.wide[open] { display: flex; flex-direction: column; }
 #comments { overflow: auto; padding: 0 8px 12px; display: block; }
 #comments.hidden { display: none; }
 .cm-ot-quote { background: color-mix(in srgb, var(--warning) 28%, transparent); border-bottom: 2px solid var(--warning); border-radius: 2px; }
-.c-card .c-quote { font-style: italic; color: var(--muted); border-left: 2px solid var(--warning); padding-left: 6px; margin: 3px 0; }
+.c-card .c-quote { font-style: normal; font-family: var(--editor-font); font-size: 11px; color: var(--muted); border-left: 2px solid var(--warning); padding-left: 6px; margin: 3px 0; word-break: break-word; }
 .comment-bubble { position: fixed; z-index: 15; background: var(--accent); color: var(--accentText); font-weight: 600; font-size: 12px; padding: 4px 10px; border-radius: 14px; box-shadow: 0 3px 12px rgba(0,0,0,0.25); transform: translate(-50%, -100%); }
 .comment-bubble:hover { background: var(--accent); filter: brightness(1.1); }
 .comment-bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--accent); }
@@ -569,3 +569,36 @@ body.comments-off .cm-ot-cpoint { display: none; }
 .fw-editor .cm-scroller, .fw-editor .cm-content { cursor: text; }
 .fw-editor .cm-gutters { cursor: default; }
 .pdf-page .textLayer { cursor: text; }
+
+/* Compile problems in the text (main.ts lineMarks): a bar on the line number and a light tint,
+   errors in red, warnings lighter in amber. The tooltip carries the explanation. */
+.cm-line.ot-err-line { background: color-mix(in srgb, var(--error) 10%, transparent); }
+.cm-line.ot-warn-line { background: color-mix(in srgb, var(--warning) 7%, transparent); }
+.cm-gutterElement.ot-err-gutter { color: var(--error); font-weight: 600; box-shadow: inset 2px 0 0 var(--error); }
+.cm-gutterElement.ot-warn-gutter { color: var(--warning); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--warning) 55%, transparent); }
+
+/* The PDF after a failed compile: a flat strip under the PDF tabs, until a compile works again. */
+.pdf-stale { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 12px; font-size: var(--type-small); color: var(--text); background: color-mix(in srgb, var(--error) 10%, var(--panel)); border-bottom: 1px solid color-mix(in srgb, var(--error) 35%, var(--border)); }
+.pdf-stale::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--error); }
+.pdf-stale span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-stale .link { flex: none; padding: 0 4px; font-size: inherit; }
+
+/* A passing status message's action (Undo after Reset Layout). */
+.statusbar .st-action { padding: 0 4px; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
+.statusbar .st-action:hover { text-decoration: underline; background: none; }
+
+/* Menu rows that don't apply now (Cut and Copy with nothing selected). */
+.ctx-menu button:disabled { color: var(--muted); cursor: default; }
+.ctx-menu button:disabled:hover { background: none; }
+
+/* Help → Getting Started and Keyboard Shortcuts */
+.modal-body.help { max-width: 560px; }
+.modal-body.help p { line-height: 1.5; }
+.help-steps { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
+.help-steps li { margin: 0 0 6px; }
+.help-keys { max-height: 60vh; overflow: auto; display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; align-items: baseline; font-size: var(--type-small); margin: 0 0 8px; }
+.help-keys h4 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: var(--type-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.help-keys h4:first-child { margin-top: 0; }
+.help-keys kbd { white-space: nowrap; justify-self: end; }
+
+.ins-btn:disabled { opacity: 0.45; cursor: default; }

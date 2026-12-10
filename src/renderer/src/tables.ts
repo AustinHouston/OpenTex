@@ -242,7 +242,7 @@ export interface TableOptions {
   booktabs: boolean
   siunitx: boolean
   graphicx: boolean // for \resizebox on wide tables
-  label: string // e.g. "tab:table1"
+  label: string // e.g. "tab:1"
 }
 
 export interface BuiltTable {
@@ -302,3 +302,15 @@ export function buildTable(rows: Cell[][], opts: TableOptions): BuiltTable {
 
 /** Plain tab-separated text for a grid (used when the clipboard only had HTML). */
 export const gridToTsv = (rows: Cell[][]): string => rows.map((r) => r.map((c) => c.text).join('\t')).join('\n')
+
+// ---------- Labels ----------
+/** Every \label{…} name in a text. */
+export const labelsIn = (text: string): string[] => [...text.matchAll(/\\label\s*\{([^}]*)\}/g)].map((m) => m[1].trim())
+
+/** The first `n` numbered labels not taken yet: eq:1, eq:2, … (tab:1, … for tables). */
+export function nextLabels(prefix: string, taken: Iterable<string>, n = 1): string[] {
+  const used = new Set(taken)
+  const out: string[] = []
+  for (let k = 1; out.length < n; k++) if (!used.has(`${prefix}:${k}`)) out.push(`${prefix}:${k}`)
+  return out
+}

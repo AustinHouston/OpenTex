@@ -366,6 +366,56 @@ function mapRange(r: Range, list: Hunk[]): Range {
   return [a, Math.max(a, mapPos(to, list, from !== to))]
 }
 
+const NUMBER = /\p{N}+(?:[.,]\p{N}+)*/gu
+const WORD = /[\p{L}\p{N}_]+/gu
+
+/** Where a number around p begins and ends in text (p strictly inside it), or null. */
+function numberAround(text: string, p: number): [number, number] | null {
+  const from = Math.max(0, p - 40)
+  for (const m of text.slice(from, p + 40).matchAll(NUMBER)) {
+    const s = from + m.index!
+    const e = s + m[0].length
+    if (s < p && p < e) return [s, e]
+  }
+  return null
+}
+
+/**
+ * Changes as a person would mark them (shared/hunks.ts already works word by word): a change that
+ * splits a number takes the whole number ("13.9" → "13.6", not "9" → "6"), and changes a word or
+ * two apart in the same sentence are one change ("thinner films drift" → "the thinner film drifts").
+ * Changes that cross a line break stay apart, as in hunks.ts.
+ */
+export function phraseHunks(list: Hunk[], a: string, b: string): Hunk[] {
+  const grown = list.map((h) => {
+    let { aFrom, aTo, bFrom, bTo } = h
+    const left = Math.max(aFrom - (numberAround(a, aFrom)?.[0] ?? aFrom), bFrom - (numberAround(b, bFrom)?.[0] ?? bFrom))
+    if (left > 0 && a.slice(aFrom - left, aFrom) === b.slice(bFrom - left, bFrom)) {
+      aFrom -= left
+      bFrom -= left
+    }
+    const right = Math.max((numberAround(a, aTo)?.[1] ?? aTo) - aTo, (numberAround(b, bTo)?.[1] ?? bTo) - bTo)
+    if (right > 0 && a.slice(aTo, aTo + right) === b.slice(bTo, bTo + right)) {
+      aTo += right
+      bTo += right
+    }
+    return { aFrom, aTo, bFrom, bTo }
+  })
+  const apart = (h: Hunk): boolean => a.slice(h.aFrom, h.aTo).includes('\n') || b.slice(h.bFrom, h.bTo).includes('\n')
+  const near = (gap: string): boolean => gap.length <= 40 && !gap.includes('\n') && !/[.!?;:]\s/.test(gap) && (gap.match(WORD)?.length ?? 0) <= 2
+  const out: Hunk[] = []
+  for (const h of grown) {
+    const last = out[out.length - 1]
+    if (last && (h.aFrom < last.aTo || h.bFrom < last.bTo)) {
+      // (two changes grown into the same number)
+      out[out.length - 1] = { aFrom: last.aFrom, aTo: Math.max(last.aTo, h.aTo), bFrom: last.bFrom, bTo: Math.max(last.bTo, h.bTo) }
+    } else if (last && !apart(last) && !apart(h) && near(a.slice(last.aTo, h.aFrom))) {
+      out[out.length - 1] = { aFrom: last.aFrom, aTo: h.aTo, bFrom: last.bFrom, bTo: h.bTo }
+    } else out.push(h)
+  }
+  return out
+}
+
 const detId = (...parts: (string | number)[]): string => 's' + sha1(parts.join('\u0000')).slice(0, 16)
 
 export interface ReplyInput {
@@ -440,7 +490,7 @@ export async function readReply(input: ReplyInput): Promise<ReplyResult> {
     }
     const now = await textNow(file)
     nowOf[file] = now
-    const rh = their === sentText ? [] : hunks(sentText, their)
+    const rh = their === sentText ? [] : phraseHunks(hunks(sentText, their), sentText, their)
     theirHunks[file] = rh
     yourHunks[file] = now === null || now === sentText ? [] : hunks(sentText, now, { keepSpacing: true })
     if (!rh.length) continue
@@ -495,6 +545,17 @@ export async function readReply(input: ReplyInput): Promise<ReplyResult> {
       const all = [...g.r, ...g.o]
       const a0 = Math.min(...all.map((h) => h.aFrom))
       const a1 = Math.max(...all.map((h) => h.aTo))
+      if (a0 === a1) {
+        // You both added text at the same place (the end of a section, say): theirs goes after yours,
+        // unless it's the same text (or begins with yours: then only the rest is new).
+        const after = mapPos(a0, oh)
+        const yours = now.slice(mapPos(a0, oh, true), after)
+        const added = their.slice(mapPos(a0, rh, true), mapPos(a0, rh))
+        const ins = added.startsWith(yours) ? added.slice(yours.length) : added
+        if (!ins.trim()) continue // you made the same change
+        suggestions.push(base({ id: detId(info.id, file, a0, a1, '', ins), file, ...anchorAt(now, after, after), insert: ins, status: 'pending' }))
+        continue
+      }
       const [c0, c1] = mapRange([a0, a1], oh)
       const [t0, t1] = mapRange([a0, a1], rh)
       const yours = now.slice(c0, c1)

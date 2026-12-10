@@ -174,8 +174,28 @@ export async function shareAndTell(h: Pick<WordReviewHost, 'project' | 'modal' |
         ? `Outlook opened a new email with <b>${file}</b> attached. Add ${possessive(name)} address and send it.`
         : `The file is in the folder that just opened: attach <b>${file}</b> to an email to ${name}.`
   const done = await h.modal(
-    `<div class="modal-body import word-review"><p><b>${esc(o.title)}</b></p><p>${what}</p><p class="hint">${esc(o.after)}</p></div>
-     <div class="modal-actions">${how === 'folder' ? '' : '<button data-value="show">Show File</button>'}<button class="primary" data-value="ok">Done</button></div>`
+    `<div class="modal-body import word-review"><p><b>${esc(o.title)}</b></p><p>${what}</p><p class="hint">${esc(o.after)}</p><p class="hint" data-copied hidden></p></div>
+     <div class="modal-actions"><button data-copy title="Save the file somewhere easy to find, such as the Desktop, to attach it yourself">Save a Copy…</button>${how === 'folder' ? '' : '<button data-value="show">Show File</button>'}<button class="primary" data-value="ok">Done</button></div>`,
+    (d) => {
+      // The file itself is in the paper's hidden .opentex folder; a copy can go anywhere (the dialog stays open).
+      const btn = d.querySelector<HTMLButtonElement>('[data-copy]')!
+      const note = d.querySelector<HTMLElement>('[data-copied]')!
+      btn.onclick = async () => {
+        btn.disabled = true
+        try {
+          const out = await rpkg<string | null>('saveCopy', path)
+          if (out) {
+            note.textContent = `Saved a copy as ${out}.`
+            note.hidden = false
+          }
+        } catch (e) {
+          note.textContent = `Couldn’t save a copy (${errText(e)}).`
+          note.hidden = false
+        } finally {
+          btn.disabled = false
+        }
+      }
+    }
   )
   if (done === 'show') await reveal(h, path)
 }
@@ -194,7 +214,9 @@ export async function sendToCoworker(h: WordReviewHost): Promise<void> {
   }
   await h.saveAll() // send what's on screen, and bring the comments file up to date
 
-  const comments = await h.exportComments().catch(() => [] as ExportComment[])
+  const [comments, pandoc] = await Promise.all([h.exportComments().catch(() => [] as ExportComment[]), api.findPandoc().catch(() => 'unknown')])
+  // The first Word copy needs Pandoc, which ensurePandoc offers to download: say so before they pick it.
+  const pandocNote = pandoc ? '' : ' The first time, OpenTex downloads Pandoc, a free converter (about 35 MB, once).'
   const known = (h.settings().coworkers ?? []).filter((n) => typeof n === 'string' && n.trim())
   const apps: Record<string, SentVia> = { ...(h.settings().coworkerApps ?? {}) }
   /** How this person got it last time (names match whatever their capitals). */
@@ -216,7 +238,7 @@ export async function sendToCoworker(h: WordReviewHost): Promise<void> {
      <datalist id="wr-coworkers"></datalist>
      <div class="wr-field"><span id="wr-via-label">They’ll open it in</span>
        <div class="wr-via" role="radiogroup" aria-labelledby="wr-via-label">
-         <label class="wr-choice"><input type="radio" name="wr-via" value="word" checked /><span><b>Word</b><br><span class="wr-muted">They get a Word file with Track Changes on.</span></span></label>
+         <label class="wr-choice"><input type="radio" name="wr-via" value="word" checked /><span><b>Word</b><br><span class="wr-muted">They get a Word file with Track Changes on.${pandocNote}</span></span></label>
          <label class="wr-choice"><input type="radio" name="wr-via" value="opentex" /><span><b>OpenTex</b><br><span class="wr-muted">They get an OpenTex file with the paper’s LaTeX and figures. Their edits are tracked, and they send it back with one click.</span></span></label>
        </div></div>
      ${comments.length ? `<p><label class="wr-check"><input type="checkbox" data-comments checked /> <span data-comments-label></span></label></p>` : ''}

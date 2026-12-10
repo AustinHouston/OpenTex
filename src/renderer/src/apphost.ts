@@ -30,6 +30,8 @@ export interface AppHost {
   renamed: (map: (path: string) => string | null) => void
   openFile: (path: string) => Promise<void>
   closeTab: (path: string) => Promise<void>
+  /** Save an open file, as File → Save does (fileops.ts saves the files Update references and Add \input edit). */
+  save?: (path: string) => Promise<void>
   newFile: (prefix?: string) => Promise<void>
   renderTabs: () => void
   reloadTree: () => Promise<void>

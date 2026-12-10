@@ -15,6 +15,8 @@ import { anchorAt, commentClicks, commentField, COMMENTS_FILE, locate, newId, Pl
 import { CompletionData, countWords, scanBib, scanTex, spellCompartment, spellExtension } from './assist'
 import { PluginPanels } from './panels'
 import { buildInsertBar, insertAtCursor, insertNumberedEquation } from './insert'
+import { buildHome } from './home'
+import type { Home } from './home'
 import { labelsIn } from './tables'
 import { installPaste } from './paste'
 import { Ribbon } from './ribbon'
@@ -187,7 +189,10 @@ const extensions = [...makeExtensions(
     },
     onTyped: (n) => noteTyping(n),
     onCursor: (line, col, v) => v === view && ($('st-cursor').textContent = `Ln ${line}, Col ${col}`),
-    onSelection: () => placeBubble()
+    onSelection: () => {
+      placeBubble()
+      home?.refresh()
+    }
   },
   false,
   () => completion
@@ -635,6 +640,7 @@ function moveTab(path: string, to: FileWindow, index?: number): void {
 
 function renderTabs(): void {
   scheduleWorkspaceSave()
+  home?.refresh()
   for (const w of windows) {
     w.tabsEl.replaceChildren(
       ...w.tabs.map((p) => {
@@ -1452,6 +1458,37 @@ async function installTinyTex(): Promise<void> {
   const ok = await withProgress('Installing TinyTeX', () => api.installTinyTex())
   await refreshTex()
   if (ok && tex.found) setCompileStatus('TinyTeX installed. Missing packages are offered when a paper needs them.', 'ok')
+}
+
+/** Download fonts for Home → Font. A TinyTeX OpenTex can add to does it here; a system TeX needs the
+ *  user's password, so they get the command to run. Resolves with the files still missing, or null. */
+async function installFonts(pkgs: string[], files: string[], name: string): Promise<string[] | null> {
+  if (!(await api.canInstallPackages())) {
+    const win = navigator.platform.startsWith('Win')
+    const cmd = `${win ? '' : 'sudo '}tlmgr install ${pkgs.join(' ')}`
+    const how = win
+      ? `<p>Open <b>MiKTeX Console</b>, go to <b>Packages</b>, search for <b>${pkgs.join(', ')}</b> and click <b>+</b> to install it. With TeX Live instead, run this in a Command Prompt opened as administrator:</p>`
+      : `<p>Your TeX installation belongs to the system, so adding a font needs your password. Open <b>Terminal</b>, paste this command, press Return and type your password:</p>`
+    await modal(
+      `<div class="modal-body"><p><b>Download ${name}</b></p>${how}<pre class="hm-cmd">${cmd}</pre><p class="hint">Then choose ${name} again.</p></div>
+       <div class="modal-actions"><button data-copy>Copy Command</button><button class="primary" data-value="ok">Done</button></div>`,
+      (d) => {
+        const b = d.querySelector<HTMLButtonElement>('[data-copy]')!
+        b.onclick = () => {
+          void navigator.clipboard.writeText(cmd)
+          b.textContent = 'Copied'
+        }
+      }
+    )
+    return null
+  }
+  if ((await ask(`${name} isn’t installed yet. Download it now?`, ['Download', 'Cancel'])) !== 0) return null
+  let left = files
+  await withProgress(`Installing ${name}`, async () => {
+    left = await api.installPackages(pkgs, files)
+    return left.length === 0
+  }, { closeOnSuccess: true })
+  return left
 }
 
 async function offerMissing(missing: string[]): Promise<void> {
@@ -2283,6 +2320,7 @@ document.addEventListener('contextmenu', (e) => {
 
 // ---------- Insert toolbar helpers ----------
 let ribbon: Ribbon | null = null
+let home: Home | null = null
 
 /** Switch the main file to a design preset (or back to Custom). */
 async function applyDesignPreset(id: string): Promise<void> {
@@ -2988,8 +3026,8 @@ const actions: Record<string, (...args: any[]) => unknown> = {
     view.focus()
     openSearchPanel(view)
   },
-  // Insert → Bold / Italic (Cmd/Ctrl+B, Cmd/Ctrl+I): the same as the ribbon's B and I.
-  format: (kind: unknown) => document.querySelector<HTMLButtonElement>(`#rb-insert [data-tool='${kind}']`)?.click(),
+  // Insert → Bold / Italic (Cmd/Ctrl+B, Cmd/Ctrl+I): the same as Home's B and I.
+  format: (kind: unknown) => document.querySelector<HTMLButtonElement>(`#rb-home [data-do='${kind}']`)?.click(),
   'sync-forward': () => syncForward(),
   'show-insert': () => updateSettings({ showInsertBar: !settings.showInsertBar }),
   'insert-table': () => openInsertTool('table'),
@@ -3077,7 +3115,7 @@ function wire(): void {
       ], { opener })
     },
     bibMenu: (x, y, opener) => openBibMenu(x, y, opener),
-    reviewMenu: (kind, x, y, opener) => contextMenu(x, y, kind === 'markup' ? changes.markupMenu() : changes.decideMenu(kind === 'accept' ? 'accepted' : 'rejected'), { opener }),
+    reviewMenu: (kind, x, y, opener) => contextMenu(x, y, changes.decideMenu(kind === 'accept' ? 'accepted' : 'rejected'), { opener }),
     view: () => (active?.endsWith('.tex') ? view : null),
     notice: (m) => setCompileStatus(m, 'warn'),
     design: () => ({ current: project?.mainFile ? currentDesign(mainText(), livePreambles()) : null, hasCustom: Boolean(project?.config.design?.custom) }),
@@ -3100,6 +3138,14 @@ function wire(): void {
     ensurePackage,
     notice: (m) => setCompileStatus(m, 'warn'),
     addByDoi: () => doi.open()
+  })
+  home = buildHome($('rb-home'), {
+    view: () => (active?.endsWith('.tex') ? view : null),
+    mainText,
+    ensurePackage,
+    notice: (m) => setCompileStatus(m, 'warn'),
+    filesMissing: (files) => api.filesMissing(files),
+    installFonts: (pkgs, files, name) => installFonts(pkgs, files, name)
   })
   $('btn-panels').onclick = (e) => {
     e.stopPropagation()

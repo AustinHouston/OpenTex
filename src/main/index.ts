@@ -9,7 +9,7 @@ import { cancelCompile, compile, detectTex, outputPdf } from './tex'
 import { gitStatus, synctexForward, synctexInverse } from './extras'
 import { builtinPluginsDir, listPlugins, pluginStorageGet, pluginStorageSet, registerPluginScheme, servePlugins, userPluginsDir } from './plugins'
 import { findPandoc, importWord, installPandoc, pandocVersion } from './pandoc'
-import { installMissing, installTinyTex, isTinyTex } from './tinytex'
+import { installMissing, installPackages, installTinyTex, isTinyTex, notFound } from './tinytex'
 import { loadSettings, loadUserThemes, saveSettings, settingsPath, themesDir } from './settings'
 import { noteWrite, registerHistoryIpc } from './history'
 import { editMenu, registerFileOpsIpc } from './fileops'
@@ -499,6 +499,18 @@ function registerIpc(): void {
 
   ipcMain.handle('tinytex:install', (e) => installTinyTex(progressTo(e.sender)))
   ipcMain.handle('tex:canInstallPackages', async () => isTinyTex(detectTex((await loadSettings()).texPath).binDir))
+  // Fonts in the Home tab: which of these font files TeX can't find (all of them when there's no TeX).
+  ipcMain.handle('tex:filesMissing', async (_e, files: unknown) => {
+    const list = Array.isArray(files) ? files.filter((f): f is string => typeof f === 'string' && /^[A-Za-z0-9._-]+$/.test(f)) : []
+    const tex = detectTex((await loadSettings()).texPath)
+    return tex.binDir ? notFound(tex.binDir, list) : list
+  })
+  ipcMain.handle('tex:installPackages', async (e, pkgs: unknown, files: unknown) => {
+    const ok = (a: unknown): string[] => (Array.isArray(a) ? a.filter((f): f is string => typeof f === 'string' && /^[A-Za-z0-9._-]+$/.test(f)) : [])
+    const tex = detectTex((await loadSettings()).texPath)
+    if (!tex.binDir || !isTinyTex(tex.binDir)) return ok(files)
+    return installPackages(tex.binDir, ok(pkgs), ok(files), progressTo(e.sender))
+  })
   ipcMain.handle('tex:installMissing', async (e, files: string[]) => {
     const tex = detectTex((await loadSettings()).texPath)
     return tex.binDir ? installMissing(tex.binDir, files, progressTo(e.sender), ctxOf(e)?.project?.root) : false

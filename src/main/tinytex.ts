@@ -111,7 +111,7 @@ export function isTinyTex(binDir: string | null): boolean {
 }
 
 /** Ask TeX which of these files it can't find (kpsewhich prints the path of each one it finds). */
-async function notFound(binDir: string, files: string[], cwd?: string): Promise<string[]> {
+export async function notFound(binDir: string, files: string[], cwd?: string): Promise<string[]> {
   if (!files.length) return []
   const out = await new Promise<string>((done) => {
     let text = ''
@@ -144,6 +144,14 @@ async function wantedFiles(root: string): Promise<string[]> {
   }
   await walk(root, 0)
   return [...wanted]
+}
+
+/** Install these TeX Live packages (fonts chosen in the Home tab), then say which of `files` are still missing. */
+export async function installPackages(binDir: string, pkgs: string[], files: string[], log: Log): Promise<string[]> {
+  const tlmgr = isWin ? join(binDir, 'tlmgr.bat') : join(binDir, 'tlmgr')
+  log(`Installing ${pkgs.join(', ')}…`)
+  await (isWin ? run('cmd.exe', ['/c', tlmgr, 'install', ...pkgs], log) : run(tlmgr, ['install', ...pkgs], log))
+  return notFound(binDir, files)
 }
 
 /** Find the TeX Live packages that provide the missing files, then install them. With the project

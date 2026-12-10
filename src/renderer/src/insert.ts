@@ -1,8 +1,9 @@
-// The Insert toolbar (like Word's Insert tab): tables, equations, symbols, figures, superscript,
-// subscript, bold, italic, lists, links, cross-references and footnotes, inserted at the cursor.
-// (Citations have their own tab, which uses insertAtCursor from here.)
+// The Insert toolbar (like Word's Insert tab): tables, equations, symbols, figures, links,
+// cross-references, footnotes and contents, inserted at the cursor. (Citations have their own tab,
+// which uses insertAtCursor from here; bold, italic, lists and the other formatting are on Home,
+// in home.ts, which uses WRAPS, ICONS and insertList from here.)
 // Tools know whether the cursor is in math: symbols insert \alpha inside math and $\alpha$
-// outside; superscript is ^{…} in math and \textsuperscript{…} in text. Anything that needs a
+// outside. Anything that needs a
 // package not yet loaded offers to add it.
 
 import { StateEffect } from '@codemirror/state'
@@ -174,35 +175,8 @@ function put(view: EditorView, from: number, to: number, text: string, ownLine =
   view.focus()
 }
 
-/** True if the braces in `s` pair up (ignoring \{ and \}). */
-function balanced(s: string): boolean {
-  let depth = 0
-  for (const c of s.replace(/\\[{}]/g, '')) {
-    if (c === '{') depth++
-    else if (c === '}' && --depth < 0) return false
-  }
-  return depth === 0
-}
-
-/**
- * Wrap the selection in `prefix…}` (like \textbf{…}) and keep it selected, so a second tool can
- * wrap it again. With nothing selected, the cursor goes between the braces. If the selection is
- * already wrapped in exactly this command, the command is removed instead (a second click undoes it).
- */
-function wrap(view: EditorView, prefix: string): void {
-  const { from, to } = view.state.selection.main
-  const doc = view.state.doc
-  const sel = doc.sliceString(from, to)
-  const start = from - prefix.length
-  if (start >= 0 && doc.sliceString(start, from) === prefix && doc.sliceString(to, to + 1) === '}' && balanced(sel))
-    return put(view, start, to + 1, `¦${sel}¦`, false, true)
-  if (sel.startsWith(prefix) && sel.endsWith('}') && balanced(sel.slice(prefix.length, -1)))
-    return put(view, from, to, `¦${sel.slice(prefix.length, -1)}¦`, false, true)
-  put(view, from, to, sel ? `${prefix}¦${sel}¦}` : `${prefix}¦}`, false, true)
-}
-
 /** Itemize/enumerate: each selected line becomes an \item (an empty \item if nothing is selected). */
-function insertList(view: EditorView, env: 'itemize' | 'enumerate'): void {
+export function insertList(view: EditorView, env: 'itemize' | 'enumerate'): void {
   const { from, to } = view.state.selection.main
   const lines = view.state.doc
     .sliceString(from, to)
@@ -595,7 +569,7 @@ const N = (y: number, n: number): string =>
   `<text x="1.8" y="${y}" font-size="6.5" font-family="system-ui, sans-serif" font-weight="700" fill="currentColor" stroke="none">${n}</text>`
 const DOT = (y: number): string => `<circle cx="4.5" cy="${y}" r="1.4" fill="currentColor" stroke="none"/>`
 const LINES = '<path d="M8.5 5.5h8M8.5 10h8M8.5 14.5h8"/>'
-const ICONS: Record<string, string> = {
+export const ICONS: Record<string, string> = {
   table: '<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 8h15M2.5 12.5h15M7.5 3.5v13M12.5 3.5v13"/>',
   equation: '<path d="M14.5 4.5h-9l5 5.5-5 5.5h9"/>',
   symbol: '<text x="10" y="15.5" text-anchor="middle" font-size="15" font-family="Times New Roman, serif" fill="currentColor" stroke="none">Ω</text>',
@@ -612,8 +586,8 @@ const ICONS: Record<string, string> = {
   footnote: '<path d="M3.5 5.5h9M3.5 9h9M3.5 12.5h6"/><path d="M14.5 13.5l1.5-1.5v5"/>'
 }
 
-/** What the formatting tools wrap the selection in: [in math, in text]. */
-const WRAPS: Record<string, [string, string]> = {
+/** What Home's formatting tools wrap the selection in: [in math, in text]. */
+export const WRAPS: Record<string, [string, string]> = {
   superscript: ['^{', '\\textsuperscript{'],
   subscript: ['_{', '\\textsubscript{'],
   bold: ['\\mathbf{', '\\textbf{'],
@@ -622,8 +596,7 @@ const WRAPS: Record<string, [string, string]> = {
 
 /**
  * Build the Insert toolbar in `bar`. Table, Equation, Symbol and Figure open a drop-down
- * (`pop`); the formatting, list and link tools act on the selection; Cross-reference and
- * Footnote insert directly (Cross-reference opens autocomplete). Citations have their own tab.
+ * (`pop`); Link acts on the selection; Cross-reference and Footnote insert directly (Cross-reference opens autocomplete). Citations have their own tab.
  */
 export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertHost): void {
   const store = document.createElement('div')
@@ -647,16 +620,9 @@ export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertH
   })
   const tool = (id: string, label: string, title: string, dropdown: boolean): string =>
     `<button class="rb-tile rb-btn" data-tool="${id}" title="${esc(title)}"${dropdown ? ' aria-haspopup="dialog" aria-expanded="false" aria-controls="ins-pop"' : ''}><svg viewBox="0 0 20 20">${ICONS[id]}</svg><span>${label}</span>${dropdown ? '<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i>' : ''}</button>`
-  // Small tools show only their icon, stacked two to a column; the tooltip says what they insert.
-  const small = (id: string, label: string, title: string): string =>
-    `<button class="rb-tile rb-btn rb-mini" data-tool="${id}" title="${esc(`${label}: ${title}`)}" aria-label="${esc(label)}"><svg viewBox="0 0 20 20">${ICONS[id]}</svg></button>`
   bar.innerHTML = `<div class="rb-group">${tool('table', 'Table', 'Insert a table', true)}${tool('equation', 'Equation', 'Insert an equation or math template', true)}${tool('symbol', 'Symbol', 'Insert a symbol: Greek letters, operators, arrows…', true)}${tool('figure', 'Figure', 'Insert a figure from the project’s images', true)}</div>
     <div class="rb-sep"></div>
-    <div class="rb-group"><div class="rb-stack">${small('superscript', 'Superscript (exponent)', '^{…} in math, \\textsuperscript{…} in text. Select text first to raise it.')}${small('subscript', 'Subscript', '_{…} in math, \\textsubscript{…} in text. Select text first to lower it.')}</div><div class="rb-stack">${small('bold', 'Bold', '\\textbf{…} in text, \\mathbf{…} in math. Select text first to make it bold; click again to remove it.')}${small('italic', 'Italic (emphasis)', '\\emph{…} in text, \\mathit{…} in math. Select text first to emphasize it; click again to remove it.')}</div></div>
-    <div class="rb-sep"></div>
-    <div class="rb-group"><div class="rb-stack">${small('bullets', 'Bulleted list', '\\begin{itemize} \\item … \\end{itemize}. Selected lines become the items.')}${small('numbers', 'Numbered list', '\\begin{enumerate} \\item … \\end{enumerate}. Selected lines become the items.')}</div>${tool('link', 'Link', 'Web link: \\url{address}; with text selected, \\href{address}{text} makes that text the link (uses the hyperref package).', false)}</div>
-    <div class="rb-sep"></div>
-    <div class="rb-group ins-tail">${tool('reference', 'Cross-reference', 'Insert \\ref{…} to a figure, table, equation or section', false)}${tool('footnote', 'Footnote', 'Insert \\footnote{…}', false)}${tool('contents', 'Contents', 'Insert a table of contents (\\tableofcontents), list of figures or list of tables', true)}</div>`
+    <div class="rb-group ins-tail">${tool('link', 'Link', 'Web link: \\url{address}; with text selected, \\href{address}{text} makes that text the link (uses the hyperref package).', false)}${tool('reference', 'Cross-reference', 'Insert \\ref{…} to a figure, table, equation or section', false)}${tool('footnote', 'Footnote', 'Insert \\footnote{…}', false)}${tool('contents', 'Contents', 'Insert a table of contents (\\tableofcontents), list of figures or list of tables', true)}</div>`
 
   let openTool: string | null = null
   let opener: HTMLElement | null = null
@@ -702,10 +668,7 @@ export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertH
       const v = host.view()
       if (!v) return host.notice('Open a .tex file and put the cursor where you want to insert.')
       const math = inMath(v.state, v.state.selection.main.from)
-      if (WRAPS[id]) return wrap(v, WRAPS[id][math ? 0 : 1])
-      const list = id === 'bullets' || id === 'numbers'
-      if ((list || id === 'link') && math) return host.notice(`A ${list ? 'list' : 'link'} can’t go inside math. Put the cursor in ordinary text.`)
-      if (list) return insertList(v, id === 'bullets' ? 'itemize' : 'enumerate')
+      if (id === 'link' && math) return host.notice('A link can’t go inside math. Put the cursor in ordinary text.')
       if (id === 'link') {
         if (await host.ensurePackage('hyperref')) insertLink(v)
         return

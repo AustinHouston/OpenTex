@@ -1,7 +1,8 @@
-// The ribbon across the top, like Word: content tabs (File, Insert, Design, Citations, Review)
+// The ribbon across the top, like Word: content tabs (Home, Insert, Design, Citations, Review)
 // with buttons in each, then a Settings button styled as a tab (it opens the Settings window), and
-// at the right end of the tab row a Help menu and a collapse chevron. The Insert tab is built in insert.ts; this file builds the tabs and the
-// other panes. Citations and Review are built the first time they are shown. Plugins are turned
+// at the right end of the tab row a Help menu and a collapse chevron. Home's formatting tools are
+// built in home.ts and the Insert tab in insert.ts; this file builds the tabs, Home's File group and
+// the other panes. Citations and Review are built the first time they are shown. Plugins are turned
 // on and off in Settings → Plugins (and the app's Plugins menu), not here.
 
 import type { EditorView } from '@codemirror/view'
@@ -15,7 +16,7 @@ export interface RibbonHost {
   // Menus get the tile that opened them, for aria-expanded and to hand the keyboard focus back on Escape.
   recentMenu: (x: number, y: number, opener: HTMLElement) => void // Open Folder…, the recent folders, Example Paper, Close Folder
   bibMenu: (x: number, y: number, opener: HTMLElement) => void // open the project's .bib file (choose one if there are several)
-  reviewMenu: (kind: 'markup' | 'accept' | 'reject', x: number, y: number, opener: HTMLElement) => void // suggested changes: display mode, accept / reject this one or all
+  reviewMenu: (kind: 'accept' | 'reject', x: number, y: number, opener: HTMLElement) => void // suggested changes: accept / reject this one or all
   view: () => EditorView | null // null when no .tex file is open
   notice: (msg: string) => void
   design: () => { current: string | null; hasCustom: boolean } // current is null when there's no main file
@@ -33,8 +34,6 @@ const ICON = {
   refs: I('<path d="M4 3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v11.5H5.5A1.5 1.5 0 0 1 4 15z"/><path d="M4 15a1.5 1.5 0 0 1 1.5-1.5H15M7.5 6.5h4.5M7.5 9h3"/>'),
   save: I('<path d="M4 3.5h10l2.5 2.5v10.5H4z"/><path d="M7 3.5v4h6v-4M7 16.5v-5h6v5"/>'),
   history: I('<path d="M3.6 11.5A6.5 6.5 0 1 0 5.4 5.4"/><path d="M5.6 2.8v2.8H2.8M10 6.5V10l2.5 1.5"/>'),
-  window: I('<rect x="2.5" y="5.5" width="11" height="10" rx="1.5"/><path d="M6.5 5.5V4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 17.5 4v7a1.5 1.5 0 0 1-1.5 1.5h-2.5"/>'),
-  settings: I('<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/>'),
   code: I('<path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/>'),
   cite: I('<path d="M3.5 15.5V11c0-3.5 1.5-5.5 4.5-6.5M3.5 11h4v4.5h-4M11 15.5V11c0-3.5 1.5-5.5 4.5-6.5M11 11h4v4.5h-4"/>'),
   doi: I('<path d="M10 16.5H5.5A1.5 1.5 0 0 1 4 15V3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v3.5M4 15a1.5 1.5 0 0 1 1.5-1.5H9.5M7.5 6.5h4.5"/><circle cx="13.5" cy="13" r="2.5"/><path d="M15.3 14.8l2 2"/>'),
@@ -51,7 +50,6 @@ const ICON = {
   send: I('<path d="M2.5 9.5l14.5-6-5 14-2.5-6z"/><path d="M9.5 11.5L17 3.5"/>'),
   returned: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M12.5 13.5h-5V9M7.5 13.5l4.5-4.5"/>'),
   tracked: I('<path d="M3.5 4.5v11"/><path d="M6.5 6.5h10M6.5 10h7M6.5 13.5h9"/><path d="M8.5 10h3" stroke-width="2.4"/>'),
-  markup: I('<path d="M3 6.5h9"/><path d="M3 10.5h5.5M11 10.5h6M3 14.5h14"/><path d="M14 4l3 3"/><path d="M11 15.5l2-.5 4.5-4.5-1.5-1.5L11.5 13.5z"/>'),
   accept: I('<circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.4-4.6"/>'),
   reject: I('<circle cx="10" cy="10" r="7"/><path d="M7.5 7.5l5 5M12.5 7.5l-5 5"/>'),
   prev: I('<path d="M10 16V4M5 9l5-5 5 5"/>'),
@@ -81,11 +79,12 @@ export class Ribbon {
   constructor(private root: HTMLElement, private host: RibbonHost) {
     this.tab = ((): string => {
       try {
-        const t = localStorage.getItem('ribbon-tab') || 'insert'
-        // A remembered tab that no longer exists (the old Plugins, Settings and Report Bug tabs) falls back to Insert.
-        return root.querySelector(`.rb-pane[data-pane="${CSS.escape(t)}"]`) ? t : 'insert'
+        let t = localStorage.getItem('ribbon-tab') || 'home'
+        if (t === 'file') t = 'home' // File became Home
+        // A remembered tab that no longer exists (the old Plugins, Settings and Report Bug tabs) falls back to Home.
+        return root.querySelector(`.rb-pane[data-pane="${CSS.escape(t)}"]`) ? t : 'home'
       } catch {
-        return 'insert'
+        return 'home'
       }
     })()
     root.querySelectorAll<HTMLButtonElement>('.rb-tab[data-tab]').forEach((t) => {
@@ -99,7 +98,7 @@ export class Ribbon {
     root.addEventListener('mousedown', (e) => {
       if ((e.target as HTMLElement).closest('button')) e.preventDefault()
     })
-    this.buildFile()
+    this.buildHome()
     this.renderDesign()
     this.select(this.tab, false)
     this.watchOverflow()
@@ -213,20 +212,18 @@ export class Ribbon {
     })
   }
 
-  private buildFile(): void {
-    const el = this.root.querySelector<HTMLElement>('[data-pane=file]')!
+  /** Home's File group; home.ts adds the Font, Paragraph and Styles groups after it. (New Window is in
+   *  the app's File menu, Settings at the right of the tab row.) */
+  private buildHome(): void {
+    const el = this.root.querySelector<HTMLElement>('[data-pane=home]')!
     el.innerHTML = `
       <div class="rb-group">
-        ${btn('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template')}
-        ${btn('data-menu="recent"', ICON.recent, 'Open Recent', 'Open a folder, one you opened recently, or the example paper', true)}
+        ${stack(row('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template'), row('data-menu="recent"', ICON.recent, 'Open Recent', 'Open a folder, one you opened recently, or the example paper', true))}
         ${btn('data-run="save"', ICON.save, 'Save', 'Save the current file (Ctrl/Cmd+S)')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
         ${stack(row('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project'), row('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal'))}
         ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
-      </div><div class="rb-sep"></div>
-      <div class="rb-group">
-        ${stack(row('data-run="new-window"', ICON.window, 'New Window', 'Work on another folder at the same time'), row('data-run="settings"', ICON.settings, 'Settings', 'Themes, editor, compiling and plugins (Ctrl/Cmd+,)'))}
       </div>`
     this.wire(el, { recent: (x, y, b) => this.host.recentMenu(x, y, b) })
   }
@@ -261,7 +258,7 @@ export class Ribbon {
         ${stack(row('data-run="open-returned"', ICON.returned, 'Open Returned File', 'Bring in a Word file or OpenTex file a coworker sent back (you can also drag it onto the window)'), row('data-run="export-review"', ICON.review, 'Review PDF', 'Save a PDF with the comments in the margin and the changes marked, for co-authors'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${stack(row('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the suggested changes from coworkers and AI reviewers'), row('data-menu="markup"', ICON.markup, 'Markup', 'How suggested changes show in the editor: all markup, change bars only, none, or a preview with them applied', true))}
+        ${btn('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the Changes panel: suggested changes from coworkers and AI reviewers, and how they show in the text (Markup)')}
         ${btn('data-menu="accept"', ICON.accept, 'Accept', 'Accept this change (Ctrl/Cmd+Alt+Return), all changes, or all from one person', true)}
         ${btn('data-menu="reject"', ICON.reject, 'Reject', 'Reject this change (Ctrl/Cmd+Alt+Backspace), all changes, or all from one person', true)}
         ${stack(mini('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change'), mini('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change'))}
@@ -273,8 +270,8 @@ export class Ribbon {
       <div class="rb-group">
         ${stack(row('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project'), row('data-run="changes-since"', ICON.changes, 'Changes Since…', 'Everything that changed in the project since a day or version you choose'))}
       </div>`
+    // How changes show in the text (Markup) is chosen in the Changes panel, next to the changes themselves.
     this.wire(el, {
-      markup: (x, y, b) => this.host.reviewMenu('markup', x, y, b),
       accept: (x, y, b) => this.host.reviewMenu('accept', x, y, b),
       reject: (x, y, b) => this.host.reviewMenu('reject', x, y, b)
     })

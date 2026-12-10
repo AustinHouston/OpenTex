@@ -467,12 +467,12 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
    while its panel shows; main.ts keeps their aria-pressed): the accent tint of the paper with an accent outline. */
 .rb-tile.on, .rb-btn[aria-pressed='true'] { background: var(--on-fill); border-color: var(--accent); }
 .rb-btn.on > svg, .rb-btn[aria-pressed='true'] > svg { color: var(--text); }
-/* Mini tools (Insert: superscript/subscript, bold/italic, the two lists): 26×21 squares, two to a
-   column, so a column is exactly one tile tall. */
+/* Mini tools (Home: bold, italic, superscript, subscript, lists, alignment; Review's arrows): 26×21
+   squares, two rows to a tile's height. */
 .rb-stack { display: grid; grid-template-rows: 21px 21px; row-gap: 2px; flex: none; }
 .rb-btn.rb-mini { width: 26px; min-width: 0; height: 21px; padding: 0; border-radius: 5px; grid-template-rows: 1fr; }
 .rb-btn.rb-mini > svg { width: 16px; height: 16px; }
-/* Small tiles (File's Word pair, Review's pairs): a 16px icon beside a one-line label, 21px tall,
+/* Small tiles (Home's file and Word pairs and its styles, Review's pairs): a 16px icon beside a one-line label, 21px tall,
    two to a column like the mini tools. Both in a column take the wider one's width, so a pair reads as one block. */
 .rb-btn.rb-row { height: 21px; min-width: 0; width: 100%; padding: 0 8px 0 5px; border-radius: 5px; display: flex; align-items: center; gap: 5px; text-align: left; }
 .rb-btn.rb-row > svg { width: 16px; height: 16px; flex: none; }
@@ -487,6 +487,52 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
 .ds-gallery { gap: 3px; }
 /* One line; the full explanation is its tooltip (and Edit Setup's). Hidden below 1280px rather than cut. */
 .ds-note { flex: 0 1 auto; min-width: 0; margin-left: 8px; font-size: var(--type-label); color: var(--ui-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Home (home.ts): Word's Font, Paragraph and Styles groups. Two rows of 21px controls make one
+   tile's height, like the stacked pairs elsewhere. The font and size boxes are small tiles with the
+   current value and a caret; the color button is split (apply the last color | choose one). */
+.hm-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.hm-rows { display: grid; grid-template-rows: 21px 21px; row-gap: 2px; }
+.hm-row { display: flex; align-items: center; gap: 2px; }
+.rb-tile.hm-box { height: 21px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; padding: 0 5px 0 7px; text-align: left; }
+.hm-box > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-tile.hm-box > .rb-caret { position: static; }
+.hm-fontbox { width: 132px; }
+.hm-sizebox { width: 46px; font-variant-numeric: tabular-nums; }
+.hm-split { display: flex; flex: none; }
+.rb-btn.rb-mini.hm-color { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rb-btn.hm-color > svg { margin-top: -4px; }
+.hm-bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 1px; }
+.rb-tile.hm-split-caret { width: 14px; height: 21px; padding: 0; border-left: 0; border-radius: 0 5px 5px 0; display: inline-flex; align-items: center; justify-content: center; }
+.rb-tile.hm-split-caret > .rb-caret { position: static; }
+.rb-tile.hm-split-caret[aria-expanded='true'] { background: var(--on-fill); }
+.hm-styles { gap: 3px; }
+.rb-btn.rb-row.hm-style { padding: 0 9px; }
+.hm-style > span { font-family: 'Latin Modern Roman', 'CMU Serif', Georgia, serif; font-size: 12px; }
+.hm-style-title > span { font-size: 14px; }
+.hm-style-chapter > span { font-size: 13px; font-weight: 700; }
+.hm-style-section > span { font-size: 12.5px; font-weight: 700; }
+.hm-style-subsection > span, .hm-style-subsubsection > span, .hm-style-paragraph > span { font-weight: 700; }
+.hm-style-subsubsection > span, .hm-style-paragraph > span { font-size: 11.5px; }
+.hm-pop { padding: 6px; }
+.hm-hint { padding: 3px 8px 6px; font-size: var(--type-label); color: var(--muted); }
+.hm-choice { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 14px; color: var(--text); }
+.hm-choice small { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); }
+.hm-choice:hover { background: var(--panelAlt); }
+.hm-choice.on { background: var(--on-fill-chrome); box-shadow: inset 0 0 0 1px var(--accent); }
+.hm-font-item { display: flex; align-items: center; gap: 2px; }
+.hm-font-item.missing .hm-choice { color: var(--muted); }
+.hm-dl { flex: none; width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--accent); }
+.hm-dl > svg { width: 16px; height: 16px; }
+.hm-dl:hover { background: var(--on-fill-chrome); }
+.hm-size b { min-width: 24px; font-weight: 600; font-size: var(--type-body); font-variant-numeric: tabular-nums; }
+.hm-auto, .hm-pop [data-more] { align-items: center; font-size: var(--type-body); }
+.hm-swatch-auto { width: 14px; height: 14px; flex: none; border-radius: 3px; background: var(--text); }
+.hm-swatches { display: grid; grid-template-columns: repeat(7, 20px); gap: 5px; padding: 6px 8px; }
+.hm-swatch { width: 20px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); background: var(--sw); }
+.hm-swatch:hover, .hm-swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hm-color-input { position: fixed; left: 50%; top: 120px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.hm-cmd { user-select: all; background: var(--panelAlt); padding: 8px 10px; border-radius: 6px; font-family: var(--editor-font); font-size: 12px; white-space: pre-wrap; }
 
 /* Narrow windows: every tab gives up words before it scrolls; tooltips still name each tile.
    Design's note goes below 1000px, as do Insert's tail tiles' labels;
@@ -510,6 +556,7 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
   .rb-pane { padding: 0 6px; }
   .rb-group, .ds-gallery { gap: 2px; }
   .rb-sep { margin: 0 3px; }
+  .hm-fontbox { width: 96px; }
 }
 .ins-pop { position: fixed; z-index: 25; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22); padding: 8px 12px 12px; overflow: auto; }
 .ins-pop[data-tool='table'] { width: 230px; }

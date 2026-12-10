@@ -136,12 +136,6 @@ export class ChangesStore {
     this.h.status(`Showing ${names[m]}`)
   }
 
-  markupMenu(): MenuItem[] {
-    const cur = currentMarkup()
-    const item = (m: Markup, label: string): MenuItem => [`${cur === m ? '✓' : ' '}  ${label}`, () => this.setMarkup(m, true)]
-    return [item('all', 'All Markup'), item('simple', 'Simple Markup (change bars only)'), item('none', 'No Markup'), item('final', 'With Suggestions (preview)')]
-  }
-
   /** Ribbon Accept ▾ / Reject ▾. */
   decideMenu(status: 'accepted' | 'rejected'): MenuItem[] {
     const verb = status === 'accepted' ? 'Accept' : 'Reject'

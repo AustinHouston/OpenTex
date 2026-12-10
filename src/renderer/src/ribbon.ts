@@ -236,10 +236,7 @@ export class Ribbon {
         ${btn('data-cite', ICON.cite, 'Cite', 'Insert \\cite{…} at the cursor and pick a reference from your .bib files')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="add-doi"', ICON.doi, 'Add by DOI', 'Look up a paper by its DOI or arXiv ID and add it to your .bib file')}
-        ${btn('data-run="import-refs"', ICON.refs, 'Import References', 'Add references from EndNote, Zotero or Mendeley')}
-      </div><div class="rb-sep"></div>
-      <div class="rb-group">
+        ${stack(row('data-run="add-doi"', ICON.doi, 'Add by DOI', 'Look up a paper by its DOI or arXiv ID and add it to your .bib file'), row('data-run="import-refs"', ICON.refs, 'Import References', 'Add references from EndNote, Zotero or Mendeley'))}
         ${btn('data-menu="bib"', ICON.bib, 'Open .bib', 'Open the .bib file that holds your references', true)}
       </div>`
     this.wire(el, { bib: (x, y, b) => this.host.bibMenu(x, y, b) })
@@ -286,16 +283,22 @@ export class Ribbon {
   renderDesign(): void {
     const el = this.root.querySelector<HTMLElement>('[data-pane=design]')!
     const { current, hasCustom } = this.host.design()
-    const card = (id: string, name: string, desc: string, thumb: string, disabled = false): string =>
-      `<button class="rb-tile ds-card${current === id ? ' on' : ''}" data-design="${id}" ${disabled ? 'disabled' : ''} title="${esc(`${name}: ${desc}`)}" aria-label="${esc(name)}" aria-pressed="${current === id}">${thumb}<span>${esc(name)}</span></button>`
+    // Custom is a full tile (page over name); the presets are small tiles (page beside name), in pairs.
+    const card = (id: string, name: string, desc: string, thumb: string, small: boolean, disabled = false): string =>
+      `<button class="rb-tile rb-btn ds-card${small ? ' rb-row' : ''}${current === id ? ' on' : ''}" data-design="${id}" ${disabled ? 'disabled' : ''} title="${esc(`${name}: ${desc}`)}" aria-label="${esc(name)}" aria-pressed="${current === id}">${thumb}<span>${esc(name)}</span></button>`
+    // Pairs that belong together: general drafts, single-column journals, two-column journals. Any other preset pairs up after them.
+    const order = ['article', 'draft', 'nature', 'science', 'physrev', 'ieee']
+    const presets = [...PRESETS].sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99))
+    const pairs: string[] = []
+    for (let i = 0; i < presets.length; i += 2) pairs.push(stack(...presets.slice(i, i + 2).map((p) => card(p.id, p.name, p.desc, designThumb(p.look), true))))
     // The whole story, kept out of the pane: it shows as one line, and in full as the tooltip.
     const about = 'Changes the class, margins, font, line spacing and citation style of the main file. Your text isn’t touched. For a final submission, use the journal’s own template.'
     const note = current === null ? ['Open a project to change its design.', 'Open a project to change its design.'] : ['Changes the look only, never your text', about]
     const customDesc = hasCustom || current === 'custom' ? 'Your own setup. It is saved automatically whenever you switch to a preset, so you can always come back to it.' : 'Your own setup will be saved here automatically when you first pick a preset.'
     el.innerHTML = `
       <div class="rb-group ds-gallery">
-        ${card('custom', 'Custom', customDesc, designThumb(null), !(hasCustom || current === 'custom'))}
-        ${PRESETS.map((p) => card(p.id, p.name, p.desc, designThumb(p.look))).join('')}
+        ${card('custom', 'Custom', customDesc, designThumb(null), false, !(hasCustom || current === 'custom'))}
+        ${pairs.join('')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">${btn('data-preamble', ICON.code, 'Edit Setup', 'Open the preamble of the main file (everything before \\begin{document}). ' + about)}</div>
       <div class="ds-note" title="${esc(note[1])}">${esc(note[0])}</div>`

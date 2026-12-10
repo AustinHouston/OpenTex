@@ -163,6 +163,15 @@ body.no-pdf .pdf-col, body.no-pdf .splitter[data-target='pdf-col'] { display: no
 .textLayer br::selection { background: transparent; }
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: text; user-select: none; }
 .pdf-page canvas { display: block; }
+/* Find in the PDF (pdffind.ts): a strip above the pages, like the editor's search bar; matches are
+   warning-tinted boxes over the page, the current one outlined. */
+.pdf-find { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.pdf-find.hidden { display: none; }
+.pdf-find input { flex: 1; min-width: 80px; height: 24px; font-size: var(--type-small); }
+.pdf-find-count { flex: none; font-size: var(--type-label); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pdf-find button.icon.small { padding: 3px; }
+.pdf-hit { position: absolute; z-index: 2; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--warning) 30%, transparent); mix-blend-mode: multiply; }
+.pdf-hit.cur { background: color-mix(in srgb, var(--warning) 55%, transparent); outline: 2px solid var(--warning); }
 .pdf-empty { color: var(--muted); text-align: center; margin-top: 40%; }
 #pdf-zoom { min-width: 40px; text-align: center; text-transform: none; }
 

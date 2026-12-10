@@ -18,6 +18,11 @@ export class PdfView {
   private startAt: number | undefined // where a newly shown document opens (a fraction of its height)
 
   private scale = 1
+  /** Called when a page has been drawn (again), so find highlights can go on it (pdffind.ts). */
+  onPageDrawn: ((page: number, slot: HTMLElement) => void) | null = null
+  /** Called when a new document (a new compile, another PDF) is showing. */
+  onDocument: (() => void) | null = null
+
   /** Called with a page point (PDF points from the top-left) when the user double-clicks the PDF. */
   onInverse: ((page: number, x: number, y: number) => void) | null = null
 
@@ -82,6 +87,7 @@ export class PdfView {
       if (this.task === task) throw e
     }
     old?.destroy()
+    if (this.task === task) this.onDocument?.()
   }
 
   setZoom(z: number | 'fit'): void {
@@ -193,6 +199,7 @@ export class PdfView {
     new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render().catch(() => {
       /* text selection is optional */
     })
+    this.onPageDrawn?.(n, slot)
     this.releaseFarPages()
   }
 
@@ -236,6 +243,24 @@ export class PdfView {
     return hit && text ? { text, ...hit, rect: range.getBoundingClientRect() } : null
   }
 
+  /** The document showing, or null. */
+  get document(): PDFDocumentProxy | null {
+    return this.doc
+  }
+  /** Pixels per PDF point at the current zoom. */
+  get pixelScale(): number {
+    return this.scale
+  }
+  /** The element holding a page (drawn or not), or null. */
+  pageSlot(page: number): HTMLElement | null {
+    return this.host.querySelector<HTMLElement>(`.pdf-page[data-page="${page}"]`)
+  }
+  /** Scroll so a point on a page (PDF points from the top) sits a third of the way down the panel. */
+  scrollToPoint(page: number, y: number): void {
+    const slot = this.pageSlot(page)
+    if (slot) this.host.scrollTo({ top: slot.offsetTop + y * this.scale - this.host.clientHeight / 3 })
+  }
+
   /** Scroll to a box (PDF points) and flash a highlight on it. */
   async showBox(box: { page: number; x: number; y: number; w: number; h: number }): Promise<void> {
     await this.loading.catch(() => {})
@@ -263,5 +288,6 @@ export class PdfView {
     this.doc = null
     this.host.innerHTML = '<div class="pdf-empty">Compile to see the PDF here.</div>'
     this.pagesLabel.textContent = ''
+    this.onDocument?.()
   }
 }

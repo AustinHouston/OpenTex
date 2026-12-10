@@ -16,6 +16,7 @@ import { CompletionData, countWords, scanBib, scanTex, spellCompartment, spellEx
 import { PluginPanels } from './panels'
 import { buildInsertBar, insertAtCursor, insertNumberedEquation } from './insert'
 import { buildHome } from './home'
+import { PdfFind } from './pdffind'
 import type { Home } from './home'
 import { labelsIn } from './tables'
 import { installPaste } from './paste'
@@ -2241,6 +2242,7 @@ function setupPanels(saved: unknown): void {
   const pdfPane = document.createElement('div')
   pdfPane.className = 'pdf-pane'
   pdfPane.append(pdfTabsEl, pdfStaleEl, $('pdf'))
+  pdfFind = new PdfFind(pdf, pdfPane, $('pdf'))
   renderPdfTabs()
   layout.add({ id: 'pdf', title: 'PDF', body: pdfPane, extras: $('pdf-extras'), defaultZone: 'right' })
   layout.add({ id: 'comments', title: 'Comments', body: $('comments'), extras: $('comments-extras'), defaultZone: 'side', onVisible: () => scheduleComments() })
@@ -2321,6 +2323,16 @@ document.addEventListener('contextmenu', (e) => {
 // ---------- Insert toolbar helpers ----------
 let ribbon: Ribbon | null = null
 let home: Home | null = null
+let pdfFind: PdfFind | null = null
+// Where the user last clicked or typed: Cmd/Ctrl+F searches the PDF when it's the PDF panel.
+let inPdf = false
+for (const type of ['pointerdown', 'focusin'] as const)
+  document.addEventListener(type, (e) => {
+    const t = e.target as HTMLElement | null
+    if (!t?.closest) return
+    if (t.closest('.pdf-pane')) inPdf = true
+    else if (t.closest('.cm-editor, .fw-tabs, .tree, #rb-home, #rb-insert')) inPdf = false
+  }, true)
 
 /** Switch the main file to a design preset (or back to Custom). */
 async function applyDesignPreset(id: string): Promise<void> {
@@ -3020,9 +3032,11 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'markup-none': () => changes.setMarkup('none', true),
   'markup-final': () => changes.setMarkup('final', true),
   'find-in-project': () => projectSearch.open(),
-  // Edit → Find (Cmd/Ctrl+F): the search bar of the file you're editing.
+  // Edit → Find (Cmd/Ctrl+F): the search bar of the file you're editing, or the PDF's when the PDF
+  // panel was the last thing clicked (the PDF text selected, if any, becomes the search).
   find: () => {
     if (!project) return
+    if (inPdf && pdfFind && layout.isVisible('pdf')) return pdfFind.open(pdf.selection()?.text ?? '')
     view.focus()
     openSearchPanel(view)
   },

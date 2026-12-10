@@ -1,13 +1,15 @@
 // The Home tab's formatting tools, like Word's: Font (font, size, bold, italic, superscript,
-// subscript, color), Paragraph (lists and alignment) and Styles (headings). The File group at the
+// subscript, color), Paragraph (lists, quote and alignment) and Styles (a style box for the line's
+// heading level, with Promote and Demote). The File group at the
 // start of the tab is built in ribbon.ts. The text side (what a tool writes, and what applies at
 // the cursor) is in format.ts; this file draws the tools, opens their drop-downs and keeps them
 // in step with the cursor.
 
 import type { EditorView } from '@codemirror/view'
 import { ICONS, WRAPS, editMainFile, inMath, insertList } from './insert'
+import { shortcut } from './keys'
 import {
-  COLORS, FONTS, SIZES, baseSize, cssColor, formatAt, hasChapters, lineTitle, pointsOf, setAlign, setInline, setStyle, titleChanges
+  COLORS, FONTS, SIZES, baseSize, cssColor, formatAt, hasChapters, lineTitle, pointsOf, setAlign, setInline, setStyle, shiftHeading, titleChanges, toggleQuote
 } from './format'
 import type { Align, Edit, FormatState, Kind, Size, Style } from './format'
 
@@ -25,10 +27,12 @@ export interface HomeHost {
 export interface Home {
   /** Show what applies at the cursor (called as the selection moves). */
   refresh: () => void
+  /** A Format menu command: a tool's id ('bold', 'grow'…), 'style:section' or 'align:center'. */
+  run: (cmd: string) => void
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-const svg = (d: string): string => `<svg viewBox="0 0 20 20">${d}</svg>`
+const svg = (d: string): string => `<svg viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`
 const CARET = '<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i>'
 const A = (size: number, y: number, x = 8): string =>
   `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-family="system-ui, sans-serif" font-weight="600" fill="currentColor" stroke="none">A</text>`
@@ -41,7 +45,21 @@ const HOME_ICONS: Record<string, string> = {
   center: LINES([[3, 17], [5.5, 14.5], [3, 17], [6.5, 13.5], [4, 16]]),
   right: LINES([[3, 17], [8, 17], [3, 17], [10, 17], [5, 17]]),
   justify: LINES([[3, 17], [3, 17], [3, 17], [3, 17], [3, 12]]),
-  download: '<path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4.5 16h11"/>'
+  download: '<path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4.5 16h11"/>',
+  description: '<path d="M3 5h5M3 12h5" stroke-width="2.4"/><path d="M10.5 5H17M6 8.4h11M10.5 12H17M6 15.4h11"/>',
+  quote: '<text x="6.2" y="16" text-anchor="middle" font-size="17" font-family="Georgia, serif" font-weight="700" fill="currentColor" stroke="none">\u201C</text><path d="M11 6h6M11 10h6M5 14.5h12"/>',
+  promote: '<path d="M3.5 4v12M16.5 10H7.5M11 6.5 7.5 10l3.5 3.5"/>',
+  demote: '<path d="M16.5 4v12M3.5 10h9M9 6.5l3.5 3.5L9 13.5"/>',
+  // Styles: plain text, title, chapter, and Word's Heading 1-4.
+  normal: '<path d="M9 16V4.5M13 16V4.5M15.5 4.5H8.5a3.5 3.5 0 0 0 0 7H9"/>',
+  title: '<path d="M4.5 4.5h11M10 4.5V16"/>',
+  chapter: '<path d="M3.5 5h4.5A2 2 0 0 1 10 7v9.5a1.6 1.6 0 0 0-1.6-1.6H3.5zM16.5 5H12a2 2 0 0 0-2 2v9.5a1.6 1.6 0 0 1 1.6-1.6h4.9z"/>',
+  ...Object.fromEntries(
+    (['section', 'subsection', 'subsubsection', 'paragraph'] as const).map((s, i) => [
+      s,
+      `<path d="M2.5 5v10M9.5 5v10M2.5 10h7"/><text x="14.6" y="15.4" text-anchor="middle" font-size="9" font-family="system-ui, sans-serif" font-weight="600" fill="currentColor" stroke="none">${i + 1}</text>`
+    ])
+  )
 }
 const ICON = (id: string): string => svg(HOME_ICONS[id] ?? ICONS[id])
 
@@ -49,14 +67,14 @@ const ICON = (id: string): string => svg(HOME_ICONS[id] ?? ICONS[id])
 const mini = (attrs: string, icon: string, label: string, title: string, toggle = true): string =>
   `<button class="rb-tile rb-btn rb-mini" ${attrs} title="${esc(`${label}: ${title}`)}" aria-label="${esc(label)}"${toggle ? ' aria-pressed="false"' : ''}>${icon}</button>`
 
-const STYLES: { id: Style; name: string; title: string }[] = [
-  { id: 'normal', name: 'Normal', title: 'Plain text: takes the heading off this line' },
+const STYLES: { id: Style; name: string; title: string; keys?: string }[] = [
+  { id: 'normal', name: 'Normal', title: 'Plain text: takes the heading off this line', keys: 'Mod+Alt+0' },
   { id: 'title', name: 'Title', title: 'Makes this line the paper’s title (\\title{…}, printed by \\maketitle)' },
   { id: 'chapter', name: 'Chapter', title: '\\chapter{…}: theses and books' },
-  { id: 'section', name: 'Section', title: '\\section{…}: Heading 1' },
-  { id: 'subsection', name: 'Subsection', title: '\\subsection{…}: Heading 2' },
-  { id: 'subsubsection', name: 'Subsubsection', title: '\\subsubsection{…}: Heading 3' },
-  { id: 'paragraph', name: 'Paragraph', title: '\\paragraph{…}: a bold run-in heading at the start of a paragraph' }
+  { id: 'section', name: 'Section', title: '\\section{…}: Heading 1', keys: 'Mod+Alt+1' },
+  { id: 'subsection', name: 'Subsection', title: '\\subsection{…}: Heading 2', keys: 'Mod+Alt+2' },
+  { id: 'subsubsection', name: 'Subsubsection', title: '\\subsubsection{…}: Heading 3', keys: 'Mod+Alt+3' },
+  { id: 'paragraph', name: 'Paragraph', title: '\\paragraph{…}: Heading 4, a bold run-in heading at the start of a paragraph' }
 ]
 const ALIGNS: { id: Align; name: string; title: string }[] = [
   { id: 'left', name: 'Align Left', title: 'Ragged right edge (\\begin{flushleft}, or \\raggedright in a figure or table)' },
@@ -75,12 +93,12 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
         <div class="hm-row">
           <button class="rb-tile hm-box hm-fontbox" data-pick="font" aria-haspopup="dialog" aria-expanded="false" title="Font of the selected text (the whole paper’s font is on the Design tab)"><span data-font-name>Default</span>${CARET}</button>
           <button class="rb-tile hm-box hm-sizebox" data-pick="size" aria-haspopup="dialog" aria-expanded="false" title="Text size of the selection, in points"><span data-size-name>10</span>${CARET}</button>
-          ${mini('data-do="grow"', ICON('grow'), 'Grow Font', 'Make the selected text one size bigger', false)}
-          ${mini('data-do="shrink"', ICON('shrink'), 'Shrink Font', 'Make the selected text one size smaller', false)}
+          ${mini('data-do="grow"', ICON('grow'), 'Grow Font', `Make the selected text one size bigger (${shortcut('Mod+Shift+.')})`, false)}
+          ${mini('data-do="shrink"', ICON('shrink'), 'Shrink Font', `Make the selected text one size smaller (${shortcut('Mod+Shift+,')})`, false)}
         </div>
         <div class="hm-row">
-          ${mini('data-do="bold"', ICON('bold'), 'Bold', '\\textbf{…} in text, \\mathbf{…} in math (Ctrl/Cmd+B). Click again to take it off.')}
-          ${mini('data-do="italic"', ICON('italic'), 'Italic', '\\emph{…} in text, \\mathit{…} in math (Ctrl/Cmd+I). Click again to take it off.')}
+          ${mini('data-do="bold"', ICON('bold'), 'Bold', `\\textbf{…} in text, \\mathbf{…} in math (${shortcut('Mod+B')}). Click again to take it off.`)}
+          ${mini('data-do="italic"', ICON('italic'), 'Italic', `\\emph{…} in text, \\mathit{…} in math (${shortcut('Mod+I')}). Click again to take it off.`)}
           ${mini('data-do="superscript"', ICON('superscript'), 'Superscript', '\\textsuperscript{…} in text, ^{…} in math')}
           ${mini('data-do="subscript"', ICON('subscript'), 'Subscript', '\\textsubscript{…} in text, _{…} in math')}
           <div class="hm-split">
@@ -96,12 +114,22 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
         <div class="hm-row">
           ${mini('data-do="bullets"', ICON('bullets'), 'Bullets', '\\begin{itemize} \\item …. Selected lines become the items.', false)}
           ${mini('data-do="numbers"', ICON('numbers'), 'Numbering', '\\begin{enumerate} \\item …. Selected lines become the items.', false)}
+          ${mini('data-do="description"', ICON('description'), 'Description List', '\\begin{description} \\item[Term] …: a term, then what it means. Selected lines become the items.', false)}
+          ${mini('data-do="quote"', ICON('quote'), 'Quote', '\\begin{quote}: sets the paragraph in from both margins, for a quotation. Click again to take it off.')}
         </div>
         <div class="hm-row">${ALIGNS.map((a) => mini(`data-align="${a.id}"`, ICON(a.id), a.name, a.title)).join('')}</div>
       </div>
     </div>
     <div class="rb-sep"></div>
-    <div class="rb-group hm-styles" role="group" aria-label="Styles"></div>`
+    <div class="rb-group hm-styles" role="group" aria-label="Styles">
+      <div class="hm-rows">
+        <button class="rb-tile hm-box hm-stylebox" data-pick="style" aria-haspopup="dialog" aria-expanded="false" title="Style of the line at the cursor: plain text, the title, or a heading level"><span class="hm-style-icon" data-style-icon>${ICON('normal')}</span><span data-style-name>Normal</span>${CARET}</button>
+        <div class="hm-row">
+          <button class="rb-tile rb-btn rb-row" data-do="promote" title="Promote: make this heading one level bigger (a subsection becomes a section)">${ICON('promote')}<span>Promote</span></button>
+          <button class="rb-tile rb-btn rb-row" data-do="demote" title="Demote: make this heading one level smaller (a section becomes a subsection)">${ICON('demote')}<span>Demote</span></button>
+        </div>
+      </div>
+    </div>`
   pane.appendChild(tools)
 
   const pop = document.createElement('div')
@@ -174,6 +202,23 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
     if (inMath(v.state, from)) return host.notice('Put the cursor in ordinary text to align it.')
     apply(v, setAlign(v.state.doc.toString(), from, to, a))
   }
+  const quote = (): void => {
+    const v = need()
+    if (!v) return
+    const { from, to } = v.state.selection.main
+    if (inMath(v.state, from)) return host.notice('Put the cursor in ordinary text to make it a quote.')
+    apply(v, toggleQuote(v.state.doc.toString(), from, to))
+  }
+  const shift = (by: 1 | -1): void => {
+    const v = need()
+    if (!v) return
+    const cur = formatAt(v.state.doc.toString(), v.state.selection.main.head).style
+    const ch = hasChapters(host.mainText())
+    const next = shiftHeading(cur, ch, by)
+    if (next) return void style(next)
+    if (cur === 'normal' || cur === 'title') return host.notice('Put the cursor on a heading to promote or demote it.')
+    host.notice(by < 0 ? `${STYLES.find((s) => s.id === cur)?.name ?? 'This'} is already the biggest heading level.` : 'This is already the smallest heading level.')
+  }
   const style = async (s: Style): Promise<void> => {
     const v = need()
     if (!v) return
@@ -238,13 +283,19 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
     const like = f?.like ? `<small>${esc(f.like)}</small>` : !f ? '<small>the paper’s font</small>' : ''
     const off = f && missing?.has(f.id)
     return `<div class="hm-font-item${off ? ' missing' : ''}">
-      <button class="hm-choice${on ? ' on' : ''}" data-font="${id}" style="font-family:${esc(f?.css ?? 'inherit')}" title="${off ? `${esc(name)} isn’t installed yet: download it first` : esc(f?.cmd ? `\\${f.cmd}{…}` : f ? `{\\fontfamily{${f.family}}\\selectfont …}` : 'Takes the font off the selection')}">${esc(name)}${like}</button>
+      <button class="hm-choice${on ? ' on' : ''}" data-font="${id}" style="font-family:${esc(f?.css ?? 'inherit')}" title="${off ? `${esc(name)} isn’t installed yet: choosing it downloads it first` : esc(f?.cmd ? `\\${f.cmd}{…}` : f ? `{\\fontfamily{${f.family}}\\selectfont …}` : 'Takes the font off the selection')}">${esc(name)}${like}</button>
       ${off ? `<button class="hm-dl" data-dl="${f!.id}" title="Download ${esc(name)} (TeX Live package ${esc(f!.pkg!)})" aria-label="Download ${esc(name)}">${ICON('download')}</button>` : ''}
     </div>`
   }
   const fontMenu = (btn: HTMLElement): void => {
-    const draw = (): string =>
-      `<div class="hm-hint">For the selected text. The whole paper’s font is on the Design tab.</div>${fontRow(null)}${FONTS.map(fontRow).join('')}`
+    // Fonts this TeX has, then the ones it can download (once the check is back).
+    const draw = (): string => {
+      const have = FONTS.filter((f) => !missing?.has(f.id))
+      const get = FONTS.filter((f) => missing?.has(f.id))
+      return `<div class="hm-hint">For the selected text. The whole paper’s font is on the Design tab.</div>${fontRow(null)}${have.map(fontRow).join('')}${
+        get.length ? `<div class="hm-head">Not installed yet</div>${get.map(fontRow).join('')}` : ''
+      }`
+    }
     showPop('font', btn, draw(), 250)
     const wire = (): void => {
       pop.querySelectorAll<HTMLButtonElement>('[data-font]').forEach((b) => {
@@ -327,14 +378,7 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
   tools.querySelectorAll<HTMLButtonElement>('[data-do]').forEach((b) => {
     b.onclick = () => {
       closePop()
-      const id = b.dataset.do!
-      if (id === 'bold' || id === 'italic' || id === 'superscript' || id === 'subscript') return toggle(id)
-      if (id === 'grow' || id === 'shrink') return step(id === 'grow' ? 1 : -1)
-      if (id === 'color') return void setColor(lastColor)
-      const v = need()
-      if (!v) return
-      if (inMath(v.state, v.state.selection.main.from)) return host.notice('A list can’t go inside math. Put the cursor in ordinary text.')
-      insertList(v, id === 'bullets' ? 'itemize' : 'enumerate')
+      run(b.dataset.do!)
     }
   })
   tools.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => {
@@ -343,24 +387,45 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
       const id = b.dataset.pick!
       if (id === 'font') fontMenu(b)
       else if (id === 'size') sizeMenu(b)
+      else if (id === 'style') styleMenu(b)
       else colorMenu(b)
     }
   })
   tools.querySelectorAll<HTMLButtonElement>('[data-align]').forEach((b) => (b.onclick = () => align(b.dataset.align as Align)))
 
-  const stylesEl = tools.querySelector<HTMLElement>('.hm-styles')!
-  let chapters: boolean | null = null
-  const drawStyles = (): void => {
+  /** Every tool by id, for the buttons and for the app's Format menu. */
+  function run(cmd: string): void {
+    closePop()
+    if (cmd.startsWith('style:')) return void style(cmd.slice(6) as Style)
+    if (cmd.startsWith('align:')) return align(cmd.slice(6) as Align)
+    if (cmd === 'bold' || cmd === 'italic' || cmd === 'superscript' || cmd === 'subscript') return toggle(cmd)
+    if (cmd === 'grow' || cmd === 'shrink') return step(cmd === 'grow' ? 1 : -1)
+    if (cmd === 'color') return void setColor(lastColor)
+    if (cmd === 'quote') return quote()
+    if (cmd === 'promote' || cmd === 'demote') return shift(cmd === 'promote' ? -1 : 1)
+    if (cmd !== 'bullets' && cmd !== 'numbers' && cmd !== 'description') return
+    const v = need()
+    if (!v) return
+    if (inMath(v.state, v.state.selection.main.from)) return host.notice('A list can’t go inside math. Put the cursor in ordinary text.')
+    insertList(v, cmd === 'bullets' ? 'itemize' : cmd === 'numbers' ? 'enumerate' : 'description')
+  }
+
+  const styleMenu = (btn: HTMLElement): void => {
     const ch = hasChapters(host.mainText())
-    if (ch === chapters) return
-    chapters = ch
-    const list = STYLES.filter((s) => s.id !== 'chapter' || ch)
-    const card = (s: (typeof STYLES)[number]): string =>
-      `<button class="rb-tile rb-btn rb-row hm-style hm-style-${s.id}" data-style="${s.id}" title="${esc(`${s.name}: ${s.title}`)}" aria-pressed="false"><span>${esc(s.name)}</span></button>`
-    const cols: string[] = []
-    for (let i = 0; i < list.length; i += 2) cols.push(`<div class="rb-stack">${list.slice(i, i + 2).map(card).join('')}</div>`)
-    stylesEl.innerHTML = cols.join('')
-    stylesEl.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((b) => (b.onclick = () => void style(b.dataset.style as Style)))
+    const cur = state?.style ?? 'normal'
+    const rows = STYLES.filter((s) => s.id !== 'chapter' || ch)
+      .map(
+        (s) =>
+          `<button class="hm-choice hm-style-item hm-style-${s.id}${s.id === cur ? ' on' : ''}" data-style="${s.id}" title="${esc(s.title)}">${ICON(s.id)}<span>${esc(s.name)}</span>${s.keys ? `<small>${shortcut(s.keys)}</small>` : ''}</button>`
+      )
+      .join('')
+    showPop('style', btn, `<div class="hm-hint">For the line at the cursor.</div>${rows}`, 236)
+    pop.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((b) => {
+      b.onclick = () => {
+        closePop()
+        void style(b.dataset.style as Style)
+      }
+    })
   }
   const paintColorBar = (): void => {
     tools.querySelector<HTMLElement>('[data-color-bar]')!.style.background = cssColor(lastColor)
@@ -371,13 +436,13 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      drawStyles()
       const v = host.view()
       tools.classList.toggle('hm-off', !v)
       if (!v) {
         state = null
         tools.querySelectorAll<HTMLElement>('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', 'false'))
         tools.querySelector('[data-font-name]')!.textContent = 'Default'
+        showStyle('normal')
         tools.querySelector('[data-size-name]')!.textContent = pointsOf('normalsize', baseSize(host.mainText()))
         return
       }
@@ -390,13 +455,23 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
       press('[data-do=superscript]', state.sup)
       press('[data-do=subscript]', state.sub)
       for (const a of ALIGNS) press(`[data-align=${a.id}]`, state.align === a.id)
-      for (const s of STYLES) press(`[data-style=${s.id}]`, state.style === s.id)
+      press('[data-do=quote]', state.quote)
+      showStyle(state.style)
       const f = FONTS.find((x) => x.id === state!.font)
       tools.querySelector('[data-font-name]')!.textContent = f ? f.name : state.font ? state.font : 'Default'
       tools.querySelector('[data-size-name]')!.textContent = pointsOf(state.size ?? 'normalsize', baseSize(host.mainText()))
     })
   }
+  let shownStyle = ''
+  const showStyle = (s: Style): void => {
+    if (s === shownStyle) return
+    shownStyle = s
+    const st = STYLES.find((x) => x.id === s) ?? STYLES[0]
+    tools.querySelector('[data-style-name]')!.textContent = st.name
+    tools.querySelector('[data-style-icon]')!.innerHTML = ICON(st.id)
+  }
+
   paintColorBar()
   refresh()
-  return { refresh }
+  return { refresh, run }
 }

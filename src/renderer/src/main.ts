@@ -2953,7 +2953,7 @@ function gettingStarted(): void {
       <li><b>Figures and tables</b>: Insert → <b>Figure</b> (or drag a picture onto the text), Insert → <b>Table</b>, or paste cells from Excel.</li>
       <li><b>Look</b>: the <b>Design</b> tab sets the fonts and layout in one click.</li>
       <li><b>Comments</b>: select text, then Review → <b>Add Comment</b> (${k('CmdOrCtrl+Shift+M')}).</li>
-      <li><b>Send to a coworker</b>: File or Review → <b>Send to Coworker</b>. When their copy comes back, <b>Open Returned File</b> shows each change for you to accept or reject.</li>
+      <li><b>Send to a coworker</b>: Review → <b>Send to Coworker</b>. When their copy comes back, <b>Open Returned File</b> shows each change for you to accept or reject.</li>
     </ol>
     <p class="muted">For more, open Help → Open the Example Paper: a short paper full of LaTeX tips. Help → Keyboard Shortcuts lists every shortcut.</p></div>
     <div class="modal-actions"><button data-value="keys">Keyboard Shortcuts</button><button class="primary" data-value="ok">Done</button></div>`).then((v) => v === 'keys' && keyboardShortcuts())
@@ -2963,7 +2963,8 @@ function gettingStarted(): void {
 const SHORTCUTS: [string, [string, string][]][] = [
   ['File', [['New file', 'CmdOrCtrl+N'], ['Open folder', 'CmdOrCtrl+O'], ['Save', 'CmdOrCtrl+S'], ['Close tab', 'CmdOrCtrl+W'], ['New window', 'CmdOrCtrl+Shift+N'], ['Close window', 'CmdOrCtrl+Shift+W'], ['Settings', 'CmdOrCtrl+,']]],
   ['Edit', [['Undo', 'CmdOrCtrl+Z'], ['Redo', isMac ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y'], ['Cut', 'CmdOrCtrl+X'], ['Copy', 'CmdOrCtrl+C'], ['Paste', 'CmdOrCtrl+V'], ['Select all', 'CmdOrCtrl+A'], ['Find in this file', 'CmdOrCtrl+F'], ['Find in all files', 'CmdOrCtrl+Shift+F'], ['Take the highlighted autocomplete choice', 'Tab']]],
-  ['Write', [['Bold', 'CmdOrCtrl+B'], ['Italic', 'CmdOrCtrl+I'], ['Show or hide the ribbon', 'CmdOrCtrl+Shift+I']]],
+  ['Write', [['Bold', 'CmdOrCtrl+B'], ['Italic', 'CmdOrCtrl+I'], ['Grow font', 'CmdOrCtrl+Shift+.'], ['Shrink font', 'CmdOrCtrl+Shift+,'], ['Show or hide the ribbon', 'CmdOrCtrl+Shift+I']]],
+  ['Styles', [['Normal text', 'CmdOrCtrl+Alt+0'], ['Section (Heading 1)', 'CmdOrCtrl+Alt+1'], ['Subsection (Heading 2)', 'CmdOrCtrl+Alt+2'], ['Subsubsection (Heading 3)', 'CmdOrCtrl+Alt+3']]],
   ['Build', [['Compile', 'CmdOrCtrl+Return'], ['Show the log', 'CmdOrCtrl+Shift+L'], ['Show this line in the PDF', 'CmdOrCtrl+J']]],
   ['Review', [['Add comment', 'CmdOrCtrl+Shift+M'], ['Next change', 'CmdOrCtrl+Alt+]'], ['Previous change', 'CmdOrCtrl+Alt+['], ['Accept change', 'CmdOrCtrl+Alt+Return'], ['Reject change', 'CmdOrCtrl+Alt+Backspace']]],
   ['View', [['Focus mode', 'CmdOrCtrl+Shift+D'], ['Leave focus mode', 'Esc'], ['Project files', 'CmdOrCtrl+Shift+T'], ['Comments', 'CmdOrCtrl+Shift+C'], ['PDF', 'CmdOrCtrl+Shift+P'], ['Bigger interface', 'CmdOrCtrl+='], ['Smaller interface', 'CmdOrCtrl+-'], ['Actual size', 'CmdOrCtrl+0']]]
@@ -3040,8 +3041,8 @@ const actions: Record<string, (...args: any[]) => unknown> = {
     view.focus()
     openSearchPanel(view)
   },
-  // Insert → Bold / Italic (Cmd/Ctrl+B, Cmd/Ctrl+I): the same as Home's B and I.
-  format: (kind: unknown) => document.querySelector<HTMLButtonElement>(`#rb-home [data-do='${kind}']`)?.click(),
+  // Format menu (Cmd/Ctrl+B, Cmd/Ctrl+I, heading levels…): the same as Home's tools.
+  format: (kind: unknown) => home?.run(String(kind)),
   'sync-forward': () => syncForward(),
   'show-insert': () => updateSettings({ showInsertBar: !settings.showInsertBar }),
   'insert-table': () => openInsertTool('table'),

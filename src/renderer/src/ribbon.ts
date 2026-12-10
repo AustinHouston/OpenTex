@@ -9,6 +9,7 @@ import type { EditorView } from '@codemirror/view'
 import { startCompletion } from '@codemirror/autocomplete'
 import { designThumb, PRESETS } from './design'
 import { insertAtCursor } from './insert'
+import { shortcut } from './keys'
 import { closeContextMenu, contextMenu } from './ui'
 
 export interface RibbonHost {
@@ -93,6 +94,7 @@ export class Ribbon {
       t.dataset.label = t.textContent!.trim()
     })
     this.keyboardTabs()
+    this.keyboardPanes()
     this.buildTools()
     // Ribbon buttons shouldn't take the keyboard focus away from the editor.
     root.addEventListener('mousedown', (e) => {
@@ -132,14 +134,23 @@ export class Ribbon {
     this.setCollapsed(false)
   }
 
-  /** The tablist, by keyboard: Tab enters at the open tab, Left/Right/Home/End move to and open another
-   *  (Settings, Help and the chevron follow in the tab order as plain buttons). */
+  /** The tablist, by keyboard: Tab enters at the open tab, Left/Right/Home/End move to and open another,
+   *  and Tab from the tab goes straight into its buttons (Settings, Help and the chevron come after
+   *  them). Inside a pane each group is one Tab stop, and the arrow keys move from tool to tool. */
   private keyboardTabs(): void {
     const list = this.root.querySelector<HTMLElement>('[role=tablist]')!
     list.addEventListener('keydown', (e) => {
       const tabs = [...list.querySelectorAll<HTMLButtonElement>('.rb-tab[data-tab]')]
       const i = tabs.indexOf(document.activeElement as HTMLButtonElement)
       if (i < 0) return
+      if (e.key === 'Tab' && !e.shiftKey && !document.body.classList.contains('ribbon-collapsed')) {
+        const first = this.tools(this.openPane())[0]
+        if (first) {
+          e.preventDefault()
+          first.focus()
+        }
+        return
+      }
       const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
       if (to === undefined) return
       e.preventDefault()
@@ -147,6 +158,42 @@ export class Ribbon {
       this.select(t.dataset.tab!, false)
       t.focus()
     })
+  }
+
+  private openPane(): HTMLElement {
+    return this.root.querySelector<HTMLElement>(`.rb-pane[data-pane="${this.tab}"]`)!
+  }
+  /** The tools on show in a pane (or a group of it), in order. */
+  private tools(el: HTMLElement): HTMLElement[] {
+    return [...el.querySelectorAll<HTMLElement>('button, select, input:not([type=hidden])')].filter((b) => !(b as HTMLButtonElement).disabled && b.getClientRects().length > 0)
+  }
+  /** Roving focus in the panes: one Tab stop per group (the tool last used in it), arrows within. */
+  private keyboardPanes(): void {
+    const rove = (pane: HTMLElement, cur: HTMLElement): void => {
+      for (const g of pane.querySelectorAll<HTMLElement>('.rb-group')) {
+        const items = this.tools(g)
+        const keep = items.includes(cur) ? cur : (items.find((b) => b.dataset.rove === 'on') ?? items[0])
+        for (const b of items) {
+          b.tabIndex = b === keep ? 0 : -1
+          if (b === keep) b.dataset.rove = 'on'
+          else delete b.dataset.rove
+        }
+      }
+    }
+    for (const pane of this.root.querySelectorAll<HTMLElement>('.rb-pane')) {
+      pane.addEventListener('focusin', (e) => rove(pane, e.target as HTMLElement))
+      pane.addEventListener('keydown', (e) => {
+        const t = e.target as HTMLElement
+        if (t.matches('select, input') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+        const all = this.tools(pane)
+        const i = all.indexOf(t)
+        if (i < 0) return
+        const to = { ArrowLeft: Math.max(0, i - 1), ArrowRight: Math.min(all.length - 1, i + 1), Home: 0, End: all.length - 1 }[e.key]!
+        e.preventDefault()
+        all[to].focus()
+        all[to].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      })
+    }
   }
 
   /** Collapse the ribbon to its tab row, or bring the buttons back. */
@@ -212,18 +259,15 @@ export class Ribbon {
     })
   }
 
-  /** Home's File group; home.ts adds the Font, Paragraph and Styles groups after it. (New Window is in
-   *  the app's File menu, Settings at the right of the tab row.) */
+  /** Home's File group, kept small; home.ts adds the Font, Paragraph and Styles groups after it. (New
+   *  Window is in the app's File menu, Settings at the right of the tab row, Send to Coworker on Review.) */
   private buildHome(): void {
     const el = this.root.querySelector<HTMLElement>('[data-pane=home]')!
     el.innerHTML = `
       <div class="rb-group">
         ${stack(row('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template'), row('data-menu="recent"', ICON.recent, 'Open Recent', 'Open a folder, one you opened recently, or the example paper', true))}
-        ${btn('data-run="save"', ICON.save, 'Save', 'Save the current file (Ctrl/Cmd+S)')}
-      </div><div class="rb-sep"></div>
-      <div class="rb-group">
+        ${btn('data-run="save"', ICON.save, 'Save', `Save the current file (${shortcut('Mod+S')})`)}
         ${stack(row('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project'), row('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal'))}
-        ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
       </div>`
     this.wire(el, { recent: (x, y, b) => this.host.recentMenu(x, y, b) })
   }
@@ -259,12 +303,12 @@ export class Ribbon {
       </div><div class="rb-sep"></div>
       <div class="rb-group">
         ${btn('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the Changes panel: suggested changes from coworkers and AI reviewers, and how they show in the text (Markup)')}
-        ${btn('data-menu="accept"', ICON.accept, 'Accept', 'Accept this change (Ctrl/Cmd+Alt+Return), all changes, or all from one person', true)}
-        ${btn('data-menu="reject"', ICON.reject, 'Reject', 'Reject this change (Ctrl/Cmd+Alt+Backspace), all changes, or all from one person', true)}
+        ${btn('data-menu="accept"', ICON.accept, 'Accept', `Accept this change (${shortcut('Mod+Alt+Return')}), all changes, or all from one person`, true)}
+        ${btn('data-menu="reject"', ICON.reject, 'Reject', `Reject this change (${shortcut('Mod+Alt+Backspace')}), all changes, or all from one person`, true)}
         ${stack(mini('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change'), mini('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="add-comment"', ICON.comment, 'Add Comment', 'Comment on the selected text (Ctrl/Cmd+Shift+M)')}
+        ${btn('data-run="add-comment"', ICON.comment, 'Add Comment', `Comment on the selected text (${shortcut('Mod+Shift+M')})`)}
         ${btn('data-run="toggle-comments"', ICON.comments, 'Comments', 'Show or hide the Comments panel')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">

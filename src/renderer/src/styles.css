@@ -450,10 +450,10 @@ body.ribbon-collapsed .rb-body { display: none; }
 .rb-group { display: flex; align-items: center; gap: 3px; flex: none; }
 .rb-sep { width: 1px; height: 32px; background: var(--border); margin: 0 5px; flex: none; }
 
-/* One tile family for every tab: 44px tall, 6px radius, outlined on the paper surface, one hover.
+/* One tile family for every tab: 46px tall, 6px radius, outlined on the paper surface, one hover.
    Each tile is as wide as its content needs (icon over a one-line label, or a thumbnail beside one),
    with little padding; single-mark tools (x², x₂, B, I, lists) are small squares stacked in pairs. */
-.rb-tile { position: relative; flex: none; height: 44px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: var(--type-label); line-height: var(--lh-label); }
+.rb-tile { position: relative; flex: none; height: 46px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: var(--type-label); line-height: var(--lh-label); }
 .rb-tile:hover { background: var(--panel); border-color: color-mix(in srgb, var(--text) 22%, var(--border)); }
 .rb-tile:active { background: var(--panelAlt); }
 .rb-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -478,12 +478,12 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
 .rb-btn.on > svg, .rb-btn[aria-pressed='true'] > svg { color: var(--text); }
 /* Mini tools (Home: bold, italic, superscript, subscript, lists, alignment; Review's arrows): 26×21
    squares, two rows to a tile's height. */
-.rb-stack { display: grid; grid-template-rows: 21px 21px; row-gap: 2px; flex: none; }
-.rb-btn.rb-mini { width: 26px; min-width: 0; height: 21px; padding: 0; border-radius: 5px; grid-template-rows: 1fr; }
+.rb-stack { display: grid; grid-template-rows: 22px 22px; row-gap: 2px; flex: none; }
+.rb-btn.rb-mini { width: 26px; min-width: 0; height: 22px; padding: 0; border-radius: 5px; grid-template-rows: 1fr; }
 .rb-btn.rb-mini > svg { width: 16px; height: 16px; }
-/* Small tiles (Home's file and Word pairs and its styles, Review's pairs): a 16px icon beside a one-line label, 21px tall,
+/* Small tiles (Home's file and Word pairs, Promote/Demote, Review's pairs): a 16px icon beside a one-line label, 22px tall,
    two to a column like the mini tools. Both in a column take the wider one's width, so a pair reads as one block. */
-.rb-btn.rb-row { height: 21px; min-width: 0; width: 100%; padding: 0 8px 0 5px; border-radius: 5px; display: flex; align-items: center; gap: 5px; text-align: left; }
+.rb-btn.rb-row { height: 22px; min-width: 0; width: 100%; padding: 0 8px 0 5px; border-radius: 5px; display: flex; align-items: center; gap: 5px; text-align: left; }
 .rb-btn.rb-row > svg { width: 16px; height: 16px; flex: none; }
 .rb-btn.rb-row:has(> .rb-caret) { padding: 0 5px; }
 .rb-btn.rb-row > .rb-caret { position: static; margin-left: auto; padding-left: 4px; }
@@ -497,13 +497,13 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
 /* One line; the full explanation is its tooltip (and Edit Setup's). Hidden below 1280px rather than cut. */
 .ds-note { flex: 0 1 auto; min-width: 0; margin-left: 8px; font-size: var(--type-label); color: var(--ui-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Home (home.ts): Word's Font, Paragraph and Styles groups. Two rows of 21px controls make one
+/* Home (home.ts): Word's Font, Paragraph and Styles groups. Two rows of 22px controls make one
    tile's height, like the stacked pairs elsewhere. The font and size boxes are small tiles with the
    current value and a caret; the color button is split (apply the last color | choose one). */
 .hm-tools { display: flex; align-items: center; gap: 2px; flex: none; }
-.hm-rows { display: grid; grid-template-rows: 21px 21px; row-gap: 2px; }
+.hm-rows { display: grid; grid-template-rows: 22px 22px; row-gap: 2px; }
 .hm-row { display: flex; align-items: center; gap: 2px; }
-.rb-tile.hm-box { height: 21px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; padding: 0 5px 0 7px; text-align: left; }
+.rb-tile.hm-box { height: 22px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; padding: 0 5px 0 7px; text-align: left; }
 .hm-box > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rb-tile.hm-box > .rb-caret { position: static; }
 .hm-fontbox { width: 132px; }
@@ -512,17 +512,28 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
 .rb-btn.rb-mini.hm-color { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .rb-btn.hm-color > svg { margin-top: -4px; }
 .hm-bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 1px; }
-.rb-tile.hm-split-caret { width: 14px; height: 21px; padding: 0; border-left: 0; border-radius: 0 5px 5px 0; display: inline-flex; align-items: center; justify-content: center; }
+.rb-tile.hm-split-caret { width: 20px; height: 22px; padding: 0; border-left: 0; border-radius: 0 5px 5px 0; display: inline-flex; align-items: center; justify-content: center; }
 .rb-tile.hm-split-caret > .rb-caret { position: static; }
 .rb-tile.hm-split-caret[aria-expanded='true'] { background: var(--on-fill); }
-.hm-styles { gap: 3px; }
-.rb-btn.rb-row.hm-style { padding: 0 9px; }
-.hm-style > span { font-family: 'Latin Modern Roman', 'CMU Serif', Georgia, serif; font-size: 12px; }
-.hm-style-title > span { font-size: 14px; }
-.hm-style-chapter > span { font-size: 13px; font-weight: 700; }
-.hm-style-section > span { font-size: 12.5px; font-weight: 700; }
-.hm-style-subsection > span, .hm-style-subsubsection > span, .hm-style-paragraph > span { font-weight: 700; }
-.hm-style-subsubsection > span, .hm-style-paragraph > span { font-size: 11.5px; }
+/* Styles: one box naming the line's style (its icon tells the level when the name is hidden), and
+   Promote/Demote under it. The box's list draws each name in its heading's serif size and weight. */
+.hm-stylebox { width: 164px; }
+.hm-box > .hm-style-icon { display: inline-flex; flex: none; }
+.hm-style-icon > svg, .hm-style-item > svg { width: 16px; height: 16px; flex: none; color: var(--ui-icon); }
+.hm-styles .hm-row > .rb-row { width: 81px; }
+.hm-style-item { align-items: center; }
+.hm-style-item > span { flex: 1; font-family: 'Latin Modern Roman', 'CMU Serif', Georgia, serif; font-size: 13px; }
+.hm-style-item > small { font-variant-numeric: tabular-nums; }
+.hm-style-title > span { font-size: 16px; }
+.hm-style-chapter > span { font-size: 15.5px; font-weight: 700; }
+.hm-style-section > span { font-size: 14.5px; font-weight: 700; }
+.hm-style-subsection > span { font-size: 13.5px; font-weight: 700; }
+.hm-style-subsubsection > span { font-weight: 700; }
+.hm-style-paragraph > span { font-weight: 700; font-size: 12.5px; }
+/* With no .tex file open the formatting tools have nothing to act on: they say so by fading. */
+.hm-tools.hm-off .rb-group { opacity: 0.55; }
+/* The File group is the smallest part of Home: tight rows. */
+#rb-home > .rb-group:first-child .rb-row { padding: 0 7px 0 4px; gap: 4px; }
 .hm-pop { padding: 6px; }
 .hm-hint { padding: 3px 8px 6px; font-size: var(--type-label); color: var(--muted); }
 .hm-choice { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 14px; color: var(--text); }
@@ -530,15 +541,15 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
 .hm-choice:hover { background: var(--panelAlt); }
 .hm-choice.on { background: var(--on-fill-chrome); box-shadow: inset 0 0 0 1px var(--accent); }
 .hm-font-item { display: flex; align-items: center; gap: 2px; }
-.hm-font-item.missing .hm-choice { color: var(--muted); }
+.hm-head { margin: 6px 0 2px; padding: 6px 8px 2px; border-top: 1px solid var(--border); font-size: var(--type-label); font-weight: 600; color: var(--muted); }
 .hm-dl { flex: none; width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--accent); }
 .hm-dl > svg { width: 16px; height: 16px; }
 .hm-dl:hover { background: var(--on-fill-chrome); }
 .hm-size b { min-width: 24px; font-weight: 600; font-size: var(--type-body); font-variant-numeric: tabular-nums; }
 .hm-auto, .hm-pop [data-more] { align-items: center; font-size: var(--type-body); }
 .hm-swatch-auto { width: 14px; height: 14px; flex: none; border-radius: 3px; background: var(--text); }
-.hm-swatches { display: grid; grid-template-columns: repeat(7, 20px); gap: 5px; padding: 6px 8px; }
-.hm-swatch { width: 20px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); background: var(--sw); }
+.hm-swatches { display: grid; grid-template-columns: repeat(6, 22px); gap: 6px; padding: 6px 8px; }
+.hm-swatch { width: 22px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); background: var(--sw); }
 .hm-swatch:hover, .hm-swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .hm-color-input { position: fixed; left: 50%; top: 120px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .hm-cmd { user-select: all; background: var(--panelAlt); padding: 8px 10px; border-radius: 6px; font-family: var(--editor-font); font-size: 12px; white-space: pre-wrap; }
@@ -556,6 +567,14 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
   #rb-insert .rb-btn:not(.rb-mini) { min-width: 36px; padding: 0 9px; grid-template-rows: 1fr; }
   #rb-insert .rb-btn > span { display: none; }
 }
+/* Home's first step down: the File group's small tiles keep only their icons (as at 760px), so the
+   formatting tools, which are used more, keep their names. */
+@media (max-width: 1100px) {
+  #rb-home > .rb-group:first-child .rb-row { width: 26px; padding: 0; justify-content: center; }
+  #rb-home > .rb-group:first-child .rb-row > span { display: none; }
+  #rb-home > .rb-group:first-child .rb-row > .rb-caret { position: absolute; top: 1px; right: 1px; padding: 0; }
+  #rb-home > .rb-group:first-child .rb-row > .rb-caret > svg { width: 6px; height: 6px; }
+}
 @media (max-width: 760px) {
   .rb-btn:not(.rb-mini):not(.rb-row) { min-width: 36px; padding: 0 9px; grid-template-rows: 1fr; }
   .rb-btn > span { display: none; }
@@ -566,6 +585,10 @@ i.rb-caret > svg { width: 8px; height: 8px; stroke-width: 1.35; }
   .rb-group, .ds-gallery { gap: 2px; }
   .rb-sep { margin: 0 3px; }
   .hm-fontbox { width: 96px; }
+  .hm-stylebox { width: 54px; }
+  .hm-stylebox > [data-style-name] { display: none; }
+  .hm-stylebox > .rb-caret { margin-left: auto; }
+  .hm-styles .hm-row > .rb-row { width: 26px; }
 }
 .ins-pop { position: fixed; z-index: 25; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22); padding: 8px 12px 12px; overflow: auto; }
 .ins-pop[data-tool='table'] { width: 230px; }

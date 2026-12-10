@@ -66,20 +66,19 @@ const MATH_FONT: Record<string, string> = { textrm: 'mathrm', textsf: 'mathsf', 
 
 // ---------- Colors ----------
 export const COLORS: { id: string; name: string; hex: string }[] = [
+  // xcolor's own names, the ones that read well on white paper, in two rows: grays and warm, then cool.
   { id: 'black', name: 'Black', hex: '#000000' },
   { id: 'darkgray', name: 'Dark gray', hex: '#404040' },
   { id: 'gray', name: 'Gray', hex: '#808080' },
+  { id: 'brown', name: 'Brown', hex: '#bf8040' },
   { id: 'red', name: 'Red', hex: '#ff0000' },
   { id: 'orange', name: 'Orange', hex: '#ff8000' },
   { id: 'olive', name: 'Olive', hex: '#808000' },
-  { id: 'green', name: 'Green', hex: '#00ff00' },
   { id: 'teal', name: 'Teal', hex: '#008080' },
-  { id: 'cyan', name: 'Cyan', hex: '#00ffff' },
   { id: 'blue', name: 'Blue', hex: '#0000ff' },
   { id: 'violet', name: 'Violet', hex: '#800080' },
   { id: 'purple', name: 'Purple', hex: '#bf0040' },
-  { id: 'magenta', name: 'Magenta', hex: '#ff00ff' },
-  { id: 'brown', name: 'Brown', hex: '#bf8040' }
+  { id: 'magenta', name: 'Magenta', hex: '#ff00ff' }
 ]
 /** A color as the menu or \textcolor takes it: an xcolor name, or a hex code like "1F6FD0". */
 export const colorOpener = (c: string): string => (/^[0-9A-Fa-f]{6}$/.test(c) ? `\\textcolor[HTML]{${c.toUpperCase()}}{` : `\\textcolor{${c}}{`)
@@ -207,6 +206,7 @@ export interface FormatState {
   color: string | null // null: automatic
   align: Align
   style: Style
+  quote: boolean // inside \begin{quote} or {quotation}
 }
 
 export function formatAt(text: string, from: number, to = from): FormatState {
@@ -222,7 +222,8 @@ export function formatAt(text: string, from: number, to = from): FormatState {
     font: font ? (FONTS.find((f) => f.family === font.value || f.id === font.value)?.id ?? font.value) : null,
     color: first('color')?.value ?? null,
     align: alignAt(text, from),
-    style: styleAt(text, from)
+    style: styleAt(text, from),
+    quote: envsAround(text, from).some((e) => QUOTES.test(e.name))
   }
 }
 
@@ -415,9 +416,32 @@ export function setAlign(text: string, from: number, to: number, align: Align): 
   return { changes: [{ from: a, to: a, insert: `\\begin{${env}}\n` }, { from: b, to: b, insert: `\n\\end{${env}}` }] }
 }
 
+// ---------- Block quote ----------
+const QUOTES = /^(quote|quotation)$/
+
+/** Paragraph → Quote: wrap the paragraph(s) in \begin{quote}, or take the quote off when inside one. */
+export function toggleQuote(text: string, from: number, to: number): Edit {
+  const q = envsAround(text, from).find((e) => QUOTES.test(e.name) && e.end >= to)
+  if (q) return { changes: [dropLine(text, q.begin, q.bodyStart), dropLine(text, q.endStart, q.end)] }
+  let a = paragraphStart(text, from)
+  let b = paragraphEnd(text, to)
+  while (a < b && /\s/.test(text[a])) a++
+  while (b > a && /\s/.test(text[b - 1])) b--
+  if (a === b) return { changes: [{ from, to: from, insert: '\\begin{quote}\n\n\\end{quote}' }], anchor: from + 14 }
+  return { changes: [{ from: a, to: a, insert: '\\begin{quote}\n' }, { from: b, to: b, insert: '\n\\end{quote}' }] }
+}
+
 // ---------- Styles (headings) ----------
 const HEADINGS = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'] as const
 const HEADING_RE = /^([ \t]*)\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)\s*(\[[^\]]*\])?\s*\{/
+
+/** Promote (-1) or demote (+1) a heading one level, or null at the end of the range (or not a heading). */
+export function shiftHeading(style: Style, chapters: boolean, by: 1 | -1): Style | null {
+  const levels: Style[] = [...(chapters ? (['chapter'] as const) : []), 'section', 'subsection', 'subsubsection', 'paragraph']
+  const i = levels.indexOf(style)
+  if (i < 0) return null
+  return levels[i + by] ?? null
+}
 
 export function styleAt(text: string, pos: number): Style {
   const ls = text.lastIndexOf('\n', pos - 1) + 1

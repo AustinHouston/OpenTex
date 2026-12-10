@@ -176,15 +176,18 @@ function put(view: EditorView, from: number, to: number, text: string, ownLine =
 }
 
 /** Itemize/enumerate: each selected line becomes an \item (an empty \item if nothing is selected). */
-export function insertList(view: EditorView, env: 'itemize' | 'enumerate'): void {
+export function insertList(view: EditorView, env: 'itemize' | 'enumerate' | 'description'): void {
   const { from, to } = view.state.selection.main
   const lines = view.state.doc
     .sliceString(from, to)
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-  const items = lines.length ? lines.map((l) => `  ${/^\\item\b/.test(l) ? l : `\\item ${l}`}`) : ['  \\item ']
-  items[items.length - 1] += CURSOR
+  const item = env === 'description' ? '\\item[] ' : '\\item '
+  const items = lines.length ? lines.map((l) => `  ${/^\\item\b/.test(l) ? l : item + l}`) : [`  ${item}`]
+  // A description list's terms go in \item[…]: the cursor starts in the first one.
+  if (env === 'description') items[0] = items[0].replace('[]', `[${CURSOR}]`)
+  if (!items.some((l) => l.includes(CURSOR))) items[items.length - 1] += CURSOR
   put(view, from, to, `\\begin{${env}}\n${items.join('\n')}\n\\end{${env}}`, true)
 }
 
@@ -580,9 +583,9 @@ export const ICONS: Record<string, string> = {
   italic: T(10, 15.5, 15, 'I', ' text-anchor="middle" font-style="italic"'),
   bullets: DOT(5.5) + DOT(10) + DOT(14.5) + LINES,
   numbers: N(8, 1) + N(12.6, 2) + N(17.2, 3) + LINES,
-  link: '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c-2.2 2-3.2 4.3-3.2 7s1 5 3.2 7M10 3c2.2 2 3.2 4.3 3.2 7s-1 5-3.2 7"/>',
+  link: '<path d="M8.5 11.5l3-3M7 9.2 5.4 10.8a2.6 2.6 0 0 0 3.7 3.7l1.6-1.6M13 10.8l1.6-1.6a2.6 2.6 0 0 0-3.7-3.7L9.3 7.1"/>',
   contents: '<path d="M3 4.5h8M5.5 8.5h6M5.5 12h5M3 16h7.5"/><path d="M14.5 4.5h2.5M14.5 8.5h2.5M14.5 12h2.5M14.5 16h2.5" stroke-width="2"/>',
-  reference: '<path d="M8.5 11.5l3-3M7 9.2 5.4 10.8a2.6 2.6 0 0 0 3.7 3.7l1.6-1.6M13 10.8l1.6-1.6a2.6 2.6 0 0 0-3.7-3.7L9.3 7.1"/>',
+  reference: '<path d="M5 3.5h6.5l3.5 3.5v9.5H5z"/><path d="M11.5 3.5V7H15"/><path d="M7.5 12.5h3.8M9.8 10.5l2 2-2 2"/>',
   footnote: '<path d="M3.5 5.5h9M3.5 9h9M3.5 12.5h6"/><path d="M14.5 13.5l1.5-1.5v5"/>'
 }
 

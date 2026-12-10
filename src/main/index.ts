@@ -255,11 +255,38 @@ async function buildMenu(): Promise<void> {
       ]
     },
     {
-      label: 'Insert',
+      // The Home tab's tools, with Word's shortcuts where they don't clash with OpenTex's own.
+      label: 'Format',
       submenu: [
         { label: 'Bold', accelerator: 'CmdOrCtrl+B', click: () => send('format', 'bold') },
         { label: 'Italic', accelerator: 'CmdOrCtrl+I', click: () => send('format', 'italic') },
+        { label: 'Superscript', click: () => send('format', 'superscript') },
+        { label: 'Subscript', click: () => send('format', 'subscript') },
         { type: 'separator' },
+        { label: 'Grow Font', accelerator: 'CmdOrCtrl+Shift+.', click: () => send('format', 'grow') },
+        { label: 'Shrink Font', accelerator: 'CmdOrCtrl+Shift+,', click: () => send('format', 'shrink') },
+        { type: 'separator' },
+        { label: 'Normal Text', accelerator: 'CmdOrCtrl+Alt+0', click: () => send('format', 'style:normal') },
+        { label: 'Section (Heading 1)', accelerator: 'CmdOrCtrl+Alt+1', click: () => send('format', 'style:section') },
+        { label: 'Subsection (Heading 2)', accelerator: 'CmdOrCtrl+Alt+2', click: () => send('format', 'style:subsection') },
+        { label: 'Subsubsection (Heading 3)', accelerator: 'CmdOrCtrl+Alt+3', click: () => send('format', 'style:subsubsection') },
+        { label: 'Promote Heading', click: () => send('format', 'promote') },
+        { label: 'Demote Heading', click: () => send('format', 'demote') },
+        { type: 'separator' },
+        { label: 'Align Left', click: () => send('format', 'align:left') },
+        { label: 'Center', click: () => send('format', 'align:center') },
+        { label: 'Align Right', click: () => send('format', 'align:right') },
+        { label: 'Justify', click: () => send('format', 'align:justify') },
+        { type: 'separator' },
+        { label: 'Bulleted List', click: () => send('format', 'bullets') },
+        { label: 'Numbered List', click: () => send('format', 'numbers') },
+        { label: 'Description List', click: () => send('format', 'description') },
+        { label: 'Quote', click: () => send('format', 'quote') }
+      ]
+    },
+    {
+      label: 'Insert',
+      submenu: [
         { label: 'Table…', click: () => send('insert-table') },
         { label: 'Equation', click: () => send('insert', 'equation') },
         { label: 'Inline Math', click: () => send('insert', 'inline-math') },

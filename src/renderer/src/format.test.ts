@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { alignAt, applyChanges, baseSize, formatAt, pointsOf, setAlign, setInline, setStyle, styleAt, titleChanges } from './format'
+import { alignAt, applyChanges, baseSize, formatAt, pointsOf, setAlign, setInline, setStyle, shiftHeading, styleAt, titleChanges, toggleQuote } from './format'
+import { shortcut } from './keys'
 import type { Edit } from './format'
 
 /** Run an edit and show the selection as [ and ]. */
@@ -112,5 +113,27 @@ describe('styles', () => {
     expect(applyChanges(main, titleChanges(main, 'My Paper'))).toBe('\\documentclass{article}\n\\title{My Paper}\n\n\\begin{document}\n\\maketitle\n\nText\n\\end{document}')
     const m2 = '\\title{Old}\n\\begin{document}\n\\maketitle\n\\end{document}'
     expect(applyChanges(m2, titleChanges(m2, 'New'))).toBe('\\title{New}\n\\begin{document}\n\\maketitle\n\\end{document}')
+  })
+})
+
+describe('quote, heading levels and shortcuts', () => {
+  it('wraps the paragraph in a quote, and takes it off again', () => {
+    const on = sel('Before.\n\nSome qu|oted words.\n\nAfter.', toggleQuote)
+    expect(on).toBe('Before.\n\n\\begin{quote}\nSome quoted words.\n\\end{quote}\n\nAfter.')
+    expect(formatAt(on, on.indexOf('quoted')).quote).toBe(true)
+    expect(sel('A\n\n\\begin{quote}\nSome qu|oted words.\n\\end{quote}\n\nB', toggleQuote)).toBe('A\n\nSome quoted words.\n\nB')
+  })
+  it('promotes and demotes a heading one level', () => {
+    expect(shiftHeading('subsection', false, -1)).toBe('section')
+    expect(shiftHeading('section', false, -1)).toBeNull()
+    expect(shiftHeading('section', true, -1)).toBe('chapter')
+    expect(shiftHeading('subsubsection', false, 1)).toBe('paragraph')
+    expect(shiftHeading('normal', false, 1)).toBeNull()
+  })
+  it('writes shortcuts the way each platform does', () => {
+    expect(shortcut('Mod+Alt+1', true)).toBe('⌥⌘1')
+    expect(shortcut('Mod+Shift+M', true)).toBe('⇧⌘M')
+    expect(shortcut('Mod+Alt+Return', true)).toBe('⌥⌘↩')
+    expect(shortcut('Mod+Alt+1', false)).toBe('Ctrl+Alt+1')
   })
 })

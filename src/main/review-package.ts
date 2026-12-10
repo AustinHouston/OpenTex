@@ -28,6 +28,7 @@
 //                 Files they added are saved in .opentex/received/<id>/ (named in the review's summary), never in the paper.
 //   rpkg:choose   () → string | null                           an Open dialog for a returned file (.docx or .opentex)
 //   rpkg:findProject (id) → string | null                      the recent project this copy was sent from (it has .opentex/sent/<id>.json)
+//   rpkg:size     (path) → number                            the file's size in bytes (to warn before emailing a big one)
 //   rpkg:saveCopy (path) → string | null                       a Save dialog (Desktop, else Downloads), then a copy of a file to share
 //                 (a sent .docx or .opentex, or a reply; the same files rword:share takes) there; null: cancelled
 //
@@ -171,6 +172,12 @@ export function registerReviewPackageIpc(need: (e: IpcMainInvokeEvent) => Projec
     const out = extname(r.filePath).toLowerCase() === `.${ext}` ? r.filePath : `${r.filePath}.${ext}`
     if (resolve(out) !== p) await fs.copyFile(p, out)
     return out
+  })
+
+  ipcMain.handle('rpkg:size', async (e, path: unknown) => {
+    const p = allowedPath(need(e), path)
+    if (!p) throw new Error('That file can’t be read from here.')
+    return (await fs.stat(p)).size
   })
 
   ipcMain.handle('rpkg:findProject', async (_e, id: unknown) => {

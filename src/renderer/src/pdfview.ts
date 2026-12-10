@@ -75,7 +75,12 @@ export class PdfView {
     const old = this.task
     this.task = task
     this.doc = doc
-    await this.render()
+    try {
+      await this.render()
+    } catch (e) {
+      // A newer PDF arrived while this one was drawing and closed it: nothing went wrong.
+      if (this.task === task) throw e
+    }
     old?.destroy()
   }
 
@@ -188,6 +193,27 @@ export class PdfView {
     new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }).render().catch(() => {
       /* text selection is optional */
     })
+    this.releaseFarPages()
+  }
+
+  /**
+   * Let go of pages far from view. A drawn page holds a full-size bitmap (several MB each), so a
+   * long thesis scrolled end to end would otherwise keep every page in memory. Released pages keep
+   * their size, and redraw when they come near the viewport again.
+   */
+  private releaseFarPages(): void {
+    const drawn = this.host.querySelectorAll<HTMLDivElement>('.pdf-page[data-drawn]')
+    if (drawn.length <= 12) return
+    const view = this.host.getBoundingClientRect()
+    const reach = view.height * 2 + 400
+    for (const slot of drawn) {
+      const r = slot.getBoundingClientRect()
+      if (r.bottom >= view.top - reach && r.top <= view.bottom + reach) continue
+      const canvas = slot.querySelector('canvas')
+      if (canvas) canvas.width = canvas.height = 0 // frees the bitmap now rather than at garbage collection
+      slot.replaceChildren()
+      delete slot.dataset.drawn
+    }
   }
 
   /** Page and PDF-point coordinates under a screen position. */

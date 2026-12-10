@@ -158,24 +158,33 @@ async function showError(h: WordReviewHost, title: string, error: string, log?: 
 const madeHere = new Map<string, number>()
 
 /** "Ready to send": share the file (share menu, Outlook or its folder) and say what happened and what comes next. */
+const EMAIL_LIMIT = 20 * 1024 * 1024
+
 export async function shareAndTell(h: Pick<WordReviewHost, 'project' | 'modal' | 'status'>, path: string, o: { to: string; file: string; title: string; after: string }): Promise<void> {
-  let how: ShareHow = 'folder'
-  try {
-    how = await rword<ShareHow>('share', path)
-  } catch {
-    await reveal(h, path)
+  let how: ShareHow | 'big' = 'folder'
+  // Email stops at 20 MB (Outlook) or 25 MB (Gmail); a thesis with its figures is often bigger.
+  const size = await rpkg<number>('size', path).catch(() => 0)
+  if (size > EMAIL_LIMIT) how = 'big'
+  else {
+    try {
+      how = await rword<ShareHow>('share', path)
+    } catch {
+      await reveal(h, path)
+    }
   }
   const file = esc(o.file || fileName(path))
   const name = esc(o.to)
   const what =
-    how === 'share'
+    how === 'big'
+      ? `<b>${file}</b> is ${Math.round(size / 1024 / 1024)} MB, too big for most email (Outlook stops at 20 MB, Gmail at 25 MB). Save a copy, put it in OneDrive, Google Drive, Box or your university’s file sharing, and send ${name} the link.`
+      : how === 'share'
       ? `Pick Mail, Outlook or Messages in the menu to send <b>${file}</b> to ${name}. If the menu closed, Show File finds it so you can attach it to an email yourself.`
       : how === 'outlook'
         ? `Outlook opened a new email with <b>${file}</b> attached. Add ${possessive(name)} address and send it.`
         : `The file is in the folder that just opened: attach <b>${file}</b> to an email to ${name}.`
   const done = await h.modal(
     `<div class="modal-body import word-review"><p><b>${esc(o.title)}</b></p><p>${what}</p><p class="hint">${esc(o.after)}</p><p class="hint" data-copied hidden></p></div>
-     <div class="modal-actions"><button data-copy title="Save the file somewhere easy to find, such as the Desktop, to attach it yourself">Save a Copy…</button>${how === 'folder' ? '' : '<button data-value="show">Show File</button>'}<button class="primary" data-value="ok">Done</button></div>`,
+     <div class="modal-actions"><button data-copy title="Save the file somewhere easy to find, such as the Desktop, to attach it yourself">Save a Copy…</button>${how === 'folder' || how === 'big' ? '' : '<button data-value="show">Show File</button>'}<button class="primary" data-value="ok">Done</button></div>`,
     (d) => {
       // The file itself is in the paper's hidden .opentex folder; a copy can go anywhere (the dialog stays open).
       const btn = d.querySelector<HTMLButtonElement>('[data-copy]')!

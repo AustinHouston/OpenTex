@@ -63,6 +63,15 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', 
 const btn = (attrs: string, icon: string, label: string, title: string, caret = false): string =>
   `<button class="rb-tile rb-btn" ${attrs} title="${esc(title)}"${caret ? ' aria-haspopup="menu" aria-expanded="false"' : ''}>${icon}<span>${esc(label)}</span>${caret ? '<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i>' : ''}</button>`
 
+/** A small tile: icon beside a one-line label, 21px tall. Two make a .rb-stack, one tile tall, for
+ *  actions that come in pairs or matter less than their neighbours. */
+const row = (attrs: string, icon: string, label: string, title: string, caret = false): string =>
+  `<button class="rb-tile rb-btn rb-row" ${attrs} title="${esc(title)}"${caret ? ' aria-haspopup="menu" aria-expanded="false"' : ''}>${icon}<span>${esc(label)}</span>${caret ? '<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i>' : ''}</button>`
+/** A single-mark tool (an arrow): a 26×21 square named only by its tooltip, like Insert's B and I. */
+const mini = (attrs: string, icon: string, label: string, title: string): string =>
+  `<button class="rb-tile rb-btn rb-mini" ${attrs} title="${esc(`${label}: ${title}`)}" aria-label="${esc(label)}">${icon}</button>`
+const stack = (...tiles: string[]): string => `<div class="rb-stack">${tiles.join('')}</div>`
+
 const ISSUES_URL = 'https://github.com/AustinHouston/OpenTex/issues'
 const PLUGIN_HELP_URL = 'https://github.com/AustinHouston/OpenTex#plugins'
 
@@ -206,19 +215,15 @@ export class Ribbon {
     el.innerHTML = `
       <div class="rb-group">
         ${btn('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template')}
-        ${btn('data-run="new-window"', ICON.window, 'New Window', 'Work on another folder at the same time')}
         ${btn('data-menu="recent"', ICON.recent, 'Open Recent', 'Open a folder, one you opened recently, or the example paper', true)}
-      </div><div class="rb-sep"></div>
-      <div class="rb-group">
         ${btn('data-run="save"', ICON.save, 'Save', 'Save the current file (Ctrl/Cmd+S)')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project')}
-        ${btn('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal')}
+        ${stack(row('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project'), row('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal'))}
         ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="settings"', ICON.settings, 'Settings', 'Themes, editor, compiling and plugins (Ctrl/Cmd+,)')}
+        ${stack(row('data-run="new-window"', ICON.window, 'New Window', 'Work on another folder at the same time'), row('data-run="settings"', ICON.settings, 'Settings', 'Themes, editor, compiling and plugins (Ctrl/Cmd+,)'))}
       </div>`
     this.wire(el, { recent: (x, y, b) => this.host.recentMenu(x, y, b) })
   }
@@ -253,26 +258,20 @@ export class Ribbon {
       <div class="rb-group">
         ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
         ${btn('data-run="send-back"', ICON.send, 'Send Back', 'This is a review copy of someone else’s paper: send your changes and comments back to them')}
-        ${btn('data-run="open-returned"', ICON.returned, 'Open Returned File', 'Bring in a Word file or OpenTex file a coworker sent back (you can also drag it onto the window)')}
-        ${btn('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the suggested changes from coworkers and AI reviewers')}
+        ${stack(row('data-run="open-returned"', ICON.returned, 'Open Returned File', 'Bring in a Word file or OpenTex file a coworker sent back (you can also drag it onto the window)'), row('data-run="export-review"', ICON.review, 'Review PDF', 'Save a PDF with the comments in the margin and the changes marked, for co-authors'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-menu="markup"', ICON.markup, 'Markup', 'How suggested changes show in the editor: all markup, change bars only, none, or a preview with them applied', true)}
+        ${stack(row('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the suggested changes from coworkers and AI reviewers'), row('data-menu="markup"', ICON.markup, 'Markup', 'How suggested changes show in the editor: all markup, change bars only, none, or a preview with them applied', true))}
         ${btn('data-menu="accept"', ICON.accept, 'Accept', 'Accept this change (Ctrl/Cmd+Alt+Return), all changes, or all from one person', true)}
         ${btn('data-menu="reject"', ICON.reject, 'Reject', 'Reject this change (Ctrl/Cmd+Alt+Backspace), all changes, or all from one person', true)}
-        ${btn('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change')}
-        ${btn('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change')}
+        ${stack(mini('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change'), mini('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
         ${btn('data-run="add-comment"', ICON.comment, 'Add Comment', 'Comment on the selected text (Ctrl/Cmd+Shift+M)')}
         ${btn('data-run="toggle-comments"', ICON.comments, 'Comments', 'Show or hide the Comments panel')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="export-review"', ICON.review, 'Review PDF', 'Save a PDF with the comments in the margin and the changes marked, for co-authors')}
-      </div><div class="rb-sep"></div>
-      <div class="rb-group">
-        ${btn('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project')}
-        ${btn('data-run="changes-since"', ICON.changes, 'Changes Since…', 'Everything that changed in the project since a day or version you choose')}
+        ${stack(row('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project'), row('data-run="changes-since"', ICON.changes, 'Changes Since…', 'Everything that changed in the project since a day or version you choose'))}
       </div>`
     this.wire(el, {
       markup: (x, y, b) => this.host.reviewMenu('markup', x, y, b),

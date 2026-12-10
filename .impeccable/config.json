@@ -11,6 +11,11 @@
         ],
         "createdAt": "2026-12-07T20:51:15.650Z",
         "reason": "Claude: DESIGN.md's comment-card spec gives comment cards a 3px left bar, and the approved plan has suggestion cards follow that spec with the author's colour"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "latin modern roman",
+        "createdAt": "2026-12-10T16:27:10.127Z"
       }
     ]
   }

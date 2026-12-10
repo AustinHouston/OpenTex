@@ -619,14 +619,17 @@ export async function readReply(input: ReplyInput): Promise<ReplyResult> {
       const mine = mineNow.find((m) => m.id === t.id)
       const old = [...(asSent.find((m) => m.id === t.id)?.replies ?? []), ...(mine?.replies ?? [])]
       const fresh = replies.filter((r) => !old.some((o) => sameReply(o, r)))
-      if (!fresh.length) continue
+      const resolvedNow = !!t.resolved && !!mine && !mine.resolved
+      if (!fresh.length && !resolvedNow) continue
       if (mine) {
-        comments.push({ file: mine.file, quote: mine.quote, prefix: mine.prefix, suffix: mine.suffix, pos: mine.pos, author: fresh[0].author || who, date: fresh[0].date, text: fresh[0].text, replies: fresh, thread: t.id })
+        const first = fresh[0]
+        comments.push({ file: mine.file, quote: mine.quote, prefix: mine.prefix, suffix: mine.suffix, pos: mine.pos, author: first?.author || who, date: first?.date ?? date, text: first?.text ?? '', replies: fresh, thread: t.id, ...(resolvedNow ? { resolved: true } : {}) })
         continue
       }
       // You deleted it since: it comes back whole, with their replies.
-    } else if (t.resolved) continue // they resolved their own comment
-    comments.push({ file: t.file, ...placeComment(t), author: t.author || who, date: t.date || date, text: t.text, ...(replies.length ? { replies } : {}) })
+    }
+    // A comment they made and resolved still comes back, resolved, so the discussion isn't lost.
+    comments.push({ file: t.file, ...placeComment(t), author: t.author || who, date: t.date || date, text: t.text, ...(replies.length ? { replies } : {}), ...(t.resolved ? { resolved: true } : {}) })
   }
 
   // The review, with a short report of what came back.

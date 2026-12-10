@@ -223,6 +223,25 @@ describe('OpenTex review copies', () => {
     expect(same.ok && same.item.suggestions).toEqual([])
   })
 
+  it('brings back comments they resolved', async () => {
+    const root = owner()
+    const sent = await makeReview(root, { to: 'Sam', mainFile: 'main.tex', comments: true, from: 'Austin', app: 'test' })
+    const opened = await unpackReview(new Uint8Array(readFileSync(sent.path)), mkdtempSync(join(tmpdir(), 'otpkg-res-')))
+    const store = JSON.parse(read(join(opened.root, 'comments.opentex.json')))
+    // Sam resolves your comment, and makes and resolves one of his own.
+    store.threads[0].resolved = true
+    const pos = INTRO.indexOf('The cat sat')
+    store.threads.push({ id: 'c7', file: 'sections/intro.tex', quote: 'The cat sat', prefix: INTRO.slice(Math.max(0, pos - 40), pos), suffix: INTRO.slice(pos + 11, pos + 51), pos, author: 'Sam', date: '2026-12-02', text: 'Typo here?', replies: [{ author: 'Sam', date: '2026-12-02', text: 'No, fine.' }], resolved: true })
+    writeFileSync(join(opened.root, 'comments.opentex.json'), JSON.stringify(store))
+    const reply = await makeReply(opened.root, { from: 'Sam', app: 'test' })
+    const r = await readReply({ root, data: new Uint8Array(readFileSync(reply.path)), sent: sent.record.id, current: {}, fileName: 'reply.opentex' })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const comments = parseInbox(JSON.stringify(r.item))!.comments!
+    expect(comments.find((c) => c.thread === 'c1')).toMatchObject({ resolved: true, text: '' })
+    expect(comments.find((c) => !c.thread)).toMatchObject({ text: 'Typo here?', resolved: true, replies: [{ text: 'No, fine.' }] })
+  })
+
   it('marks a rewritten phrase or number as one change', () => {
     const changes = (a: string, b: string): [string, string][] => phraseHunks(hunks(a, b), a, b).map((h) => [a.slice(h.aFrom, h.aTo), b.slice(h.bFrom, h.bTo)])
     expect(changes('We see that thinner films drift more.\n', 'We see that the thinner film drifts more.\n')).toEqual([['thinner films drift', 'the thinner film drifts']])

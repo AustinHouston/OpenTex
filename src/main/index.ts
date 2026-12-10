@@ -1,5 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, IpcMainEvent, IpcMainInvokeEvent, Menu, MenuItemConstructorOptions, shell } from 'electron'
+import { execFile } from 'child_process'
 import { existsSync, promises as fs } from 'fs'
+import { userInfo } from 'os'
 import { basename, dirname, join } from 'path'
 import { Engine, ProjectConfig, Settings } from '../shared/types'
 import { Project } from './project'
@@ -448,6 +450,8 @@ function registerIpc(): void {
   })
   ipcMain.handle('edit:command', (e, cmd: 'cut' | 'copy' | 'paste' | 'selectAll') => e.sender[cmd]())
   ipcMain.handle('spell:add', (e, word: string) => e.sender.session.addWordToSpellCheckerDictionary(word))
+  // The account's full name, to suggest for comments ("Jane Smith", not the login "jsmith"). Empty if unknown.
+  ipcMain.handle('user:fullName', () => fullName())
 
   // ---------- Importing ----------
   ipcMain.handle('word:choose', async (e) => {
@@ -576,3 +580,13 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
+
+/** The user's full name from the system account, or '' (macOS: id -F; Linux: the passwd comment field). */
+function fullName(): Promise<string> {
+  const user = userInfo().username
+  const run = (cmd: string, args: string[]): Promise<string> =>
+    new Promise((resolve) => execFile(cmd, args, { timeout: 2000 }, (err, out) => resolve(err ? '' : String(out))))
+  if (process.platform === 'darwin') return run('id', ['-F']).then((s) => s.trim())
+  if (process.platform === 'linux') return run('getent', ['passwd', user]).then((s) => (s.split(':')[4] ?? '').split(',')[0].trim())
+  return Promise.resolve('')
+}

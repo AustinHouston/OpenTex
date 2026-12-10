@@ -101,6 +101,8 @@ export interface IncomingComment extends Anchor {
   replies?: Reply[]
   /** Replies to one of your own comments rather than a new comment: the id of your thread, whose replies these add to (text is then the first new reply). */
   thread?: string
+  /** They resolved it: a new comment arrives resolved, and a thread of yours is marked resolved. */
+  resolved?: boolean
 }
 
 /** What the MCP server drops into .opentex/inbox/, and what a returned Word file turns into. */
@@ -286,8 +288,10 @@ function cleanComment(v: unknown): IncomingComment | null {
   const c = v as Record<string, unknown>
   const file = str(c.file, 1000)
   const text = str(c.text, 20_000)
-  if (!file || !text || /(^|\/)\.\.(\/|$)/.test(file) || file.startsWith('/')) return null
-  return { file, quote: str(c.quote), prefix: str(c.prefix, 200), suffix: str(c.suffix, 200), pos: num(c.pos), author: str(c.author, 200), date: str(c.date, 40), text, ...(cleanReplies(c.replies)?.length ? { replies: cleanReplies(c.replies) } : {}), ...(opt(c.thread, 80) ? { thread: opt(c.thread, 80) } : {}) }
+  const resolved = c.resolved === true
+  // A thread of yours they only resolved carries no text of its own.
+  if (!file || (!text && !(resolved && opt(c.thread, 80))) || /(^|\/)\.\.(\/|$)/.test(file) || file.startsWith('/')) return null
+  return { file, quote: str(c.quote), prefix: str(c.prefix, 200), suffix: str(c.suffix, 200), pos: num(c.pos), author: str(c.author, 200), date: str(c.date, 40), text, ...(cleanReplies(c.replies)?.length ? { replies: cleanReplies(c.replies) } : {}), ...(opt(c.thread, 80) ? { thread: opt(c.thread, 80) } : {}), ...(resolved ? { resolved } : {}) }
 }
 
 /** Read changes.opentex.json. Null means it is there but can't be read (never write over it then). */

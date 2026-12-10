@@ -1719,7 +1719,8 @@ function focusCard(id: string): void {
 
 async function authorName(): Promise<string | null> {
   if (settings.authorName) return settings.authorName
-  const name = await promptText('Your name, shown on comments you write:', '')
+  const guess = await api.fullName().catch(() => '')
+  const name = await promptText('Your name, shown on comments you write:', guess)
   if (name) await updateSettings({ authorName: name })
   return name
 }
@@ -1884,12 +1885,17 @@ async function addIncomingComments(list: IncomingComment[]): Promise<number> {
         thread.replies.push({ author: r.author, date: r.date || today(), text: r.text })
         added++
       }
+      if (c.resolved && !thread.resolved) {
+        thread.resolved = true
+        added++
+      }
       continue
     }
+    if (!c.text.trim()) continue
     const k = key(c.file, c.quote, c.text)
     if (have.has(k)) continue
     have.add(k)
-    store.push({ id: newId(), file: c.file, quote: c.quote, prefix: c.prefix, suffix: c.suffix, pos: c.pos, author: c.author, date: c.date || today(), text: c.text, replies: c.replies ?? [], resolved: false })
+    store.push({ id: newId(), file: c.file, quote: c.quote, prefix: c.prefix, suffix: c.suffix, pos: c.pos, author: c.author, date: c.date || today(), text: c.text, replies: c.replies ?? [], resolved: !!c.resolved })
     added++
   }
   if (!added) return 0

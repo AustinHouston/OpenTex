@@ -45,6 +45,7 @@ const api = {
   chooseWord: () => ipcRenderer.invoke('word:choose'),
   chooseFolder: (title: string, defaultPath?: string) => ipcRenderer.invoke('folder:choose', title, defaultPath),
   findPandoc: () => ipcRenderer.invoke('pandoc:find'),
+  fullName: (): Promise<string> => ipcRenderer.invoke('user:fullName'),
   installPandoc: () => ipcRenderer.invoke('pandoc:install'),
   importWord: (docx: string, parent: string, keepComments: boolean) => ipcRenderer.invoke('word:import', docx, parent, keepComments),
   chooseRefs: () => ipcRenderer.invoke('refs:choose'),

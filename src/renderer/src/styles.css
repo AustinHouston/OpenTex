@@ -68,6 +68,11 @@ input[type='text'], input[type='number'] { background: var(--bg); border: 1px so
 /* Icon buttons: quiet ink at rest, text ink and a neutral fill on hover; a toggle that is on gets the
    accent tint and ring, so on always reads louder than hover. */
 .toolbar button.icon { color: var(--ui-icon); }
+/* Focus and Panels name themselves: an icon alone wasn't recognisable on first use. */
+.toolbar button.icon:has(.tb-label) { gap: 5px; padding: 0 9px 0 7px; }
+.toolbar .tb-label { font-size: var(--type-small); color: var(--ui-label); white-space: nowrap; }
+.toolbar button.icon:hover .tb-label, .toolbar button.icon.on .tb-label { color: var(--text); }
+@media (max-width: 880px) { .toolbar .tb-label { display: none; } .toolbar button.icon:has(.tb-label) { padding: 4px 6px; } }
 .toolbar button.icon:hover { color: var(--text); background: var(--panelAlt); }
 .toolbar button.icon.on { color: var(--text); background: var(--on-fill-chrome); box-shadow: inset 0 0 0 1px var(--accent); }
 .toolbar button.icon.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }

@@ -17,6 +17,7 @@ import { PluginPanels } from './panels'
 import { buildInsertBar, insertAtCursor, insertNumberedEquation } from './insert'
 import { buildHome } from './home'
 import { PdfFind } from './pdffind'
+import { shortcut } from './keys'
 import type { Home } from './home'
 import { labelsIn } from './tables'
 import { installPaste } from './paste'
@@ -3162,6 +3163,9 @@ function wire(): void {
     filesMissing: (files) => api.filesMissing(files),
     installFonts: (pkgs, files, name) => installFonts(pkgs, files, name)
   })
+  // The toolbar's view buttons say what they do (their shortcuts the platform's way).
+  $('btn-focus').title = `Focus mode: hide everything but the text you’re writing (${shortcut('Mod+Shift+D')}; Esc to leave)`
+  $('btn-panels').title = 'Show a hidden panel (Project, Files, PDF, Comments, Outline…), or save or reset the layout'
   $('btn-panels').onclick = (e) => {
     e.stopPropagation()
     if ($('btn-panels').getAttribute('aria-expanded') === 'true') return closeContextMenu()

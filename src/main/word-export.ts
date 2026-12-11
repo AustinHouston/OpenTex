@@ -21,6 +21,7 @@ import {
   CITE_RE,
   citedKeys,
   finishDocx,
+  group,
   labelWidth,
   listLabel,
   longDate,
@@ -458,7 +459,24 @@ async function latexOutput(root: string, main: string): Promise<{ aux: string; b
     }
     return out + t.slice(last)
   }
-  return { aux: await read(join(dir, `${best.base}.aux`), 0), bbl: await fs.readFile(join(dir, `${best.base}.bbl`), 'utf8').catch(() => null) }
+  // xr / xr-hyper: \externaldocument[prefix]{file} gives \ref{prefix<label>} the other document's numbers (a
+  // supplement's "Figure S3"). LaTeX reads them from file.aux at each compile; so does the export, with the prefix.
+  let external = ''
+  const mainTex = (await fs.readFile(main, 'utf8').catch(() => '')).replace(/(^|[^\\])%.*$/gm, '$1')
+  for (const m of mainTex.matchAll(/\\externaldocument\s*(?:\[([^\]]*)\])?\s*\{([^}]+)\}/g)) {
+    const prefix = (m[1] ?? '').trim()
+    const name = m[2].trim().replace(/\.(tex|aux)$/i, '')
+    const other = await read(resolve(mainDir, `${name}.aux`), 1)
+    for (const l of other.matchAll(/\\newlabel\s*(?=\{)/g)) {
+      const label = group(other, l.index! + l[0].length)
+      const value = label && group(other, label.end)
+      if (value) external += `\\newlabel{${prefix}${label.body}}{${value.body}}\n`
+    }
+  }
+  return {
+    aux: (await read(join(dir, `${best.base}.aux`), 0)) + external,
+    bbl: await fs.readFile(join(dir, `${best.base}.bbl`), 'utf8').catch(() => null)
+  }
 }
 
 const FILTER = String.raw`

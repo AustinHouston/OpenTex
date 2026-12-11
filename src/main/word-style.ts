@@ -336,7 +336,7 @@ export function readDesign(preamble: string, body = ''): PaperDesign {
   // Links: black unless colorlinks.
   const hyper = packageOptions(pre, 'hyperref', 'hypersetup')
   const colorlinks = (hyper.get('colorlinks') ?? 'false') !== 'false' && !hyper.has('hidelinks')
-  const linkColor = colorlinks ? colorHex(hyper.get('linkcolor') ?? 'red', definedColors(pre)) : null
+  const linkColor = colorlinks ? colorHex(hyper.get('linkcolor') ?? hyper.get('allcolors') ?? 'red', definedColors(pre)) : null
 
   const styleMatch = /\\pagestyle\s*\{(\w+)\}/.exec(both)
   const pageNumbers = styleMatch ? styleMatch[1] !== 'empty' : !(kind === 'ieee' && opts.includes('conference'))

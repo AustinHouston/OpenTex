@@ -198,6 +198,34 @@ describe.skipIf(!pandoc)('the Word file (runs Pandoc)', () => {
     expect(doc).toContain('<w:commentRangeStart')
   }, 60_000)
 
+  it("numbers a supplement's references from its .aux (xr's \\externaldocument)", async () => {
+    const root = mkdtempSync(join(tmpdir(), 'opentex-xr-'))
+    writeFileSync(join(root, 'main.tex'), String.raw`\documentclass{article}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\externaldocument[S-]{si}
+\begin{document}
+\section{Intro}\label{sec:intro}
+See Supporting Information Section~\ref{S-sec:speed} and Section~\ref{sec:intro}.
+\end{document}
+`)
+    writeFileSync(join(root, 'main.aux'), String.raw`\relax
+\@writefile{toc}{\contentsline {section}{\numberline {1}Intro}{1}{section.1}\protected@file@percent }
+\newlabel{sec:intro}{{1}{1}{Intro}{section.1}{}}
+\gdef \@abspage@last{1}
+`)
+    writeFileSync(join(root, 'si.aux'), String.raw`\relax
+\@writefile{toc}{\contentsline {section}{\numberline {S19}Methods built for speed}{23}{section.19}\protected@file@percent }
+\newlabel{sec:speed}{{S19}{23}{Methods built for speed}{section.19}{}}
+`)
+    const out = join(root, 'xr.docx')
+    const r = await exportWord(new Project(root), 'main.tex', out, [], () => {})
+    if (!r.ok) throw new Error(`${r.error}\n${r.log ?? ''}`)
+    const doc = text(readDocx(readFileSync(out)), 'word/document.xml')!
+    expect(doc).toContain('S19')
+    expect(doc).not.toContain('S-sec:speed')
+  }, 60_000)
+
   it('works on the example paper', async () => {
     const root = join(process.cwd(), 'templates', 'example-paper')
     if (!existsSync(root)) return

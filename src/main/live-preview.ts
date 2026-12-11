@@ -39,6 +39,9 @@ interface Shadow {
   lastPdf: string | null
 }
 const shadows = new Map<string, Shadow>()
+
+/** The private build folder of a project's main-file folder (where the live preview's .aux and .bbl are). */
+export const liveBuildDir = (root: string, cwd: string): string => join(tmpdir(), 'OpenTex-live', hash(root + '\0' + cwd).slice(0, 16))
 const lastShadowOf = new Map<string, Shadow>() // project root -> folder of the last good build
 
 let current: { root: string; proc: ChildProcess } | null = null
@@ -181,7 +184,7 @@ async function build(project: Project, req: LiveRequest): Promise<LiveResult> {
   const cwd = dirname(mainAbs)
   const name = basename(mainAbs)
   const stem = name.replace(/\.tex$/i, '')
-  const dir = join(tmpdir(), 'OpenTex-live', hash(root + '\0' + cwd).slice(0, 16))
+  const dir = liveBuildDir(root, cwd)
   let sh = shadows.get(dir)
   if (!sh) {
     sh = { dir, root, cwd, written: new Map(), seededAt: 0, citeSig: '', scannedAt: 0, images: new Map(), lastPdf: null }

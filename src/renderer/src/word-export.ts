@@ -83,7 +83,7 @@ export async function exportToWord(host: ExportHost): Promise<void> {
     `<div class="modal-body import word-export"><p><b>Export to Word</b></p>
      <p>OpenTex makes one Word file from <code data-main></code> and everything it includes, with its figures, equations and tables. Citations and the reference list become ordinary text. Your <code>.tex</code> files aren’t changed.</p>
      <p><label><input type="checkbox" data-comments ${withComments ? 'checked' : 'disabled'} /> <span data-comments-label></span></label></p>
-     <p class="hint">Word can’t do everything LaTeX does, so look over the result, especially tables, figure placement and equation numbers. Journal templates and page layout aren’t carried over.</p></div>
+     <p class="hint">The Word file keeps your paper’s page size, margins, columns, fonts and numbering. Compile first, so section, equation and reference numbers match the PDF. Word can’t do everything LaTeX does, so look over tables and figure placement.</p></div>
      <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Export…</button></div>`,
     (d) => {
       d.querySelector('[data-main]')!.textContent = mainFile

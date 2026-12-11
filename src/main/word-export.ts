@@ -9,8 +9,28 @@ import { findPandoc, pandocVersion, run } from './pandoc'
 import type { Project } from './project'
 import { markSettings, readDocx, sentIdOf, setText, text as docxText, withLineMarkers, writeDocx } from './docx'
 import { lineMark } from '../shared/changes'
-import { detectTex } from './tex'
+import { detectTex, latexmkDirs } from './tex'
 import { loadSettings } from './settings'
+import { liveBuildDir } from './live-preview'
+import {
+  type AuxData,
+  type BibItem,
+  type CiteContext,
+  type PaperDesign,
+  bibliographyTex,
+  CITE_RE,
+  citedKeys,
+  finishDocx,
+  labelWidth,
+  listLabel,
+  longDate,
+  numericCsl,
+  readAux,
+  readBbl,
+  readDesign,
+  referenceDocx,
+  replaceCitations
+} from './word-style'
 
 export interface ExportComment {
   file: string // project-relative path of the .tex file
@@ -376,10 +396,75 @@ function luaComments(comments: ExportComment[]): string {
   return `COMMENTS = {\n${entries.join(',\n')}\n}\n`
 }
 
+/** PAPER: what the filter needs to number things as the PDF does (see word-style.ts). */
+function luaPaper(d: PaperDesign, aux: AuxData | null, bib: { key: string; label: string }[]): string {
+  const off = d.hasChapters ? 1 : 0
+  const eqLevel = d.eqWithin === 'chapter' ? (d.hasChapters ? 1 : null) : d.eqWithin === 'section' ? 1 + off : null
+  const toc = aux
+    ? `{\n${aux.toc.map((e) => `  { level = ${e.depth + off}${e.num !== null ? `, num = ${luaString(e.num)}` : ''}, title = ${luaString(e.title)} }`).join(',\n')}\n}`
+    : 'nil'
+  const labels = aux ? Object.entries(aux.labels).map(([k, v]) => `  [${luaString(k)}] = { num = ${luaString(v.num)}, kind = ${luaString(v.kind)} }`) : []
+  return (
+    `PAPER = {\n  kind = ${luaString(d.kind === 'report' ? 'report' : d.kind)}, chapters = ${d.hasChapters}, secnumdepth = ${d.secnumdepth}, eqLevel = ${eqLevel ?? 'nil'},\n` +
+    `  refname = ${luaString(d.refname)}, abstractname = ${luaString(d.abstractname)},\n` +
+    `  toc = ${toc},\n  labels = {\n${labels.join(',\n')}\n  },\n` +
+    `  bib = { ${bib.map((b) => `{ key = ${luaString(b.key)}, label = ${luaString(b.label)} }`).join(', ')} }\n}\n`
+  )
+}
+
+/** Each match of re outside zones (comments, verbatim, math) replaced. */
+function replaceOutside(text: string, re: RegExp, fn: (m: RegExpExecArray) => string): string {
+  const zones = noGoZones(text)
+  return text.replace(re, (...args) => {
+    const at = args[args.length - 2] as number
+    if (zones.some(([a, b]) => at >= a && at < b)) return args[0] as string
+    return fn(args as unknown as RegExpExecArray)
+  })
+}
+
+/** The newest .aux of the paper (from a compile, or the live preview's last build), with the .aux
+ *  files it \@input's spliced in, and the .bbl next to it. */
+async function latexOutput(root: string, main: string): Promise<{ aux: string; bbl: string | null } | null> {
+  const mainDir = dirname(main)
+  const stem = basename(main).replace(/\.tex$/i, '')
+  const dirs: { dir: string; base: string }[] = [
+    { dir: mainDir, base: stem },
+    { dir: liveBuildDir(root, mainDir), base: stem }
+  ]
+  // latexmk may put them in a build folder (.latexmkrc): ask it where.
+  if (['latexmkrc', '.latexmkrc'].some((f) => existsSync(join(mainDir, f)) || existsSync(join(root, f)))) {
+    const settings = await loadSettings()
+    const tex = detectTex(settings.texPath)
+    if (tex.binDir && tex.latexmk) {
+      const d = await latexmkDirs(mainDir, basename(main), tex.binDir, settings.engine).catch(() => null)
+      if (d) dirs.unshift({ dir: resolve(mainDir, d.auxDir), base: d.base })
+    }
+  }
+  let best: { dir: string; base: string; at: number } | null = null
+  for (const d of dirs) {
+    const st = await fs.stat(join(d.dir, `${d.base}.aux`)).catch(() => null)
+    if (st && st.size > 0 && (!best || st.mtimeMs > best.at)) best = { ...d, at: st.mtimeMs }
+  }
+  if (!best) return null
+  const dir = best.dir
+  const read = async (file: string, depth: number): Promise<string> => {
+    const t = await fs.readFile(file, 'utf8').catch(() => '')
+    if (depth > 4) return t
+    let out = ''
+    let last = 0
+    for (const m of t.matchAll(/\\@input\{([^}]+)\}/g)) {
+      out += t.slice(last, m.index) + (await read(resolve(dir, m[1]), depth + 1))
+      last = m.index! + m[0].length
+    }
+    return out + t.slice(last)
+  }
+  return { aux: await read(join(dir, `${best.base}.aux`), 0), bbl: await fs.readFile(join(dir, `${best.base}.bbl`), 'utf8').catch(() => null) }
+}
+
 const FILTER = String.raw`
 -- Written by OpenTex for one export; deleted afterwards.
 -- 1. Comment markers -> Word comment ranges, line markers (Send to Coworker) -> hidden bookmarks.
--- 2. Equation numbers.  3. Tidy up.
+-- 2. Heading, equation and reference numbers; the reference list.  3. Tidy up.  4. Paragraph styles.
 local MARK = 'XQOTX([SEL])(%d+)QX'
 local seenS, seenE = {}, {}
 local partOf = {}
@@ -482,11 +567,106 @@ local markers = {
   RawBlock = function(el) el.text = el.text:gsub(MARK, '') return el end,
 }
 
--- Equation numbers, which Word doesn't add by itself: "(1)" after each numbered equation, and
--- \ref / \eqref to an equation label become that number.
+-- 2. The paper's numbers, as in the PDF (PAPER, written by OpenTex before this filter, says how).
+-- Headings: from LaTeX's own table of contents in the .aux when it matches the headings here,
+-- else counted the way the class counts them. Equations: "(1)" after each numbered one, which Word
+-- doesn't add by itself. References (\ref, \eqref…): the numbers of those labels.
 local NUMBERED = { equation = true, align = true, gather = true, multline = true, eqnarray = true, flalign = true, alignat = true }
 local count = 0
-local labels = {}
+local eqPrefix = nil
+local labels = {} -- equation label -> number, as numbered here
+local secnum = {} -- heading id -> number, as numbered here
+local useAux = false
+
+local function alph(n) local s = '' while n > 0 do local r = (n - 1) % 26 s = string.char(65 + r) .. s n = (n - 1) // 26 end return s end
+local function roman(n)
+  local vals = { {1000,'M'},{900,'CM'},{500,'D'},{400,'CD'},{100,'C'},{90,'XC'},{50,'L'},{40,'XL'},{10,'X'},{9,'IX'},{5,'V'},{4,'IV'},{1,'I'} }
+  local s = '' for _, v in ipairs(vals) do while n >= v[1] do s = s .. v[2] n = n - v[1] end end return s
+end
+
+-- A heading's words, without comment and line marks.
+local function plainText(ils)
+  local clean = pandoc.Inlines(ils):walk({ Span = function(s)
+    if s.classes:includes('comment-start') or s.classes:includes('comment-end') or isLine(s) then return {} end
+  end })
+  return pandoc.utils.stringify(clean)
+end
+local function norm(s)
+  s = s:gsub('\\[%a@]+%*?', ''):gsub('\\.', '')
+  return (s:lower():gsub('[^%l%d]', ''))
+end
+local function similar(a, b)
+  if a == b then return true end
+  local n = math.min(#a, #b, 12)
+  return n > 0 and a:sub(1, n) == b:sub(1, n)
+end
+
+-- Which LaTeX number goes with each heading (false: none), or nil when the .aux doesn't fit.
+local function alignToc(heads)
+  if not PAPER.toc then return nil end
+  local map, j = {}, 1
+  for i, h in ipairs(heads) do
+    if h.level >= 1 and not h.classes:includes('unnumbered') then
+      local title, found = norm(plainText(h.content)), nil
+      for k = j, math.min(#PAPER.toc, j + 8) do
+        local e = PAPER.toc[k]
+        if e.level == h.level and similar(e.title, title) then found = k break end
+        if e.num then break end -- LaTeX numbered a heading that isn't here: the .aux is from another version
+      end
+      if not found then return nil end
+      map[i] = PAPER.toc[found].num or false
+      j = found + 1
+    end
+  end
+  for k = j, #PAPER.toc do if PAPER.toc[k].num then return nil end end
+  return map
+end
+
+local OFF = PAPER.chapters and 1 or 0
+local counters = {}
+local appendix = false
+
+-- The number \ref shows, counted the way the class counts.
+local function computed(level)
+  local c = counters
+  local top = c[1] or 0
+  top = appendix and alph(top) or ((PAPER.kind == 'ieee' or PAPER.kind == 'revtex') and roman(top) or tostring(top))
+  local r = top
+  if PAPER.kind == 'ieee' then
+    if level >= 2 then r = r .. '-' .. alph(c[2] or 0) end
+    if level >= 3 then r = r .. tostring(c[3] or 0) end
+    if level >= 4 then r = r .. alph(c[4] or 0):lower() end
+  else
+    for l = 2, level do r = r .. '.' .. ((PAPER.kind == 'revtex' and l == 2) and alph(c[l] or 0) or tostring(c[l] or 0)) end
+  end
+  return r
+end
+
+-- The number as the heading shows it ("2", "II.", "A.", "1)").
+local function shown(level, ref)
+  local k = PAPER.kind
+  if k == 'ieee' or k == 'revtex' then
+    local close = (k == 'ieee' and level >= 3) and ')' or '.'
+    if level == 1 then return ref .. '.' end
+    if level == 2 then return (ref:match('(%u+)$') or ref) .. '.' end
+    if level == 3 then return (ref:match('(%d+)$') or ref) .. close end
+    return (ref:match('(%l+)$') or ref) .. close
+  elseif k == 'ams' then return ref .. '.' end
+  return ref
+end
+
+local function numberHeader(h, ref)
+  local ils = pandoc.Inlines{}
+  if PAPER.chapters and h.level == 1 then
+    ils:insert(pandoc.Str((appendix and 'Appendix' or 'Chapter') .. '\u{a0}' .. ref))
+    ils:insert(pandoc.LineBreak())
+  else
+    ils:insert(pandoc.Str(shown(h.level, ref)))
+    if PAPER.kind == 'article' or PAPER.kind == 'report' then ils:insert(pandoc.Str('\u{2003}')) else ils:insert(pandoc.Space()) end
+  end
+  ils:extend(h.content)
+  h.content = ils
+end
 
 -- Split at \\ that isn't inside braces or a nested environment.
 local function rows(body)
@@ -515,11 +695,23 @@ local function numberRow(row, all)
   if all and row:match('^%s*$') then return row, {} end
   local tag = row:match('\\tag%*?%s*(%b{})')
   local skip = row:find('\\nonumber', 1, true) or row:find('\\notag', 1, true)
-  local num
-  if tag then num = tag:sub(2, -2)
-  elseif not skip then count = count + 1 num = tostring(count) end
   local labs = {}
   for l in row:gmatch('\\label%s*(%b{})') do labs[#labs + 1] = l:sub(2, -2) end
+  local num
+  if tag then num = tag:sub(2, -2)
+  elseif not skip then
+    count = count + 1
+    num = (eqPrefix and (eqPrefix .. '.') or '') .. count
+    -- LaTeX's own number for this equation, when the .aux fits.
+    local aux = useAux and labs[1] and PAPER.labels[labs[1]]
+    if aux then
+      num = aux.num
+      -- Follow LaTeX's numbering from here: "2.3" sets the prefix and the count, "7" the count.
+      local p, n = num:match('^(.-)[%.%-](%d+)$')
+      if p and p ~= '' then eqPrefix = p count = tonumber(n)
+      elseif num:match('^%d+$') then eqPrefix = nil count = tonumber(num) end
+    end
+  end
   if num then for _, l in ipairs(labs) do labels[l] = num end end
   row = row:gsub('\\label%s*%b{}', ''):gsub('\\tag%*?%s*%b{}', ''):gsub('\\nonumber', ''):gsub('\\notag', '')
   if num then row = row:gsub('%s*$', '') .. ' \\qquad (' .. num .. ')' end
@@ -532,7 +724,7 @@ local function numberMath(el)
   local env, star = t:match('^%s*\\begin{(%a+)(%*?)}')
   if not env or not NUMBERED[env] or star == '*' then
     el.text = t:gsub('\\label%s*%b{}', '')
-    return el
+    return el, false
   end
   local head = t:match('^%s*\\begin{' .. env .. '}')
   if env == 'alignat' then head = t:match('^%s*\\begin{alignat}%s*%b{}') or head end
@@ -558,22 +750,125 @@ local function numberMath(el)
   -- A bookmark for each label, so the equation's references link to it in Word.
   local out = el
   for _, l in ipairs(ids) do out = pandoc.Span({ out }, pandoc.Attr(l)) end
-  return out
+  return out, false -- don't number it again inside the span
 end
 
 local function fixRef(el)
   local kind = el.attributes['reference-type']
-  local num = labels[el.attributes['reference'] or '']
-  if not kind or not num then return nil end
+  local key = el.attributes['reference'] or ''
+  if not kind then return nil end
+  local aux = useAux and PAPER.labels[key]
+  local num = (aux and aux.num) or labels[key] or secnum[key]
+  if not num then return nil end
+  local isEq = labels[key] ~= nil or (aux and aux.kind == 'equation')
   if kind == 'eqref' then el.content = { pandoc.Str('(' .. num .. ')') }
   elseif kind == 'ref' then el.content = { pandoc.Str(num) }
-  else el.content = { pandoc.Str('Equation\u{a0}' .. num) } end
+  elseif isEq then el.content = { pandoc.Str('Equation\u{a0}' .. num) }
+  else
+    -- \autoref, \cref: keep Pandoc's word ("Section", "Figure"…) and put LaTeX's number in.
+    local last = nil
+    for i, x in ipairs(el.content) do if x.t == 'Str' and x.text:match('%d') then last = i end end
+    if last then el.content[last] = pandoc.Str(num) else return nil end
+  end
   return el
 end
 
-local function equations(doc)
-  doc = doc:walk({ Math = numberMath })
-  return doc:walk({ Link = fixRef })
+-- The reference list made from LaTeX's .bbl: a heading, then each entry with its label and a
+-- bookmark (ref-<key>) the citations link to.
+local function bibliography(doc)
+  return doc:walk({ Div = function(div)
+    -- A list made by citeproc (when LaTeX's can't be used): a tab after the label, for the hanging indent.
+    if div.classes:includes('csl-entry') then
+      for _, b in ipairs(div.content) do
+        local c = (b.t == 'Para' or b.t == 'Plain') and b.content
+        if c and c[1] and c[1].t == 'Str' and (c[1].text:match('^%[[^%]]+%]$') or c[1].text:match('^%d+%.$')) and c[2] and c[2].t == 'Space' then c[2] = pandoc.Str('\t') end
+      end
+      return div
+    end
+    if not div.classes:includes('otbibliography') then return nil end
+    local out = pandoc.Blocks{}
+    out:insert(pandoc.Header(1, pandoc.Inlines(PAPER.refname), pandoc.Attr('references', { 'unnumbered' })))
+    for _, b in ipairs(div.content) do
+      local first = (b.t == 'Para' or b.t == 'Plain') and b.content[1]
+      local n = first and first.t == 'Str' and first.text:match('^XQOTXB(%d+)QX$')
+      local item = n and PAPER.bib[tonumber(n)]
+      if item then
+        local rest = pandoc.Inlines{}
+        for k = 2, #b.content do rest:insert(b.content[k]) end
+        while rest[1] and (rest[1].t == 'Space' or rest[1].t == 'SoftBreak') do rest:remove(1) end
+        local ils = pandoc.Inlines{ pandoc.Span(item.label ~= '' and { pandoc.Str(item.label) } or {}, pandoc.Attr('ref-' .. item.key)) }
+        if item.label ~= '' then ils:insert(pandoc.Str('\t')) end
+        ils:extend(rest)
+        out:insert(pandoc.Div({ pandoc.Para(ils) }, pandoc.Attr('', {}, { { 'custom-style', 'Bibliography' } })))
+      elseif b.t ~= 'Para' or #b.content > 0 then
+        out:insert(b)
+      end
+    end
+    return out
+  end })
+end
+
+-- IEEE: "Abstract—" and "Index Terms—" run into their text, in the body (not as a titled block).
+local function ieeeFront(doc)
+  if PAPER.kind ~= 'ieee' then return doc end
+  local function runIn(blocks, label)
+    local first = blocks[1]
+    if first and (first.t == 'Para' or first.t == 'Plain') then
+      local c = pandoc.Inlines{ pandoc.Emph({ pandoc.Str(label) }), pandoc.Str('—') }
+      c:extend(first.content)
+      first.content = c
+    end
+    return pandoc.Div(blocks, pandoc.Attr('', {}, { { 'custom-style', 'Abstract' } }))
+  end
+  local ab = doc.meta.abstract
+  if ab then
+    local blocks = pandoc.utils.type(ab) == 'Inlines' and pandoc.Blocks{ pandoc.Para(ab) } or pandoc.Blocks(ab)
+    doc.blocks:insert(1, runIn(blocks, PAPER.abstractname))
+    doc.meta.abstract = nil
+  end
+  return doc:walk({ Div = function(d)
+    if d.classes:includes('IEEEkeywords') then return runIn(d.content, 'Index Terms') end
+  end })
+end
+
+local function layout(doc)
+  doc = bibliography(doc)
+  doc = ieeeFront(doc)
+  if PAPER.kind == 'ieee' then doc.meta.date = nil end -- IEEEtran's title block has no date
+  local heads = {}
+  doc:walk({ Header = function(h) heads[#heads + 1] = h end })
+  local map = alignToc(heads)
+  useAux = map ~= nil
+  local i = 0
+  doc = doc:walk({
+    traverse = 'topdown',
+    Div = function(d)
+      if d.classes:includes('otappendix') or d.classes:includes('appendices') then
+        if not appendix then appendix = true counters[1] = 0 end
+      end
+    end,
+    Header = function(h)
+      i = i + 1
+      if h.level < 1 or h.classes:includes('unnumbered') then return nil end
+      local ref
+      if map then ref = map[i] or nil
+      elseif h.level - OFF <= PAPER.secnumdepth and h.level - OFF >= 0 then
+        counters[h.level] = (counters[h.level] or 0) + 1
+        for l = h.level + 1, 9 do counters[l] = 0 end
+        ref = computed(h.level)
+      end
+      if not ref then return nil end
+      if h.identifier ~= '' then secnum[h.identifier] = ref end
+      if PAPER.eqLevel then
+        if h.level == PAPER.eqLevel then eqPrefix = ref count = 0 elseif h.level < PAPER.eqLevel then eqPrefix = nil count = 0 end
+      end
+      numberHeader(h, ref)
+      return h
+    end,
+    Math = numberMath
+  })
+  doc = doc:walk({ Link = fixRef })
+  return doc:walk({ Div = function(d) if d.classes:includes('otappendix') then return {} end end })
 end
 
 -- A comment whose end marker was lost becomes a comment at one spot; a lone end is dropped.
@@ -646,7 +941,104 @@ local function tidy(doc)
   })
 end
 
-return { { Pandoc = headingIds }, markers, { Pandoc = equations }, { Pandoc = tidy } }
+-- 4. Paragraph styles as LaTeX indents: text that continues a paragraph after a display equation
+-- isn't indented, a new paragraph is (Pandoc's Word writer gets both wrong), and each equation gets
+-- its own spaced, centred paragraph.
+local function isDisplay(el)
+  if el.t == 'Math' then return el.mathtype == 'DisplayMath' end
+  if el.t == 'Span' and #el.content == 1 then return isDisplay(el.content[1]) end
+  return false
+end
+local function isMark(el)
+  return (el.t == 'Span' and (partOf[el.identifier] ~= nil or isLine(el))) or el.t == 'Space' or el.t == 'SoftBreak' or el.t == 'LineBreak'
+end
+local function onlyMarkInlines(ils)
+  for _, el in ipairs(ils) do if not isMark(el) then return false end end
+  return true
+end
+local function trim(ils)
+  while ils[1] and (ils[1].t == 'Space' or ils[1].t == 'SoftBreak') do ils:remove(1) end
+  while #ils > 0 and (ils[#ils].t == 'Space' or ils[#ils].t == 'SoftBreak') do ils:remove(#ils) end
+  return ils
+end
+local function styled(b, name) return pandoc.Div({ b }, pandoc.Attr('', {}, { { 'custom-style', name } })) end
+local function plainDiv(d)
+  if d.attributes['custom-style'] or d.identifier == 'refs' then return false end
+  for _, c in ipairs({ 'references', 'csl-bib-body', 'csl-entry' }) do if d.classes:includes(c) then return false end end
+  return true
+end
+
+local function styleBlocks(blocks, prev)
+  local out = pandoc.Blocks{}
+  for _, b in ipairs(blocks) do
+    if b.t == 'Para' then
+      local hasMath = false
+      for _, el in ipairs(b.content) do if isDisplay(el) then hasMath = true break end end
+      if not hasMath then
+        out:insert((prev == nil or prev == 'head') and b or styled(b, 'Body Text'))
+        prev = 'para'
+      else
+        local pieces, cur = {}, pandoc.Inlines{}
+        for _, el in ipairs(b.content) do
+          if isDisplay(el) then
+            pieces[#pieces + 1] = { math = false, ils = cur }
+            pieces[#pieces + 1] = { math = true, ils = pandoc.Inlines{ el } }
+            cur = pandoc.Inlines{}
+          else cur:insert(el) end
+        end
+        pieces[#pieces + 1] = { math = false, ils = cur }
+        -- Comment and line marks alone between equations go into the next piece of text (or the last).
+        local kept, carry = {}, pandoc.Inlines{}
+        for _, p in ipairs(pieces) do
+          if not p.math and onlyMarkInlines(p.ils) then
+            for _, el in ipairs(p.ils) do if el.t == 'Span' then carry:insert(el) end end
+          else
+            if not p.math and #carry > 0 then
+              local c = pandoc.Inlines{}
+              c:extend(carry)
+              c:extend(p.ils)
+              p.ils = c
+              carry = pandoc.Inlines{}
+            end
+            kept[#kept + 1] = p
+          end
+        end
+        if #carry > 0 then
+          local host = nil
+          for k = #kept, 1, -1 do if not kept[k].math then host = kept[k] break end end
+          if host then host.ils:extend(carry) else kept[#kept + 1] = { math = false, ils = carry } end
+        end
+        for k, p in ipairs(kept) do
+          local para = pandoc.Para(trim(p.ils))
+          if p.math then
+            out:insert(styled(para, 'Display Math'))
+            prev = 'math'
+          else
+            if k > 1 and kept[k - 1].math then out:insert(styled(para, 'First Paragraph'))
+            elseif prev == nil or prev == 'head' then out:insert(para)
+            else out:insert(styled(para, 'Body Text')) end
+            prev = 'para'
+          end
+        end
+      end
+    elseif b.t == 'Div' and plainDiv(b) then
+      b.content = styleBlocks(b.content, prev)
+      out:insert(b)
+      prev = 'other'
+    else
+      out:insert(b)
+      prev = b.t == 'Header' and 'head' or 'other'
+    end
+  end
+  return out
+end
+
+local function paragraphs(doc)
+  doc.blocks = styleBlocks(doc.blocks, nil)
+  return doc
+end
+
+return { { Pandoc = headingIds }, markers, { Pandoc = layout }, { Pandoc = tidy }, { Pandoc = paragraphs } }
 `
 
 // ---------- Tables ----------
@@ -804,10 +1196,22 @@ export async function exportWord(project: Project, mainFile: string, out: string
     result.figures = new Set([...done.values()].filter(Boolean)).size
     result.missingFigures = [...new Set(result.missingFigures)]
 
-    for (const [rel, text] of texts) {
-      await fs.mkdir(dirname(join(mirror, rel)), { recursive: true })
-      await fs.writeFile(join(mirror, rel), text)
+    // The paper's look, from its preamble (and the files that preamble \input's).
+    const mainOrig = original.get(mainRel) ?? ''
+    const beginAt = mainOrig.search(/\\begin\s*\{document\}/)
+    let preamble = beginAt < 0 ? mainOrig : mainOrig.slice(0, beginAt)
+    for (const m of preamble.replace(/(^|[^\\])%.*$/gm, '$1').matchAll(/\\(?:input|include)\s*\{([^}]+)\}/g)) preamble += '\n' + (original.get(includePath(m[1].trim())) ?? '')
+    const paperRels = [...inPaper].filter((r) => r.endsWith('.tex'))
+    const paperTexts = paperRels.map((r) => original.get(r) ?? '')
+    const bodyText = (beginAt < 0 ? '' : mainOrig.slice(beginAt)) + '\n' + paperRels.filter((r) => r !== mainRel).map((r) => original.get(r) ?? '').join('\n')
+    const design = readDesign(preamble, bodyText)
+    const edit = (fn: (text: string, rel: string) => string): void => {
+      for (const rel of paperRels) if (texts.has(rel)) texts.set(rel, fn(texts.get(rel)!, rel))
     }
+
+    // What LaTeX wrote at the last compile: heading and label numbers, citation labels, the reference list.
+    const latex = modern ? await latexOutput(root, main) : null
+    const aux = latex ? readAux(latex.aux) : null
 
     // Citations: the .bib files the paper names, or else any in the project.
     const named: string[] = []
@@ -820,20 +1224,98 @@ export async function exportWord(project: Project, mainFile: string, out: string
       }
     }
     const bibs = named.length ? [...new Set(named)] : rels.filter((r) => r.endsWith('.bib')).map((r) => join(root, r))
-    const cites = all.some((t) => /\\[A-Za-z]*cite[A-Za-z]*\*?\s*[[{]/.test(t))
-    result.citations = !cites ? 'none' : bibs.length ? 'text' : 'no-bib'
+    const cites = paperTexts.some((t) => /\\[A-Za-z]*cite[A-Za-z]*\*?\s*[[{]/.test(t.replace(/(^|[^\\])%.*$/gm, '$1')))
+    // As the PDF has them when LaTeX's own labels and list cover every citation; else formatted from
+    // the .bib files by Pandoc (citeproc); else, with no .bib file either, the keys in brackets.
+    const keys = citedKeys(paperTexts, noGoZones)
+    const manualRel = paperRels.find((r) => /^[^%\n]*\\begin\s*\{thebibliography\}/m.test(original.get(r) ?? ''))
+    const listFrom = (t: string | null | undefined): BibItem[] | null => (t ? (readBbl(t)?.items ?? null) : null)
+    let items: BibItem[] | null = null
+    let ctx: CiteContext | null = null
+    if (modern && design.cite.pkg !== 'biblatex') {
+      const list = listFrom(latex?.bbl) ?? listFrom(manualRel ? original.get(manualRel) : null)
+      const listed = new Set(list?.map((it) => it.key))
+      if (aux && list && [...keys].every((k) => aux.bibcite[k] && listed.has(k))) {
+        items = list
+        ctx = { style: design.cite, bib: aux.bibcite }
+      } else if (!aux && manualRel && list && [...keys].every((k) => listed.has(k))) {
+        // A reference list written in the paper, never compiled: numbered in order.
+        items = list
+        ctx = { style: { ...design.cite, mode: 'numeric' }, bib: Object.fromEntries(list.map((it, i) => [it.key, { num: it.label ?? String(i + 1), year: '', short: '', long: '' }])) }
+      }
+    }
+    const useCiteproc = !items && cites && bibs.length > 0
+    result.citations = !cites ? 'none' : items || useCiteproc ? 'text' : 'no-bib'
+    let bibLabels: { key: string; label: string }[] = []
+    if (items && ctx) {
+      const c = ctx
+      bibLabels = items.map((it, i) => ({ key: it.key, label: listLabel(c.bib[it.key]?.num ?? it.label ?? String(i + 1), c.style) }))
+      const widest = bibLabels.reduce((w, b) => (b.label.length > w.length ? b.label : w), '')
+      design.bibHang = c.style.mode === 'authoryear' ? design.size : labelWidth(widest, design)
+      edit((t) => replaceCitations(t, noGoZones(t), c))
+      // The reference list where \bibliography{…} (or a thebibliography of the paper's own) was.
+      const block = bibliographyTex(items)
+      let placed = false
+      edit((t) => {
+        let out = t.replace(/^([^%\n]*?)\\begin\s*\{thebibliography\}[\s\S]*?\\end\s*\{thebibliography\}/m, (_, pre: string) => {
+          if (placed) return pre
+          placed = true
+          return pre + block
+        })
+        out = out.replace(/^([^%\n]*?)\\(?:bibliography\s*\{[^}]*\}|input\s*\{[^}]*\.bbl\})/gm, (_, pre: string) => {
+          if (placed) return pre
+          placed = true
+          return pre + block
+        })
+        return out
+      })
+      if (!placed && texts.has(mainRel)) texts.set(mainRel, texts.get(mainRel)!.replace(/\\end\s*\{document\}/, (e) => `${block}${e}`))
+    } else if (cites && !useCiteproc) {
+      // No .bib file: the keys, so the reader at least sees which work is meant.
+      const esc = (k: string): string => k.replace(/[_&%#$]/g, (c) => `\\${c}`)
+      edit((t) => replaceOutside(t, new RegExp(CITE_RE.source, 'g'), (m) => (m[1] === 'nocite' ? '' : `[${m[5].split(',').map((k) => esc(k.trim())).filter(Boolean).join(', ')}]`)))
+    } else if (useCiteproc) design.bibHang = design.cite.mode === 'authoryear' ? design.size : labelWidth('[99]', design)
+
+    // \today as LaTeX writes it, and the date \maketitle prints when the paper gives none.
+    const today = longDate(new Date())
+    edit((t) => replaceOutside(t, /\\today(?![A-Za-z@])/g, () => today))
+    const noComments = (t: string): string => t.replace(/(^|[^\\])%.*$/gm, '$1')
+    if (design.titleDate && /\\maketitle\b/.test(noComments(bodyText)) && !/\\date\s*[[{]/.test(noComments(preamble + bodyText)) && texts.has(mainRel))
+      texts.set(mainRel, texts.get(mainRel)!.replace(/\\begin\s*\{document\}/, (b) => `\\date{${today}}\n${b}`))
+    // Where the appendices start, which Pandoc would otherwise forget.
+    edit((t) => t.replace(/^([^%\n]*?)\\(appendix|appendices)(?![A-Za-z@])/gm, '$1\\$2\\begin{otappendix}\\end{otappendix}'))
+
+    for (const [rel, text] of texts) {
+      await fs.mkdir(dirname(join(mirror, rel)), { recursive: true })
+      await fs.writeFile(join(mirror, rel), text)
+    }
 
     const filter = join(tmp, 'opentex-export.lua')
-    await fs.writeFile(filter, luaComments(comments) + FILTER)
+    await fs.writeFile(filter, luaPaper(design, aux, bibLabels) + luaComments(comments) + FILTER)
     const cwd = join(mirror, relative(root, mainDir))
     const docx = join(tmp, 'out.docx')
     const args = [basename(main), '-f', 'latex', '-t', 'docx+native_numbering', '-o', docx, '--resource-path', [cwd, mainDir, root, imgDir].join(delimiter)]
-    if (modern) args.push('--lua-filter', filter)
     if (opts.send) args.push('-M', `OpenTexSent=${opts.send.id}`) // a second copy of the id, as a document property
-    if (all.some((t) => /^[^%\n]*\\(section|chapter)\s*\{/m.test(t))) args.push('--number-sections')
-    if (result.citations === 'text') {
-      args.push('--citeproc', '-M', 'link-citations=true', '-M', 'reference-section-title=References')
+    // The filter numbers headings as the PDF does; older Pandoc can only number them its own way.
+    if (!modern && all.some((t) => /^[^%\n]*\\(section|chapter)\s*\{/m.test(t))) args.push('--number-sections')
+    if (design.abstractname !== 'Abstract') args.push('-M', `abstract-title=${design.abstractname}`)
+    if (useCiteproc) {
+      args.push('--citeproc', '-M', 'link-citations=true', '-M', `reference-section-title=${design.refname}`)
+      if (design.cite.mode !== 'authoryear') {
+        const csl = join(tmp, 'numeric.csl')
+        await fs.writeFile(csl, numericCsl(design.cite))
+        args.push(`--csl=${csl}`)
+      }
       for (const b of bibs) args.push(`--bibliography=${b}`)
+    }
+    // After citeproc (Pandoc runs them in this order), so the filter sees its reference list too.
+    if (modern) args.push('--lua-filter', filter)
+    // Word styles and page setup made from the paper's design.
+    const refDoc = join(tmp, 'reference.docx')
+    const made = await run(pandoc, ['-o', refDoc, '--print-default-data-file', 'reference.docx'], tmp)
+    if (made.code === 0 && existsSync(refDoc)) {
+      await fs.writeFile(refDoc, writeDocx(referenceDocx(readDocx(await fs.readFile(refDoc)), design)))
+      args.push('--reference-doc', refDoc)
     }
     log('Converting with Pandoc…')
     let r = await run(pandoc, args, cwd)
@@ -850,23 +1332,26 @@ export async function exportWord(project: Project, mainFile: string, out: string
       .trim()
     if (r.code !== 0 || !existsSync(docx)) return { ...result, error: 'Pandoc couldn’t convert this paper. The details below may say which part it stumbled on.' }
 
+    const files = readDocx(await fs.readFile(docx))
+    finishDocx(files, design)
+    const body = docxText(files, 'word/document.xml')
+    if (body !== null && /XQOTXB\d+QX/.test(body)) setText(files, 'word/document.xml', body.replace(/XQOTXB\d+QX ?/g, ''))
     if (opts.send) {
       log('Turning on Track Changes…')
-      const files = readDocx(await fs.readFile(docx))
       const settings = docxText(files, 'word/settings.xml')
       if (settings === null) return { ...result, error: 'The Word file Pandoc made has no settings part, so Track Changes couldn’t be turned on.' }
       setText(files, 'word/settings.xml', markSettings(settings, opts.send.id))
       if (sentIdOf(files) !== opts.send.id) return { ...result, error: 'OpenTex couldn’t mark the Word file as yours, so a returned copy couldn’t be recognised.' }
       const bookmarks = withLineMarkers(files).count
       // Leftover marker text would show in Word: there should be none.
-      const leftovers = ['word/document.xml', 'word/footnotes.xml'].reduce((n, f) => n + ((docxText(files, f) ?? '').match(/XQOTX[SELIJDK]\d+QX/g)?.length ?? 0), 0)
+      const leftovers = ['word/document.xml', 'word/footnotes.xml'].reduce((n, f) => n + ((docxText(files, f) ?? '').match(/XQOTX[SELIJDKB]\d+QX/g)?.length ?? 0), 0)
       if (leftovers) result.log += `\n${leftovers} marker(s) left as text in the Word file.`
-      await fs.writeFile(docx, writeDocx(files))
       const sentFiles: Record<string, string> = {}
       for (const rel of inPaper) if (rel.endsWith('.tex') && original.has(rel)) sentFiles[rel] = original.get(rel)!
       result.sent = { files: sentFiles, lines: sentLines, bookmarks }
       log(`Marked ${bookmarks} of ${Object.keys(sentLines).length} lines for matching changes later.`)
     }
+    await fs.writeFile(docx, writeDocx(files))
 
     log('Saving the Word file…')
     try {

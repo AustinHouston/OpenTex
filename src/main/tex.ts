@@ -32,8 +32,9 @@ function candidateDirs(): string[] {
     withYears('C:\\texlive', 'bin\\windows')
     withYears('C:\\texlive', 'bin\\win32')
   } else {
-    dirs.push(join(home, '.TinyTeX/bin/x86_64-linux'), join(home, 'bin'))
-    withYears('/usr/local/texlive', 'bin/x86_64-linux')
+    const plat = process.arch === 'arm64' ? 'aarch64-linux' : 'x86_64-linux'
+    dirs.push(join(home, '.TinyTeX/bin', plat), join(home, 'bin'))
+    withYears('/usr/local/texlive', `bin/${plat}`)
     dirs.push('/usr/bin', '/usr/local/bin')
   }
   return [...dirs, ...(process.env.PATH ?? '').split(delimiter).filter(Boolean)]

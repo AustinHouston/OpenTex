@@ -4,6 +4,7 @@
   "version": "0.5.8",
   "description": "A simple, reliable LaTeX editor that uses your local TeX installation.",
   "main": "./out/main/index.js",
+  "desktopName": "opentex.desktop",
   "author": "Austin Houston",
   "license": "AGPL-3.0-or-later",
   "scripts": {
@@ -15,6 +16,7 @@
     "start": "electron-vite preview",
     "dist:mac": "electron-vite build && electron-builder --mac",
     "dist:win": "electron-vite build && electron-builder --win",
+    "dist:linux": "electron-vite build && electron-builder --linux",
     "dist:dir": "electron-vite build && electron-builder --dir"
   },
   "build": {
@@ -86,8 +88,16 @@
     },
     "linux": {
       "target": [
-        "AppImage"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
+      "category": "Office",
+      "syncDesktopName": true,
+      "synopsis": "A LaTeX editor that uses your local TeX installation",
       "artifactName": "OpenTex-linux.${ext}"
     },
     "dmg": {
@@ -104,7 +114,10 @@
         "to": "templates"
       }
     ],
-    "afterSign": "scripts/adhoc-sign.cjs"
+    "afterSign": "scripts/adhoc-sign.cjs",
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",

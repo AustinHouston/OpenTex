@@ -274,7 +274,6 @@ html:not(.js) .first .tx { display: block; }
 .also li { display: flex; gap: 18px; align-items: flex-start; }
 .also .px { flex: none; width: 48px; display: flex; justify-content: center; padding-top: 5px; }
 .also b { display: block; }
-.linux { margin-top: 20px !important; }
 
 /* ---------- pixel art, drawn by site.js ---------- */
 .px { display: inline-block; line-height: 0; }
@@ -383,6 +382,7 @@ kbd {
 .os h3 a:hover { background: var(--accent); color: var(--accent-text); }
 .os h3 .dl-pair { display: flex; gap: 8px; flex-wrap: wrap; }
 .os .which-mac { margin: -8px 0 16px; }
+.os #linux { grid-column: 1 / -1; }
 .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
 .steps li { counter-increment: s; position: relative; padding-left: 46px; margin: 0 0 16px; font-size: 17px; }
 .steps li::before {

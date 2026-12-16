@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OpenTex: LaTeX on your own computer, and a pleasure to write in</title>
-    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for Mac and Windows. It uses your own TeX, keeps your files in your own folder, and has live preview, errors in plain English, Word-style track changes and comments." />
+    <meta name="description" content="OpenTex is a free, open-source LaTeX editor for Mac, Windows and Linux. It uses your own TeX, keeps your files in your own folder, and has live preview, errors in plain English, Word-style track changes and comments." />
     <meta property="og:title" content="OpenTex: LaTeX on your own computer, and a pleasure to write in" />
-    <meta property="og:description" content="A free, open-source LaTeX editor for Mac and Windows." />
+    <meta property="og:description" content="A free, open-source LaTeX editor for Mac, Windows and Linux." />
     <meta property="og:image" content="https://austinhouston.github.io/OpenTex/img/app.jpg" />
     <meta name="theme-color" content="#5e3220" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#24150e" media="(prefers-color-scheme: dark)" />
@@ -39,8 +39,8 @@
         <!-- ============ PAGE 1 ============ -->
         <section class="page first" aria-labelledby="h-offer">
           <dl class="fields">
-            <div><dt>Date</dt><dd>11 Dec 2026</dd></div>
-            <div><dt>Version</dt><dd>0.5.8</dd></div>
+            <div><dt>Date</dt><dd>16 Dec 2026</dd></div>
+            <div><dt>Version</dt><dd>0.5.9</dd></div>
             <div class="pg"><dt>Page</dt><dd>1</dd></div>
           </dl>
 
@@ -52,7 +52,7 @@
             </nav>
             <div class="tx offer">
               <h1 id="h-offer">LaTeX on your own computer, and a pleasure to write in</h1>
-              <p class="lede">Your own TeX, your own folder, and your paper is never sent to a server. Live preview as you type, errors in plain English, and track changes your Word co-authors already know. For Mac and Windows.</p>
+              <p class="lede">Your own TeX, your own folder, and your paper is never sent to a server. Live preview as you type, errors in plain English, and track changes your Word co-authors already know. For Mac, Windows and Linux.</p>
 
               <div class="result" id="get">
                 <div class="get">
@@ -60,10 +60,10 @@
                     <span class="px" data-px="arrow" data-scale="2"></span>
                     <span class="label">Download OpenTex</span>
                   </a>
-                  <p class="alt dl-alt">For <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-apple-silicon.dmg">Mac (Apple silicon)</a>, <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg">Mac (Intel)</a> and <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe">Windows</a></p>
+                  <p class="alt dl-alt">For <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-apple-silicon.dmg">Mac (Apple silicon)</a>, <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg">Mac (Intel)</a>, <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe">Windows</a> and <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-linux.AppImage">Linux</a></p>
                 </div>
                 <p class="get-note">Free and open source. No administrator rights needed. No TeX yet? On first launch OpenTex offers to install a small one (TinyTeX) for you.</p>
-                <p class="get-new">New in 0.5.8: <a href="https://github.com/AustinHouston/OpenTex/releases/tag/v0.5.8">Word files number references to a supplement as the PDF does</a>. In 0.5.2: <a href="#review">track changes and AI reviewers</a></p>
+                <p class="get-new">New in 0.5.9: <a href="#linux">a download for Linux</a>. In 0.5.2: <a href="#review">track changes and AI reviewers</a></p>
                 <div class="next" id="next" aria-live="polite"></div>
               </div>
 
@@ -345,7 +345,6 @@ Two small wording changes are waiting in OpenTex.</pre>
                 <li><span class="px" data-px="tex" data-scale="3"></span><div><b>One-click TinyTeX</b> No LaTeX on your computer? OpenTex offers to install a small one, and adds missing packages when a paper needs them.</div></li>
                 <li><span class="px" data-px="books" data-scale="3"></span><div><b>Reference import</b> Bring in your EndNote, Zotero or Mendeley library.</div></li>
               </ul>
-              <p class="muted linux">On Linux? There’s no download yet. The source code is <a href="https://github.com/AustinHouston/OpenTex">on GitHub</a>.</p>
             </div>
           </div>
         </section>
@@ -381,6 +380,15 @@ Two small wording changes are waiting in OpenTex.</pre>
                   Installer blocked? Use the <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-portable.zip">portable version</a>:
                   right-click the zip → <b>Properties</b> → tick <b>Unblock</b> → <b>OK</b>, then <b>Extract All</b> and double-click <b>OpenTex.exe</b>.
                 </p>
+              </div>
+
+              <div class="card" id="linux">
+                <h3>Linux <a href="https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-linux.AppImage">Download .AppImage</a></h3>
+                <ol class="steps">
+                  <li>Make <b>OpenTex-linux.AppImage</b> executable: right-click it → <b>Properties</b> → <b>Permissions</b> → tick <b>Allow executing file as program</b>. Or run <code>chmod +x OpenTex-linux.AppImage</code>.</li>
+                  <li>Double-click it. Nothing is installed, so keep the file somewhere like your home folder.</li>
+                </ol>
+                <p class="note">For 64-bit Intel and AMD computers.</p>
               </div>
             </div>
 

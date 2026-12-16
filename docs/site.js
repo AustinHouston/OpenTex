@@ -65,14 +65,15 @@
     silicon: base + 'OpenTex-mac-apple-silicon.dmg',
     intel: base + 'OpenTex-mac-intel.dmg',
     win: base + 'OpenTex-windows-setup.exe',
-    portable: base + 'OpenTex-windows-portable.zip'
+    portable: base + 'OpenTex-windows-portable.zip',
+    linux: base + 'OpenTex-linux.AppImage'
   }
   var link = function (href, text) { return '<a href="' + href + '">' + text + '</a>' }
   var macLinks = 'Mac (' + link(FILE.silicon, 'Apple silicon') + ' or ' + link(FILE.intel, 'Intel') + ')'
   var ua = navigator.userAgent
   var iPad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1
   var phone = /iPhone|iPad|iPod|Android/i.test(ua) || iPad
-  var kind = phone ? 'phone' : /Mac/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'win' : 'other'
+  var kind = phone ? 'phone' : /Mac/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'win' : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? 'linux' : 'other'
   var href = null
   var label = null
   var alt = ''
@@ -82,11 +83,11 @@
     if (chip === 'x86') {
       href = FILE.intel
       label = 'Download for Mac (Intel)'
-      alt = link(FILE.silicon, 'Apple silicon Mac?') + ' &middot; also for ' + link(FILE.win, 'Windows')
+      alt = link(FILE.silicon, 'Apple silicon Mac?') + ' &middot; also for ' + link(FILE.win, 'Windows') + ' and ' + link(FILE.linux, 'Linux')
     } else {
       href = FILE.silicon
       label = 'Download for Mac (Apple silicon)'
-      alt = link(FILE.intel, 'Intel Mac?') + ' ' + link('#mac', 'How to tell') + ' &middot; also for ' + link(FILE.win, 'Windows')
+      alt = link(FILE.intel, 'Intel Mac?') + ' ' + link('#mac', 'How to tell') + ' &middot; also for ' + link(FILE.win, 'Windows') + ' and ' + link(FILE.linux, 'Linux')
     }
   }
   if (kind === 'mac') {
@@ -101,13 +102,17 @@
   } else if (kind === 'win') {
     href = FILE.win
     label = 'Download for Windows'
-    alt = link(FILE.portable, 'Portable version (no install)') + ' &middot; also for ' + macLinks
+    alt = link(FILE.portable, 'Portable version (no install)') + ' &middot; also for ' + macLinks + ' and ' + link(FILE.linux, 'Linux')
+  } else if (kind === 'linux') {
+    href = FILE.linux
+    label = 'Download for Linux'
+    alt = 'For 64-bit Intel and AMD. Also for ' + macLinks + ' and ' + link(FILE.win, 'Windows')
   } else if (kind === 'phone') {
     href = '#get'
     label = 'Send yourself the link'
-    alt = 'OpenTex is for Mac and Windows computers. Or download now for ' + macLinks + ' or ' + link(FILE.win, 'Windows') + '.'
+    alt = 'OpenTex is for Mac, Windows and Linux computers. Or download now for ' + macLinks + ', ' + link(FILE.win, 'Windows') + ' or ' + link(FILE.linux, 'Linux') + '.'
   } else {
-    alt = 'For ' + macLinks + ', ' + link(FILE.win, 'Windows') + ' or ' + link(FILE.portable, 'Windows portable') + '. There’s no Linux download yet.'
+    alt = 'For ' + macLinks + ', ' + link(FILE.win, 'Windows') + ', ' + link(FILE.portable, 'Windows portable') + ' or ' + link(FILE.linux, 'Linux') + '.'
   }
   function apply() {
     document.querySelectorAll('.dl-main').forEach(function (btn) {
@@ -133,7 +138,7 @@
       l.textContent = text
       setTimeout(function () { l.textContent = label }, 2500)
     }
-    if (navigator.share) navigator.share({ title: 'OpenTex', text: 'OpenTex, a LaTeX editor for Mac and Windows', url: url }).catch(function () {})
+    if (navigator.share) navigator.share({ title: 'OpenTex', text: 'OpenTex, a LaTeX editor for Mac, Windows and Linux', url: url }).catch(function () {})
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { done('Link copied') }, function () { done(url) })
     else location.href = 'mailto:?subject=OpenTex&body=' + encodeURIComponent(url)
   }
@@ -159,6 +164,12 @@
         '<li>Right-click the zip, choose <b>Properties</b>, tick <b>Unblock</b> and click <b>OK</b>.</li>' +
         '<li>Choose <b>Extract All</b>, then double-click <b>OpenTex.exe</b>. Nothing is installed.</li>' +
         '</ol><p class="why">More help: <a href="#windows">Install, p.&nbsp;6</a>.</p>'
+    },
+    linux: function () {
+      return '<h3>Downloading OpenTex for Linux. <b>Next, two steps:</b></h3><ol style="--steps:2">' +
+        '<li>Make <b>OpenTex-linux.AppImage</b> executable: right-click it, choose <b>Properties → Permissions</b> and tick <b>Allow executing file as program</b>. Or run <code>chmod +x OpenTex-linux.AppImage</code>.</li>' +
+        '<li>Double-click it. Nothing is installed, so keep the file somewhere like your home folder.</li>' +
+        '</ol><p class="why">More help: <a href="#linux">Install, p.&nbsp;6</a>.</p>'
     }
   }
   var get = $('get')
@@ -173,7 +184,7 @@
     }
     if (!get || !get.contains(a) || a.href.indexOf(base) !== 0) return
     var file = a.href.slice(base.length)
-    var html = /\.dmg$/.test(file) ? NEXT.mac(/intel/.test(file) ? 'Mac (Intel)' : 'Mac (Apple silicon)') : /portable/.test(file) ? NEXT.portable() : NEXT.win()
+    var html = /\.dmg$/.test(file) ? NEXT.mac(/intel/.test(file) ? 'Mac (Intel)' : 'Mac (Apple silicon)') : /\.AppImage$/.test(file) ? NEXT.linux() : /portable/.test(file) ? NEXT.portable() : NEXT.win()
     next.innerHTML = html
     drawPixels(next)
   })

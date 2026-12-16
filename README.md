@@ -52,12 +52,13 @@ A simple, reliable LaTeX editor for writing papers. OpenTex opens one project fo
 | **Mac** with an Intel processor | **[OpenTex-mac-intel.dmg](https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-mac-intel.dmg)** |
 | **Windows** | **[OpenTex-windows-setup.exe](https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-setup.exe)** (installs just for you, no admin needed) |
 | **Windows**, if installers are blocked | **[OpenTex-windows-portable.zip](https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-windows-portable.zip)** (nothing to install: unzip and run) |
+| **Linux**, 64-bit Intel or AMD | **[OpenTex-linux.AppImage](https://github.com/AustinHouston/OpenTex/releases/latest/download/OpenTex-linux.AppImage)** (nothing to install: make it executable and run) |
 
 There's also a download page at <https://austinhouston.github.io/OpenTex/>. All versions are on the [Releases page](https://github.com/AustinHouston/OpenTex/releases).
 
 ## Installing
 
-No administrator rights are needed on either system.
+No administrator rights are needed on any of them.
 
 ### Mac
 
@@ -72,6 +73,12 @@ Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M�
 
 - **Installer:** double-click **OpenTex-windows-setup.exe**. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. OpenTex installs into your own user folder and adds a Start menu and desktop shortcut.
 - **Portable (if the installer is blocked):** right-click **OpenTex-windows-portable.zip → Properties**, tick **Unblock**, and click **OK**. Then right-click it, choose **Extract All**, and double-click **OpenTex.exe** in the extracted folder. Keep that folder somewhere like Documents.
+
+### Linux
+
+Download **OpenTex-linux.AppImage** (64-bit Intel and AMD). Make it executable (right-click → **Properties → Permissions → Allow executing file as program**, or `chmod +x OpenTex-linux.AppImage`), then double-click it. Nothing is installed, so keep the file somewhere like your home folder.
+
+To connect an AI reviewer, copy the command from **Settings → AI reviewers** as on the other systems. On Linux it points at a small `opentex-mcp` script in OpenTex's settings folder, which starts the server from inside the AppImage. If you move the AppImage, open it once from its new place and the script follows.
 
 ### On work or government computers
 
@@ -239,7 +246,7 @@ Bump `version` in `package.json`, then push a tag:
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) builds the Mac and Windows downloads and publishes them as a release. The file names stay the same every time, so the download links above always get the newest version.
+GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) builds the Mac, Windows and Linux downloads and publishes them as a release. The file names stay the same every time, so the download links above always get the newest version.
 
 ### Code signing
 

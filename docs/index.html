@@ -28,6 +28,7 @@
           <a class="opt" href="#switch">Why switch</a>
           <a class="opt" href="#new">New to LaTeX</a>
           <a class="opt" href="#word">From Word</a>
+          <a class="opt" href="#stacks">Stacks</a>
           <a href="#install">Install</a>
           <a href="https://github.com/AustinHouston/OpenTex">GitHub</a>
         </nav>
@@ -343,15 +344,69 @@ Two small wording changes are waiting in OpenTex.</pre>
               <ul class="also">
                 <li><span class="px" data-px="key" data-scale="3"></span><div><b>No admin rights</b> Installs just for you, on work computers too.</div></li>
                 <li><span class="px" data-px="tex" data-scale="3"></span><div><b>One-click TinyTeX</b> No LaTeX on your computer? OpenTex offers to install a small one, and adds missing packages when a paper needs them.</div></li>
-                <li><span class="px" data-px="books" data-scale="3"></span><div><b>Reference import</b> Bring in your EndNote, Zotero or Mendeley library.</div></li>
+                <li><span class="px" data-px="books" data-scale="3"></span><div><b>Reference import</b> Bring in your EndNote, Zotero or Mendeley library, or pick papers straight from <a href="#stacks">Stacks</a>.</div></li>
               </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ PAGE 6: Stacks, the companion citation manager ============ -->
+        <section class="page" id="stacks" aria-labelledby="h-stacks">
+          <p class="pno">p.&nbsp;6</p>
+          <div class="entry">
+            <div class="mn doodle"><span class="px" data-px="stack" data-scale="4"></span></div>
+            <div class="tx">
+              <h2 id="h-stacks">Keep your papers in Stacks, cite them from OpenTex</h2>
+              <p class="intro">Stacks is OpenTex’s companion for the papers you read. It keeps them in one plain folder: the details of each paper in a small file, your notes in Markdown, and the PDFs beside them.</p>
+            </div>
+          </div>
+
+          <div class="entry">
+            <p class="mn">Each paper keeps its Stacks cite key, so a <code>\cite</code> means the same paper in both apps.</p>
+            <div class="tx">
+              <h3>From Stacks, in the Citations tab</h3>
+              <p>Search or pick a collection, tick the papers you want, and OpenTex adds them to your <code>.bib</code> file and cites them at the cursor. Papers already in your <code>.bib</code> are only cited, and the reference list switches itself on.</p>
+            </div>
+          </div>
+          <div class="entry wide">
+            <figure class="tx fig taped">
+              <img src="img/from-stacks.jpg" width="1400" height="859" loading="lazy" alt="OpenTex’s Add from Stacks dialog: a searchable list of a library’s papers with checkboxes, each with its cite key, one marked as already in refs.bib, and Add to refs.bib and Cite at the cursor below." />
+              <figcaption><b>Fig. 9</b> Citations → From Stacks. One ticked paper is already in <i>refs.bib</i>, so only the other is added.</figcaption>
+            </figure>
+          </div>
+
+          <div class="entry">
+            <p class="mn">Stacks doesn’t need to be open. OpenTex reads the folder.</p>
+            <div class="tx">
+              <h3>A table to work in, shelves to wander</h3>
+              <p>Sort and filter your papers in a table, or walk a pixel-art library hall where every collection is a stack of books. Read and highlight PDFs, and let AI agents work with the same folder.</p>
+            </div>
+          </div>
+          <div class="entry wide">
+            <figure class="tx fig taped">
+              <img src="img/stacks-shelves.jpg" width="1400" height="802" loading="lazy" alt="Stacks’ Shelves view: a pixel-art library hall with a stack of books for each collection, a red rug, and a cart of new arrivals on the left." />
+              <figcaption><b>Fig. 10</b> The Shelves view in Stacks. <span class="aside">The library shown is a demo.</span></figcaption>
+            </figure>
+          </div>
+
+          <div class="entry">
+            <p class="mn">Free and open source, like OpenTex.</p>
+            <div class="tx">
+              <h3>Get Stacks</h3>
+              <div class="stacks-dl">
+                <a href="https://github.com/AustinHouston/Stacks/releases/latest/download/Stacks-mac-apple-silicon.dmg">Mac, Apple silicon</a>
+                <a href="https://github.com/AustinHouston/Stacks/releases/latest/download/Stacks-mac-intel.dmg">Mac, Intel</a>
+                <a href="https://github.com/AustinHouston/Stacks/releases/latest/download/Stacks-windows-setup.exe">Windows</a>
+                <a href="https://github.com/AustinHouston/Stacks/releases/latest/download/Stacks-linux.AppImage">Linux</a>
+              </div>
+              <p class="muted">The first launch shows the same one-time security prompt as OpenTex; the <a href="#install">steps below</a> work for both. Source and every release are <a href="https://github.com/AustinHouston/Stacks">on GitHub</a>.</p>
             </div>
           </div>
         </section>
 
         <!-- ============ INSTALL ============ -->
         <section class="install" id="install">
-          <p class="pno">p.&nbsp;6</p>
+          <p class="pno">p.&nbsp;7</p>
           <div class="wrap taped">
             <div class="sec-head">
               <h2>Up and running in a minute</h2>

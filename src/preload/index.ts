@@ -62,6 +62,9 @@ const api = {
   onUpdateAvailable: (fn: (info: { version: string; url: string } | null) => void) => ipcRenderer.on('update:available', (_e, info) => fn(info)),
   openFeedback: (kind: 'bug' | 'idea') => ipcRenderer.invoke('feedback:open', kind),
   lookUpDoi: (id: string, kind: 'doi' | 'arxiv') => ipcRenderer.invoke('doi:lookup', id, kind),
+  // Stacks, the companion citation manager: its libraries and their papers (src/main/stacks.ts).
+  stacksLibraries: (projectRoot?: string) => ipcRenderer.invoke('stacks:libraries', projectRoot),
+  stacksRead: (root: string) => ipcRenderer.invoke('stacks:read', root),
   /** Full path of a file dropped onto the window. */
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   // Paste and drop (pictures and tables); see src/main/paste.ts.

@@ -22,6 +22,7 @@ import { registerReviewReturnIpc } from './review-return'
 import { registerReviewPackageIpc } from './review-package'
 import { checkForUpdatesInBackground, registerUpdateIpc } from './updates'
 import { registerDoiIpc } from './doi'
+import { registerStacksIpc } from './stacks'
 import { registerFeedbackIpc } from './feedback'
 import { registerLivePreviewIpc } from './live-preview'
 
@@ -196,6 +197,7 @@ async function buildMenu(): Promise<void> {
         { label: 'Export Review PDF…', click: () => send('export-review') },
         { label: 'Import References (EndNote, Zotero, Mendeley)…', click: () => send('import-refs') },
         { label: 'Add Reference by DOI…', click: () => send('add-doi') },
+        { label: 'Add References from Stacks…', click: () => send('add-stacks') },
         { type: 'separator' },
         { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { label: 'History…', click: () => send('history') },
@@ -295,6 +297,7 @@ async function buildMenu(): Promise<void> {
         { label: 'Symbol…', click: () => send('insert-symbol') },
         { label: 'Citation', click: () => send('insert', 'citation') },
         { label: 'Citation by DOI…', click: () => send('add-doi') },
+        { label: 'Citation from Stacks…', click: () => send('add-stacks') },
         { label: 'Cross-reference', click: () => send('insert', 'reference') },
         { label: 'Footnote', click: () => send('insert', 'footnote') },
         { type: 'separator' },
@@ -607,6 +610,7 @@ app.whenReady().then(async () => {
   registerReviewPackageIpc(need)
   registerUpdateIpc()
   registerDoiIpc()
+  registerStacksIpc()
   registerFeedbackIpc()
   registerLivePreviewIpc(need)
   await buildMenu()

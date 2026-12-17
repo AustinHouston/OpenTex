@@ -1,0 +1,39 @@
+/* Add from Stacks (stacks.ts): a searchable list of a Stacks library's papers to tick. */
+.stk-dialog { width: min(680px, 88vw); }
+.stk-dialog.stk-empty { width: min(460px, 86vw); }
+.stk-dialog.stk-empty p { line-height: 1.5; }
+.stk-dialog .hint { color: var(--muted); font-size: 12px; }
+.stk-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.stk-head p { margin: 0; flex: 1; }
+.stk-head select { max-width: 320px; }
+.stk-lib { color: var(--muted); font-size: 12px; }
+.stk-bar { display: flex; gap: 8px; margin-bottom: 8px; }
+.stk-bar input[type='search'] {
+  flex: 1; min-width: 0; padding: 5px 8px; font: inherit; font-size: 12.5px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+}
+.stk-bar input[type='search']:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: var(--accent); }
+.stk-bar select { max-width: 220px; }
+
+.stk-list {
+  height: min(360px, 46vh); overflow: auto; padding: 2px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+}
+.stk-row {
+  display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 5px; cursor: default;
+}
+.stk-row + .stk-row { margin-top: 1px; }
+.stk-row:hover { background: color-mix(in srgb, var(--panelAlt) 70%, transparent); }
+.stk-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.stk-row input { flex: none; margin: 2px 0 0; }
+.stk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.stk-title { font-size: 12.5px; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-meta { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-key {
+  flex: none; max-width: 30%; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 11px var(--editor-font); color: var(--muted);
+}
+.stk-row.present .stk-key { font-family: inherit; font-style: italic; }
+.stk-none { margin: 0; padding: 24px 12px; text-align: center; color: var(--muted); font-size: 12px; }
+.stk-none.err { color: var(--error); }
+.modal-actions .stk-count { margin-right: auto; align-self: center; padding-left: 4px; color: var(--muted); font-size: 12px; }

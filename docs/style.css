@@ -286,6 +286,7 @@ html:not(.js) .first .tx { display: block; }
 .px-A { fill: var(--accent-hover); }
 .px-b { fill: var(--syn-env); }
 .px-c { fill: currentColor; }
+.px-B { fill: color-mix(in srgb, var(--syn-env) 70%, #000); }
 .px-g { fill: #3f8f36; }
 .px-G { fill: #2e7a2b; }
 .px-l { fill: #84d160; }
@@ -381,6 +382,10 @@ kbd {
 .os h3 a { font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); padding: 5px 12px; border-radius: 8px; }
 .os h3 a:hover { background: var(--accent); color: var(--accent-text); }
 .os h3 .dl-pair { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Stacks downloads (page 6): the same outlined links as the install cards */
+.stacks-dl { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.stacks-dl a { font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); padding: 5px 12px; border-radius: 8px; }
+.stacks-dl a:hover { background: var(--accent); color: var(--accent-text); }
 .os .which-mac { margin: -8px 0 16px; }
 .os #linux { grid-column: 1 / -1; }
 .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }

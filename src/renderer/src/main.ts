@@ -39,6 +39,7 @@ import { ReviewCopyMode } from './review-copy'
 import type { IncomingComment } from '../../shared/changes'
 import { setupUpdateNotice } from './update-notice'
 import { setupDoi } from './doi'
+import { setupStacks } from './stacks'
 import { Outline, setupOutline } from './outline'
 import { decorateProblems, explain, ExplainHost, statusInWords } from './explain'
 import { select as selectSpot, type Spot } from './explain/tools'
@@ -2674,6 +2675,7 @@ const doi = setupDoi({
   changed: async (p) => (await reloadTree(), await onDiskChange([p]), await refreshIndex()),
   notice: (m) => setCompileStatus(m, 'ok')
 })
+const stacks = setupStacks({ projectRoot: () => project?.root ?? null, doi })
 
 // ---------- Importing: Word ----------
 async function importWordDoc(docx?: string): Promise<void> {
@@ -3015,6 +3017,7 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'export-review': () => import('./review-pdf').then((m) => m.exportReviewPdf({ project: () => project, saveAll, withProgress, modal, ask, log: (l) => progressSink?.(l), engine: () => $<HTMLSelectElement>('engine').value, sessions: () => versions.sessions() })),
   'check-updates': () => updates.checkNow(),
   'add-doi': () => doi.open(),
+  'add-stacks': () => stacks.open(),
   'show-comments': () => layout.show('comments'),
   'toggle-comments': () => layout.toggle('comments'),
   // Suggested changes (changes-store.ts) and the Word round trip (word-review.ts).

@@ -37,6 +37,8 @@ const ICON = {
   history: I('<path d="M3.6 11.5A6.5 6.5 0 1 0 5.4 5.4"/><path d="M5.6 2.8v2.8H2.8M10 6.5V10l2.5 1.5"/>'),
   code: I('<path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/>'),
   cite: I('<path d="M3.5 15.5V11c0-3.5 1.5-5.5 4.5-6.5M3.5 11h4v4.5h-4M11 15.5V11c0-3.5 1.5-5.5 4.5-6.5M11 11h4v4.5h-4"/>'),
+  // Three books lying in a stack: Stacks, the companion citation manager.
+  stacks: I('<path d="M3.5 13.5h13v3h-13zM5 10.5h11v3H5zM4 7.5h10.5v3H4z"/><path d="M13.5 14.2v1.6M14 11.2v1.6M12 8.2v1.6"/>'),
   doi: I('<path d="M10 16.5H5.5A1.5 1.5 0 0 1 4 15V3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v3.5M4 15a1.5 1.5 0 0 1 1.5-1.5H9.5M7.5 6.5h4.5"/><circle cx="13.5" cy="13" r="2.5"/><path d="M15.3 14.8l2 2"/>'),
   bib: I('<path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M8.5 9c-1 0-1 .4-1 1.5s0 1.5-1 1.5c1 0 1 .4 1 1.5s0 1.5 1 1.5M11.5 9c1 0 1 .4 1 1.5s0 1.5 1 1.5c-1 0-1 .4-1 1.5s0 1.5-1 1.5"/>'),
   comment: I('<path d="M3 4.5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1z"/><path d="M10 6v5M7.5 8.5h5"/>'),
@@ -280,6 +282,7 @@ export class Ribbon {
         ${btn('data-cite', ICON.cite, 'Cite', 'Insert \\cite{…} at the cursor and pick a reference from your .bib files')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
+        ${btn('data-run="add-stacks"', ICON.stacks, 'From Stacks', 'Pick papers from your Stacks library, add them to your .bib file and cite them')}
         ${stack(row('data-run="add-doi"', ICON.doi, 'Add by DOI', 'Look up a paper by its DOI or arXiv ID and add it to your .bib file'), row('data-run="import-refs"', ICON.refs, 'Import References', 'Add references from EndNote, Zotero or Mendeley'))}
         ${btn('data-menu="bib"', ICON.bib, 'Open .bib', 'Open the .bib file that holds your references', true)}
       </div>`

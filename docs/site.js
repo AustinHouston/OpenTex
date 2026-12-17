@@ -36,6 +36,11 @@
     ],
     key: ['.yyyy.........', 'yY..yy........', 'y....yyyyyyyyy', 'yy..yy....y.yy', '.yyyy.......y.'],
     tex: ['kkk...k.k', '.k....k.k', '.k.kkk.k.', '.k.k..k.k', '.k.kk.k.k', '...k.....', '...kkk...'],
+    stack: [
+      '...yyyyyyyyyyyyy...', '..yYYYYYYYYYYYYpy..', '..yyyyyyyyyyyyyyy..',
+      '.ggggggggggggggggg.', '.gGGGGGGGGGGGGGGpg.', '.ggggggggggggggggg.',
+      'bbbbbbbbbbbbbbbbbbb', 'bBBBBBBBBBBBBBBBBpb', 'bbbbbbbbbbbbbbbbbbb', 'kkkkkkkkkkkkkkkkkkk'
+    ],
     books: ['aaa......', 'aaa...ggg', 'pppbbbggg', 'aaabbbppp', 'aaapppggg', 'aaabbbggg', 'aaabbbggg', 'aaabbbggg', 'aaabbbggg', 'ppppppppp', 'aaabbbggg', 'kkkkkkkkk']
   }
   function svg(rows, s) {

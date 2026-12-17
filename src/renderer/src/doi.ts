@@ -311,8 +311,29 @@ interface Row {
   note?: string
 }
 
+/** What adding references needs to know about the project (shared with the Stacks picker). */
+export interface BibTarget {
+  bibs: string[] // every .bib in the project
+  preferred: string // the one to offer first, or '__new'
+  canCite: boolean // a .tex file is open
+  citeIn: string // its name
+}
+
+export interface AddRequest {
+  adding: Ref[] // new entries, each with its final key and raw BibTeX
+  citeKeys: string[] // keys to cite (new and already-present ones)
+  bibPath: string // a project .bib, or '__new'
+  wantCite: boolean
+  replace?: { from: number; to: number; text: string; file: string } // pasted text the citation replaces
+}
+
 export interface DoiTool {
   open: (prefill?: string, replace?: { from: number; to: number; text: string; file: string }) => Promise<void>
+  /** Every .bib in the project with its text and entries. */
+  library: () => Promise<{ path: string; text: string; refs: Ref[] }[]>
+  target: () => BibTarget | null
+  /** Write the entries to the .bib, cite them, switch the reference list on, and say so in the status bar. */
+  add: (r: AddRequest) => Promise<void>
 }
 
 export function setupDoi(host: DoiHost): DoiTool {
@@ -346,10 +367,7 @@ export function setupDoi(host: DoiHost): DoiTool {
       await ask('Open your paper’s folder first (File → Open Folder…), then add references to it.', ['OK'])
       return
     }
-    const bibs = allFiles(p.tree, (x) => x.endsWith('.bib'))
-    const preferred = [lastBib, listedBib(bibs) ?? '', bibs[0] ?? ''].find((b) => b && bibs.includes(b)) ?? '__new'
-    const canCite = Boolean(host.view())
-    const citeIn = host.active()?.split('/').pop() ?? ''
+    const { bibs, preferred, canCite, citeIn } = target()!
     const d = document.getElementById('modal') as HTMLDialogElement
     d.innerHTML = `<div class="modal-body doi-dialog">
       <p><b>Add references by DOI</b></p>
@@ -365,8 +383,8 @@ export function setupDoi(host: DoiHost): DoiTool {
     const input = d.querySelector<HTMLTextAreaElement>('[data-ids]')!
     const list = d.querySelector<HTMLElement>('[data-results]')!
     const go = d.querySelector<HTMLButtonElement>('[data-go]')!
-    const target = d.querySelector<HTMLSelectElement>('[data-target]')!
-    target.value = preferred
+    const targetSel = d.querySelector<HTMLSelectElement>('[data-target]')!
+    targetSel.value = preferred
     input.value = prefill
     let rows: Row[] = []
     let looked = '' // the text the rows belong to
@@ -471,10 +489,26 @@ export function setupDoi(host: DoiHost): DoiTool {
     if (!(await done)) return
 
     // ---------- Add them ----------
-    const adding = rows.filter((r) => r.state === 'ok')
-    const citeKeys = rows.filter((r) => r.state === 'ok' || r.state === 'dup').map((r) => r.key!)
-    const wantCite = canCite && (d.querySelector<HTMLInputElement>('[data-doi-cite]')?.checked ?? false)
-    let bibPath = target.value
+    await add({
+      adding: rows.filter((r) => r.state === 'ok').map((r) => ({ ...r.found!.ref, key: r.key!, raw: entryToBibtex(r.found!.entry, r.key!) })),
+      citeKeys: rows.filter((r) => r.state === 'ok' || r.state === 'dup').map((r) => r.key!),
+      bibPath: targetSel.value,
+      wantCite: canCite && (d.querySelector<HTMLInputElement>('[data-doi-cite]')?.checked ?? false),
+      replace
+    })
+  }
+
+  function target(): BibTarget | null {
+    const p = host.project()
+    if (!p) return null
+    const bibs = allFiles(p.tree, (x) => x.endsWith('.bib'))
+    const preferred = [lastBib, listedBib(bibs) ?? '', bibs[0] ?? ''].find((b) => b && bibs.includes(b)) ?? '__new'
+    return { bibs, preferred, canCite: Boolean(host.view()), citeIn: host.active()?.split('/').pop() ?? '' }
+  }
+
+  async function add({ adding, citeKeys, bibPath, wantCite, replace }: AddRequest): Promise<void> {
+    const bibs = target()?.bibs ?? []
+    wantCite = wantCite && Boolean(host.view())
     if (bibPath === '__new') {
       bibPath = 'refs.bib'
       for (let i = 2; bibs.includes(bibPath); i++) bibPath = `refs-${i}.bib`
@@ -483,8 +517,7 @@ export function setupDoi(host: DoiHost): DoiTool {
     if (adding.length) {
       if (host.isDirty(bibPath)) await host.save(bibPath)
       const existing = bibs.includes(bibPath) ? await api.readFile(bibPath).catch(() => '') : ''
-      const refs = adding.map((r) => ({ ...r.found!.ref, key: r.key!, raw: entryToBibtex(r.found!.entry, r.key!) }))
-      const merged = mergeIntoBib(existing, refs)
+      const merged = mergeIntoBib(existing, adding)
       try {
         await api.writeFile(bibPath, merged.text)
       } catch (e) {
@@ -623,5 +656,5 @@ export function setupDoi(host: DoiHost): DoiTool {
     if (e.key === 'Escape') hideNotice()
   })
 
-  return { open }
+  return { open, library, target, add }
 }

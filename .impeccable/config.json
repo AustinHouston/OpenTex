@@ -16,6 +16,24 @@
         "rule": "design-system-font",
         "value": "latin modern roman",
         "createdAt": "2026-12-10T16:27:10.127Z"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-21T14:08:14.665Z",
+        "reason": "The drawn app mock-ups (version history, AI review) show the app's own panels and rows; the site brief keeps them"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-21T14:08:14.691Z",
+        "reason": "1px accent outline on the selected row in the version-history mock-up, as the app draws it"
       }
     ]
   }

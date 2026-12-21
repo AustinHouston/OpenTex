@@ -43,7 +43,7 @@ A simple, reliable LaTeX editor for writing papers. OpenTex opens one project fo
 - **Send to a coworker, review their changes like Word's Track Changes:** coworkers get an ordinary Word file, edit it in Word and send it back; their edits show up in your LaTeX as suggested changes you accept or reject one by one. **AI reviewers** (Claude Code, Claude Desktop and other MCP apps) can suggest changes the same way (see below)
 - **One-click TinyTeX install** if you don't have TeX, and missing packages are installed when a paper needs them
 - **Report a bug or suggest a feature** (Help menu, or Settings → Help and feedback): opens a new GitHub issue in your browser with your OpenTex version, system and TeX already filled in (never names, file paths or text from your papers)
-- **Update notice:** once a day OpenTex checks GitHub for a newer version and says so in the status bar, with a Download link (nothing installs by itself). Help → Check for Updates… checks now; turn it off in Settings
+- **Updates:** once a day OpenTex checks GitHub for a newer version and says so in the status bar. Click **Install** and OpenTex downloads it, checks it against GitHub's SHA-256, and installs it when you quit (or straight away with **Restart now**); nothing downloads until you click. Where OpenTex can't replace itself (the Windows portable zip, or a Mac app still running from the disk image), the notice offers **Download** instead, which opens the release page. Help → Check for Updates… checks now; turn the daily check off in Settings
 
 ## Download
 

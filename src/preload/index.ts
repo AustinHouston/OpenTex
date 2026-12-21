@@ -59,7 +59,10 @@ const api = {
   checkUpdates: () => ipcRenderer.invoke('update:check'),
   skipUpdate: (version: string) => ipcRenderer.invoke('update:skip', version),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
-  onUpdateAvailable: (fn: (info: { version: string; url: string } | null) => void) => ipcRenderer.on('update:available', (_e, info) => fn(info)),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  restartToUpdate: () => ipcRenderer.invoke('update:restart'),
+  onUpdateAvailable: (fn: (info: { version: string; url: string; canInstall: boolean; ready: boolean } | null) => void) => ipcRenderer.on('update:available', (_e, info) => fn(info)),
+  onUpdateProgress: (fn: (p: { version: string; percent: number }) => void) => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   openFeedback: (kind: 'bug' | 'idea') => ipcRenderer.invoke('feedback:open', kind),
   lookUpDoi: (id: string, kind: 'doi' | 'arxiv') => ipcRenderer.invoke('doi:lookup', id, kind),
   // Stacks, the companion citation manager: its libraries and their papers (src/main/stacks.ts).

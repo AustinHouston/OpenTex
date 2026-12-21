@@ -1,7 +1,7 @@
 {
   "name": "opentex",
   "productName": "OpenTex",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "description": "A simple, reliable LaTeX editor that uses your local TeX installation.",
   "main": "./out/main/index.js",
   "desktopName": "opentex.desktop",

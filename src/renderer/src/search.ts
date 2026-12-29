@@ -3,7 +3,7 @@
 // from disk and, for Replace all, written back to disk.
 import './search.css'
 import { EditorView } from '@codemirror/view'
-import { allFiles } from './filetree'
+import { allFiles, CHEVRON } from './filetree'
 import { ask } from './ui'
 import { AppHost, editOpenFile, editText, esc, liveText } from './apphost'
 import type { Layout } from './layout'
@@ -90,6 +90,21 @@ export class ProjectSearch {
     })
     this.body.querySelector<HTMLButtonElement>('.ps-one')!.onclick = () => this.replaceOne()
     this.body.querySelector<HTMLButtonElement>('.ps-all')!.onclick = () => this.replaceAll()
+    // The results by keyboard: Tab to the list, the arrows move through the matches, Enter opens the one shown.
+    this.list.tabIndex = 0
+    this.list.setAttribute('role', 'group')
+    this.list.setAttribute('aria-label', 'Search results')
+    this.list.addEventListener('keydown', (e) => {
+      if (!this.hits.length) return
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+      if (step) {
+        e.preventDefault()
+        this.go((Math.max(0, this.current) + step + this.hits.length) % this.hits.length, false)
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        this.go(Math.max(0, this.current), true)
+      } else if (e.key === 'Escape') host.view.focus()
+    })
     this.list.addEventListener('click', (e) => {
       const t = e.target as HTMLElement
       const hit = t.closest<HTMLElement>('.ps-hit')
@@ -265,7 +280,7 @@ export class ProjectSearch {
       const slash = file.lastIndexOf('/')
       const folded = this.folded.has(file)
       html.push(
-        `<div class="ps-file${folded ? ' folded' : ''}" data-file="${esc(file)}" title="${esc(file)}"><span class="ps-caret">${folded ? '▸' : '▾'}</span><span class="ps-name">${esc(file.slice(slash + 1))}</span><span class="ps-dir">${esc(slash > 0 ? file.slice(0, slash) : '')}</span><span class="ps-count">${idx.length}</span></div>`
+        `<div class="ps-file${folded ? ' folded' : ''}" data-file="${esc(file)}" title="${esc(file)}"><span class="ps-caret" aria-hidden="true">${CHEVRON}</span><span class="ps-name">${esc(file.slice(slash + 1))}</span><span class="ps-dir">${esc(slash > 0 ? file.slice(0, slash) : '')}</span><span class="ps-count">${idx.length}</span></div>`
       )
       if (folded) continue
       for (const i of idx) {

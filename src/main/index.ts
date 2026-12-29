@@ -8,8 +8,8 @@ import { Project } from './project'
 import { cancelCompile, compile, detectTex, outputPdf } from './tex'
 import { gitStatus, synctexForward, synctexInverse } from './extras'
 import { builtinPluginsDir, listPlugins, pluginStorageGet, pluginStorageSet, registerPluginScheme, servePlugins, userPluginsDir } from './plugins'
-import { findPandoc, importWord, installPandoc, pandocVersion } from './pandoc'
-import { installMissing, installPackages, installTinyTex, isTinyTex, notFound } from './tinytex'
+import { cancelPandoc, findPandoc, importWord, installPandoc, pandocVersion } from './pandoc'
+import { cancelTinyTex, installMissing, installPackages, installTinyTex, isTinyTex, notFound } from './tinytex'
 import { loadSettings, loadUserThemes, saveSettings, settingsPath, themesDir } from './settings'
 import { noteWrite, registerHistoryIpc } from './history'
 import { editMenu, registerFileOpsIpc } from './fileops'
@@ -200,8 +200,8 @@ async function buildMenu(): Promise<void> {
         { label: 'Add References from Stacks…', click: () => send('add-stacks') },
         { type: 'separator' },
         { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
-        { label: 'History…', click: () => send('history') },
-        { label: 'Changes Since…', click: () => send('changes-since') },
+        { label: 'Version History…', click: () => send('history') },
+        { label: 'Compare with Earlier…', click: () => send('changes-since') },
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => send('close-tab') },
         { label: 'Close Folder', click: () => send('close-folder') },
         { label: 'Close Window', accelerator: 'CmdOrCtrl+Shift+W', click: () => BrowserWindow.getFocusedWindow()?.close() },
@@ -214,10 +214,11 @@ async function buildMenu(): Promise<void> {
     {
       label: 'View',
       submenu: [
-        { label: 'Toggle Focus Mode', accelerator: 'CmdOrCtrl+Shift+D', click: () => send('focus') },
-        { label: 'Toggle File Tree', accelerator: 'CmdOrCtrl+Shift+T', click: () => send('toggle-sidebar') },
-        { label: 'Toggle Comments', accelerator: 'CmdOrCtrl+Shift+C', click: () => send('toggle-comments') },
-        { label: 'Toggle PDF', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('toggle-pdf') },
+        { label: 'Focus Mode', accelerator: 'CmdOrCtrl+Shift+D', click: () => send('focus') },
+        { label: 'Show or Hide Project', accelerator: 'CmdOrCtrl+Shift+T', click: () => send('toggle-sidebar') },
+        { label: 'Show or Hide Comments', accelerator: 'CmdOrCtrl+Shift+C', click: () => send('toggle-comments') },
+        { label: 'Show or Hide PDF', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('toggle-pdf') },
+        { label: 'Show or Hide the Ribbon', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('show-insert') },
         { type: 'separator' },
         // Zoom keys are handled in the page so both Ctrl and Cmd work on macOS.
         { label: 'Bigger Interface', accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: () => send('zoom-in') },
@@ -235,9 +236,9 @@ async function buildMenu(): Promise<void> {
         { label: 'Show Comments', click: () => send('show-comments') },
         { type: 'separator' },
         { label: 'Send to Coworker…', click: () => send('send-coworker') },
-        { label: 'Open a Returned File…', click: () => send('open-returned') },
+        { label: 'Open Returned File…', click: () => send('open-returned') },
         { label: 'Send Back…', click: () => send('send-back') },
-        { label: 'Show Suggested Changes', click: () => send('show-changes') },
+        { label: 'Show Suggestions', click: () => send('show-changes') },
         { label: 'Next Change', accelerator: 'CmdOrCtrl+Alt+]', click: () => send('next-change') },
         { label: 'Previous Change', accelerator: 'CmdOrCtrl+Alt+[', click: () => send('prev-change') },
         { label: 'Accept Change', accelerator: 'CmdOrCtrl+Alt+Return', registerAccelerator: false, click: () => send('accept-change') },
@@ -296,12 +297,10 @@ async function buildMenu(): Promise<void> {
         { type: 'separator' },
         { label: 'Symbol…', click: () => send('insert-symbol') },
         { label: 'Citation', click: () => send('insert', 'citation') },
-        { label: 'Citation by DOI…', click: () => send('add-doi') },
-        { label: 'Citation from Stacks…', click: () => send('add-stacks') },
+        { label: 'Add Reference by DOI…', click: () => send('add-doi') },
+        { label: 'Add References from Stacks…', click: () => send('add-stacks') },
         { label: 'Cross-reference', click: () => send('insert', 'reference') },
-        { label: 'Footnote', click: () => send('insert', 'footnote') },
-        { type: 'separator' },
-        { label: 'Show Ribbon', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('show-insert') }
+        { label: 'Footnote', click: () => send('insert', 'footnote') }
       ]
     },
     {
@@ -528,6 +527,8 @@ function registerIpc(): void {
   ipcMain.handle('plugins:storageSet', (_e, id: string, key: string, value: unknown) => pluginStorageSet(id, key, value))
 
   ipcMain.handle('tinytex:install', (e) => installTinyTex(progressTo(e.sender)))
+  // The progress dialog's Cancel: stops a TinyTeX install or a Pandoc download (true when one was running).
+  ipcMain.handle('install:cancel', () => [cancelTinyTex(), cancelPandoc()].some(Boolean))
   ipcMain.handle('tex:canInstallPackages', async () => isTinyTex(detectTex((await loadSettings()).texPath).binDir))
   // Fonts in the Home tab: which of these font files TeX can't find (all of them when there's no TeX).
   ipcMain.handle('tex:filesMissing', async (_e, files: unknown) => {

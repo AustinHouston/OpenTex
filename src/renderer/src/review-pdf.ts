@@ -79,7 +79,7 @@ async function savedVersions(project: ProjectInfo): Promise<(Version & { path: s
 export async function exportReviewPdf(host: ReviewHost): Promise<void> {
   const project = host.project()
   if (!project) {
-    await host.ask('Open your paper’s folder first (File → Open Folder…), then export a review PDF.', ['OK'])
+    await host.ask('Open your paper’s folder first (Home → Open → Open Folder…), then export a review PDF.', ['OK'])
     return
   }
   const mainFile = project.mainFile

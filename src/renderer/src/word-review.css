@@ -19,8 +19,9 @@
 #st-returned { display: inline-flex; align-items: center; gap: 2px; color: var(--text); white-space: nowrap; }
 #st-returned.hidden { display: none; }
 #st-returned .wr-n-text { font-weight: 600; margin-right: 4px; }
-#st-returned button.link { font-size: 12px; padding: 0 5px; }
-#st-returned .wr-n-x { color: var(--muted); font-size: 14px; line-height: 1; }
+#st-returned button.link { font-size: var(--type-small); padding: 0 5px; }
+#st-returned .wr-n-x { display: inline-flex; align-items: center; padding: 0 4px; color: var(--muted); }
+#st-returned .wr-n-x svg { width: 12px; height: 12px; }
 #st-returned .wr-n-x:hover { color: var(--text); }
 
 /* "They'll open it in: Word / OpenTex": two choice cards side by side (the selected one gets the accent ring). */

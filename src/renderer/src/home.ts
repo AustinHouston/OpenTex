@@ -74,7 +74,8 @@ const STYLES: { id: Style; name: string; title: string; keys?: string }[] = [
   { id: 'section', name: 'Section', title: '\\section{…}: Heading 1', keys: 'Mod+Alt+1' },
   { id: 'subsection', name: 'Subsection', title: '\\subsection{…}: Heading 2', keys: 'Mod+Alt+2' },
   { id: 'subsubsection', name: 'Subsubsection', title: '\\subsubsection{…}: Heading 3', keys: 'Mod+Alt+3' },
-  { id: 'paragraph', name: 'Paragraph', title: '\\paragraph{…}: Heading 4, a bold run-in heading at the start of a paragraph' }
+  // LaTeX calls it \\paragraph, but next to Normal that name reads as body text: it is named for what it prints.
+  { id: 'paragraph', name: 'Run-in heading', title: '\\paragraph{…}: Heading 4, a bold heading that runs into the first line of its paragraph' }
 ]
 const ALIGNS: { id: Align; name: string; title: string }[] = [
   { id: 'left', name: 'Align Left', title: 'Ragged right edge (\\begin{flushleft}, or \\raggedright in a figure or table)' },
@@ -350,7 +351,7 @@ export function buildHome(pane: HTMLElement, host: HomeHost): Home {
     })
   }
   const colorMenu = (btn: HTMLElement): void => {
-    const sw = COLORS.map((c) => `<button class="hm-swatch${state?.color === c.id ? ' on' : ''}" data-color="${c.id}" style="--sw:${c.hex}" title="${esc(c.name)} (${c.id})" aria-label="${esc(c.name)}"></button>`).join('')
+    const sw = COLORS.map((c) => `<button class="hm-swatch${state?.color === c.id ? ' on' : ''}" data-color="${c.id}" style="--sw:${c.hex}" title="${esc(c.name)}: \\textcolor{${c.id}}{…}" aria-label="${esc(c.name)}"></button>`).join('')
     showPop(
       'color',
       btn,

@@ -21,17 +21,17 @@
 .ot-hv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .ot-hv-kind { font-weight: 600; }
 .ot-hv-muted { color: var(--muted); }
-.ot-hv-small { font-size: 11.5px; }
+.ot-hv-small { font-size: var(--type-label); }
 .ot-hv-title { font-weight: 600; }
 .ot-hv-caption, .ot-hv-journal { color: var(--text); }
 .ot-hv-journal { font-style: italic; }
-.ot-hv-key { font-family: var(--editor-font, monospace); font-size: 11.5px; color: var(--muted); }
+.ot-hv-key { font-family: var(--editor-font, monospace); font-size: var(--type-label); color: var(--muted); }
 .ot-hv-row { display: flex; flex-direction: column; padding: 3px 0; border-top: 1px solid var(--border); }
 .ot-hv-row:first-child { border-top: none; padding-top: 0; }
-.ot-hv-link { color: var(--accent); text-decoration: none; cursor: pointer; word-break: break-all; }
+.ot-hv-link { color: var(--link); text-decoration: none; cursor: pointer; word-break: break-all; }
 .ot-hv-link:hover { text-decoration: underline; }
 .ot-hv-img { align-self: center; min-height: 20px; }
-.ot-hv-img canvas { display: block; border-radius: 3px; background: #fff; }
+.ot-hv-img canvas { display: block; border-radius: 4px; background: #fff; }
 .ot-hv-math { overflow-x: auto; color: var(--text); padding: 2px 0; }
 .ot-hv-math .katex { font-size: 1.15em; color: var(--text); }
 .ot-hv-math .katex-display { margin: 0.2em 0; }

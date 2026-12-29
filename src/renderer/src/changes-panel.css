@@ -19,7 +19,8 @@
 .chp-bulk button { flex: 1; border: 1px solid var(--border); background: var(--bg); padding: 3px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chp-bulk button:hover:not(:disabled) { background: var(--panelAlt); }
 .chp-bulk button:disabled { opacity: 0.5; cursor: default; }
-.changes-panel.chp-none .chp-filters, .changes-panel.chp-none .chp-bulk, .changes-panel.chp-none .chp-markup { display: none; }
+/* No changes yet: nothing to count, filter or mark up, and Send / Open Returned File are in the empty state with their names, so the toolbar goes. */
+.changes-panel.chp-none .chp-bar { display: none; }
 .chp-bar button:focus-visible, .chp-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* The list */
@@ -57,7 +58,7 @@
 .chp-more { margin: -3px -6px -3px auto; }
 
 /* The change itself: old text struck, new text underlined, in the person's colour */
-.chp-diff { margin: 4px 0; font-family: var(--editor-font); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.chp-diff { margin: 4px 0; font-family: var(--editor-font); font-size: var(--type-label); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .chp-diff.clamp { max-height: calc(1.45em * 7); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .chp-diff .chp-eq { color: var(--muted); }
 .changes-panel del { color: var(--chp-author); text-decoration: line-through; text-decoration-thickness: 1px; }
@@ -67,7 +68,7 @@ del + ins { margin-left: 0.4ch; } /* a hair between the struck phrase and its re
 .chp-expand { font-size: 11px; padding: 0 6px 0 0; margin: -2px 0 2px; }
 
 /* Conflicts and changes that couldn't be placed */
-.chp-banner { display: flex; align-items: flex-start; gap: 5px; margin: 4px 0; font-size: 11.5px; line-height: 1.35; }
+.chp-banner { display: flex; align-items: flex-start; gap: 5px; margin: 4px 0; font-size: var(--type-label); line-height: 1.35; }
 .chp-banner svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 .chp-banner.warn { color: var(--warning); }
 .chp-banner.lost { color: var(--error); }
@@ -75,7 +76,7 @@ del + ins { margin-left: 0.4ch; } /* a hair between the struck phrase and its re
 .chp-block { margin: 4px 0; }
 .chp-label { font-size: 11px; color: var(--muted); margin-bottom: 1px; }
 .chp-text {
-  font-family: var(--editor-font); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--editor-font); font-size: var(--type-label); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
   border-left: 2px solid var(--chp-author); padding-left: 6px; max-height: calc(1.45em * 8); overflow: auto;
 }
 .chp-block.was .chp-text { border-left-color: var(--border); color: var(--muted); }
@@ -130,7 +131,7 @@ del + ins { margin-left: 0.4ch; } /* a hair between the struck phrase and its re
 
 /* Nothing to show */
 .chp-empty { color: var(--muted); font-size: 12px; padding: 8px 4px; line-height: 1.5; }
-.chp-empty p { margin: 0 0 8px; }
+.chp-empty p { margin: 0 0 8px; text-wrap: pretty; }
 .chp-empty button.link { padding: 0; font-size: 12px; }
 .chp-empty-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .chp-empty-actions button { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; color: var(--text); }

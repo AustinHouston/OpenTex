@@ -1,22 +1,39 @@
-/* Plain-English explanations in the problems list (see explain/index.ts). */
-.problems li.explained { flex-wrap: wrap; row-gap: 2px; padding-top: 5px; padding-bottom: 5px; }
+/* Plain-English explanations in the problems list (see explain/index.ts).
+   An explained row reads: ✗ file:line and the explanation as the headline (where the raw message
+   was), then the spot, the fixes, and TeX's own words behind a closed "TeX's message" disclosure.
+   The location and the headline run on as one paragraph beside the ✗, so at any panel width the
+   text wraps under the location, never under the mark. */
+.problems li.explained { display: block; position: relative; padding: 5px 12px 5px 34px; line-height: 1.45; }
 .problems li.explained + li { border-top: 1px solid var(--border); }
-.problems li.explained .msg { color: var(--muted); font-family: var(--editor-font, ui-monospace, Menlo, monospace); font-size: 11px; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
-.problems .explain { flex: 1 1 100%; min-width: 0; margin-left: 22px; font-size: 12.5px; line-height: 1.45; color: var(--text); cursor: default; }
-.problems .explain code { font-family: var(--editor-font, ui-monospace, Menlo, monospace); font-size: 11.5px; background: var(--panelAlt); border-radius: 3px; padding: 0 3px; }
-.problems li.follow-on .explain { color: var(--muted); }
+.problems li.explained > .sev { position: absolute; left: 12px; top: 5px; }
+.problems li.explained > .loc { margin-right: 8px; }
+.problems .ex-text { display: inline; font-size: var(--type-small); color: var(--text); overflow-wrap: anywhere; }
+.problems .explain { margin-top: 2px; font-size: var(--type-small); line-height: 1.45; color: var(--text); cursor: default; }
+.problems .ex-text code, .problems .explain code { font-family: var(--editor-font, ui-monospace, Menlo, monospace); font-size: var(--type-label); background: var(--panelAlt); border-radius: 4px; padding: 0 3px; }
+.problems li.follow-on .ex-text, .problems li.follow-on .explain { color: var(--muted); }
 .problems li.follow-on .sev { opacity: 0.6; }
-.problems .ex-at { display: flex; gap: 8px; align-items: baseline; margin-top: 3px; cursor: pointer; min-width: 0; overflow: hidden; }
-.problems .ex-at:hover .ex-line { border-color: var(--accent); }
-.problems .ex-where { color: var(--muted); font-size: 11px; flex: none; }
+.problems button.ex-at { display: flex; gap: 8px; align-items: baseline; max-width: 100%; min-width: 0; margin-top: 1px; padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.problems button.ex-at:hover { background: none; }
+.problems .ex-at:hover .ex-line { border-color: var(--muted); }
+.problems .ex-where { color: var(--muted); font-size: var(--type-label); flex: none; }
 .problems .ex-at code.ex-line { background: var(--bg); border: 1px solid var(--border); padding: 1px 6px; white-space: pre; overflow: hidden; flex: 0 1 auto; text-overflow: ellipsis; min-width: 0; }
 .problems .ex-line mark { background: none; color: var(--error); font-weight: 700; text-decoration: underline wavy var(--error); text-underline-offset: 3px; }
 .problems li.warning .ex-line mark { color: var(--warning); text-decoration-color: var(--warning); }
 .problems .ex-fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; align-items: center; }
-.problems button.ex-fix { border: 1px solid var(--border); background: var(--bg); padding: 2px 9px; font-size: 12px; border-radius: 5px; }
+.problems button.ex-fix { border: 1px solid var(--border); background: var(--bg); padding: 2px 9px; font-size: var(--type-small); border-radius: 5px; }
 .problems button.ex-fix:hover { border-color: var(--accent); background: var(--panelAlt); }
 .problems button.ex-fix:first-child:not(.primary) { border-color: var(--accent); color: var(--accent); }
 .problems button.ex-fix:disabled { opacity: 0.5; cursor: default; }
 .problems button.ex-fix.primary { background: var(--accent); color: var(--accentText); border-color: var(--accent); }
 .problems button.ex-fix code { background: none; padding: 0; color: inherit; }
-.problems .ex-done { color: var(--muted); font-size: 12px; }
+.problems .ex-done { color: var(--muted); font-size: var(--type-small); }
+.problems button.ex-at:focus-visible, .problems button.ex-fix:focus-visible, .problems .ex-raw > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* TeX's own message: there for people who know LaTeX (or want to search for it), closed until asked for. */
+.problems .ex-raw { margin-top: 4px; }
+.problems .ex-raw > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; padding: 1px 4px; border-radius: 4px; color: var(--muted); font-size: var(--type-label); cursor: pointer; user-select: none; }
+.problems .ex-raw > summary::-webkit-details-marker { display: none; }
+.problems .ex-raw > summary:hover { color: var(--text); }
+.problems .ex-caret { width: 8px; height: 8px; flex: none; transition: transform 0.12s; }
+.problems .ex-raw[open] .ex-caret { transform: rotate(90deg); }
+.problems li.explained .msg { display: block; margin: 2px 0 2px 12px; color: var(--muted); font-family: var(--editor-font, ui-monospace, Menlo, monospace); font-size: var(--type-label); overflow-wrap: anywhere; white-space: pre-wrap; cursor: text; user-select: text; }

@@ -295,8 +295,9 @@ export function changeHtml(s: Pick<Suggestion, 'quote' | 'insert' | 'prefix' | '
 // ---------- Icons (1.5px line drawings) ----------
 
 const ICON = {
-  send: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 16.5 3.5 12 17l-2.6-5.4L3 9.5zM9.4 11.6l3.4-3.4"/></svg>',
-  inbox: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 11.5V15a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 17 15v-3.5M3 11.5h4l1 2h4l1-2h4M10 3v7M7 7.2l3 3 3-3"/></svg>',
+  // Send to Coworker and Open Returned File: the same drawings as their tiles on the Review ribbon (ribbon.ts ICON.send, ICON.returned).
+  send: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 9.5l14.5-6-5 14-2.5-6z"/><path d="M9.5 11.5L17 3.5"/></svg>',
+  returned: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M12.5 13.5h-5V9M7.5 13.5l4.5-4.5"/></svg>',
   caret: '<svg class="chp-caret" viewBox="0 0 8 8" aria-hidden="true"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg>',
   right: '<svg class="chp-caret" viewBox="0 0 8 8" aria-hidden="true"><path d="M3 1.75 5.25 4 3 6.25"/></svg>',
   more: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.4"/></svg>',
@@ -328,7 +329,7 @@ export function createChangesPanel(h: PanelHandlers): ChangesPanel {
       <div class="chp-row">
         <span class="chp-count" aria-live="polite"></span>
         <button class="icon small" data-act="send" title="Send to Coworker… — a Word or OpenTex copy they edit and send back" aria-label="Send to Coworker">${ICON.send}</button>
-        <button class="icon small" data-act="open-returned" title="Open a Returned Word File…" aria-label="Open a Returned Word File">${ICON.inbox}</button>
+        <button class="icon small" data-act="open-returned" title="Open Returned File… — a Word or OpenTex file a coworker sent back" aria-label="Open Returned File">${ICON.returned}</button>
         <button class="chp-markup" data-act="markup" aria-haspopup="menu" aria-expanded="false" title="How suggested changes show in the editor"><span>All Markup</span>${ICON.caret}</button>
       </div>
       <div class="chp-row chp-filters">
@@ -534,11 +535,13 @@ export function createChangesPanel(h: PanelHandlers): ChangesPanel {
   }
 
   function emptyRow(m: PanelModel): Row {
-    if (!m.suggestions.length && m.reviews.length) return { key: 'empty:none', html: '<div class="chp-empty"><p>No suggested changes in the text.</p></div>' }
+    // With no changes the toolbar is hidden (changes-panel.css .chp-none), so Send and Open Returned File appear once, here, with their names.
+    const actions = `<div class="chp-empty-actions"><button class="secondary" data-act="send">${ICON.send}Send to Coworker…</button><button class="secondary" data-act="open-returned">${ICON.returned}Open Returned File…</button></div>`
+    if (!m.suggestions.length && m.reviews.length) return { key: 'empty:none', html: `<div class="chp-empty"><p>No suggested changes in the text.</p>${actions}</div>` }
     if (!m.suggestions.length) {
       return {
         key: 'empty',
-        html: `<div class="chp-empty"><p>No suggested changes yet. Send your paper to a coworker (as a Word file, or an OpenTex file if they have OpenTex) and open it here when they send it back, or ask an AI reviewer to read it (see Settings → AI reviewers).</p><p>Nothing in your .tex files changes until you accept.</p><div class="chp-empty-actions"><button class="secondary" data-act="send">${ICON.send}Send to Coworker…</button><button class="secondary" data-act="open-returned">${ICON.inbox}Open Returned File…</button></div></div>`
+        html: `<div class="chp-empty"><p>No suggested changes yet. Send your paper to a coworker (as a Word file, or an OpenTex file if they have OpenTex) and open it here when they send it back, or ask an AI reviewer to read it (see Settings → AI reviewers).</p><p>Nothing in your .tex files changes until you accept.</p>${actions}</div>`
       }
     }
     const inScope = m.suggestions.filter((s) => (!filter.author || s.author === filter.author) && (!filter.review || s.review === filter.review))
@@ -672,15 +675,17 @@ export function createChangesPanel(h: PanelHandlers): ChangesPanel {
         return h.openReturned()
       case 'markup': {
         const r = target.getBoundingClientRect()
-        const items: MenuItem[] = MARKUP.map(([k, label, tip]) => [
-          `${k === markup ? '✓' : ' '}  ${label}`,
-          () => {
+        const items: MenuItem[] = MARKUP.map(([k, label, tip]) => ({
+          label,
+          checked: k === markup,
+          radio: true,
+          tip,
+          run: () => {
             markup = k
             markupBtn.querySelector('span')!.textContent = label
             h.setMarkup(k)
-          },
-          tip
-        ])
+          }
+        }))
         return contextMenu(r.left, r.bottom + 4, items, { opener: target })
       }
       case 'accept-shown':

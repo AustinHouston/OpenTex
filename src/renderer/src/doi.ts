@@ -22,6 +22,8 @@ export interface DoiHost {
   /** A file was written on disk: reload the tree, the open copy and the citation list. */
   changed: (path: string) => Promise<void>
   notice: (msg: string) => void
+  /** Home → Open → Open Folder… (the folder picker), so "open a folder first" can offer it as a button. */
+  chooseFolder?: () => void | Promise<void>
 }
 
 interface Api {
@@ -334,10 +336,18 @@ export interface DoiTool {
   target: () => BibTarget | null
   /** Write the entries to the .bib, cite them, switch the reference list on, and say so in the status bar. */
   add: (r: AddRequest) => Promise<void>
+  /** "Open your paper's folder first, then <then>": names where Open Folder is, and offers it as a button when the host can open the picker. */
+  needFolder: (then: string) => Promise<void>
 }
 
 export function setupDoi(host: DoiHost): DoiTool {
   let lastBib = ''
+
+  async function needFolder(then: string): Promise<void> {
+    const message = `Open your paper’s folder first (Home → Open → Open Folder…), then ${then}.`
+    if (!host.chooseFolder) return void (await ask(message, ['OK']))
+    if ((await ask(message, ['Open Folder…', 'Cancel'])) === 0) await host.chooseFolder()
+  }
 
   /** Every .bib in the project with its text, keys and DOIs. */
   async function library(): Promise<{ path: string; text: string; refs: Ref[] }[]> {
@@ -364,15 +374,16 @@ export function setupDoi(host: DoiHost): DoiTool {
   async function open(prefill = '', replace?: { from: number; to: number; text: string; file: string }): Promise<void> {
     const p = host.project()
     if (!p) {
-      await ask('Open your paper’s folder first (File → Open Folder…), then add references to it.', ['OK'])
+      await needFolder('add references to it')
       return
     }
     const { bibs, preferred, canCite, citeIn } = target()!
     const d = document.getElementById('modal') as HTMLDialogElement
     d.innerHTML = `<div class="modal-body doi-dialog">
-      <p><b>Add references by DOI</b></p>
-      <p class="hint">Paste DOIs or arXiv IDs, one per line. OpenTex looks each one up online (at doi.org, or arxiv.org) and adds it to your <code>.bib</code> file.</p>
-      <textarea data-ids rows="4" spellcheck="false" placeholder="10.1126/science.1102896&#10;https://doi.org/10.1038/nature14539&#10;arXiv:1706.03762"></textarea>
+      <h2 class="modal-title" id="modal-title">Add References by DOI</h2>
+      <p class="hint" id="doi-what">Paste DOIs or arXiv IDs, one per line. OpenTex looks each one up online (at doi.org, or arxiv.org) and adds it to your <code>.bib</code> file.</p>
+      <textarea data-ids rows="4" spellcheck="false" aria-label="DOIs or arXiv IDs, one per line" aria-describedby="doi-what doi-examples"></textarea>
+      <p class="hint doi-examples" id="doi-examples">For example <code>10.1126/science.1102896</code>, <code>https://doi.org/10.1038/nature14539</code> or <code>arXiv:1706.03762</code>.</p>
       <ul class="doi-results" data-results></ul>
       <div class="doi-opts">
         <label>Add to <select data-target>${bibChoices(bibs).map((c) => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join('')}</select></label>
@@ -395,9 +406,14 @@ export function setupDoi(host: DoiHost): DoiTool {
         ...rows.map((r) => {
           const li = document.createElement('li')
           li.className = `doi-row ${r.state}`
-          const mark = { wait: '…', ok: '✓', dup: '=', err: '✗' }[r.state]
-          li.innerHTML = `<span class="doi-mark"></span><div><div class="doi-main"></div><div class="doi-sub"></div></div>`
-          li.querySelector('.doi-mark')!.textContent = mark
+          const mark = {
+            wait: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h.01M8 8h.01M12 8h.01"/></svg>',
+            ok: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+            dup: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6h8M4 10h8"/></svg>',
+            err: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>'
+          }[r.state]
+          const said = { wait: 'Looking up', ok: 'Found', dup: 'Already in your references', err: 'Not found' }[r.state]
+          li.innerHTML = `<span class="doi-mark">${mark}<span class="sr-only">${said}: </span></span><div><div class="doi-main"></div><div class="doi-sub"></div></div>`
           li.querySelector('.doi-main')!.textContent = r.found?.preview ?? r.input
           li.querySelector('.doi-sub')!.textContent = r.state === 'wait' ? `Looking up ${r.input}…` : r.state === 'ok' ? `${r.input} · will be added as ${r.key}` : (r.note ?? '')
           return li
@@ -483,6 +499,8 @@ export function setupDoi(host: DoiHost): DoiTool {
       whenClosed(d, () => resolve(false))
     })
     render()
+    d.removeAttribute('aria-label') // a message dialog before this one may have left its own name on the shared #modal
+    d.setAttribute('aria-labelledby', 'modal-title')
     d.showModal()
     input.focus()
     if (prefill.trim()) void lookUpAll()
@@ -656,5 +674,5 @@ export function setupDoi(host: DoiHost): DoiTool {
     if (e.key === 'Escape') hideNotice()
   })
 
-  return { open, library, target, add }
+  return { open, library, target, add, needFolder }
 }

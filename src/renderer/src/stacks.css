@@ -4,15 +4,15 @@
 .stk-dialog.stk-empty p { line-height: 1.5; }
 .stk-dialog .hint { color: var(--muted); font-size: 12px; }
 .stk-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
-.stk-head p { margin: 0; flex: 1; }
+.stk-head .modal-title { margin: 0; flex: 1; }
 .stk-head select { max-width: 320px; }
 .stk-lib { color: var(--muted); font-size: 12px; }
 .stk-bar { display: flex; gap: 8px; margin-bottom: 8px; }
 .stk-bar input[type='search'] {
-  flex: 1; min-width: 0; padding: 5px 8px; font: inherit; font-size: 12.5px;
+  flex: 1; min-width: 0; padding: 5px 8px; font: inherit; font-size: var(--type-small);
   background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
 }
-.stk-bar input[type='search']:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: var(--accent); }
+.stk-bar input[type='search']:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .stk-bar select { max-width: 220px; }
 
 .stk-list {
@@ -27,7 +27,7 @@
 .stk-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .stk-row input { flex: none; margin: 2px 0 0; }
 .stk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.stk-title { font-size: 12.5px; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-title { font-size: var(--type-small); line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stk-meta { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stk-key {
   flex: none; max-width: 30%; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

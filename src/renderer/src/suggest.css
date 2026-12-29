@@ -57,7 +57,7 @@
 
 .cm-sg-gutter { width: 5px; }
 .cm-sg-gutter .cm-gutterElement { padding: 0 !important; display: flex; justify-content: flex-end; }
-.cm-sg-bar { width: 3px; height: 100%; background: var(--sg); border-radius: 1px; cursor: pointer; }
+.cm-sg-bar { width: 3px; height: 100%; background: var(--sg); border-radius: 2px; cursor: pointer; }
 .cm-sg-bar.sg-conflict { background: var(--error); }
 .cm-sg-bar.sg-sel { width: 4px; }
 
@@ -83,7 +83,7 @@ body.focus .cm-sg-ins { display: none; }
 .sg-who { display: inline-flex; align-items: center; gap: 6px; }
 .sg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sg); flex: none; }
 .sg-badge {
-  font-size: 10px;
+  font-size: var(--type-label);
   font-weight: 600;
   letter-spacing: 0.04em;
   padding: 0 4px;
@@ -103,5 +103,5 @@ body.focus .cm-sg-ins { display: none; }
 .sg-actions { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
 .sg-actions button { padding: 3px 10px; font-size: 12px; }
 .sg-actions button:not(.primary):not(.sg-link) { background: var(--bg); border-color: var(--border); }
-.sg-actions .sg-link { margin-left: auto; color: var(--accent); padding: 2px 6px; }
+.sg-actions .sg-link { margin-left: auto; color: var(--link); padding: 2px 6px; }
 .sg-actions .sg-link:hover { background: none; text-decoration: underline; }

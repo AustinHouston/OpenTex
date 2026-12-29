@@ -15,7 +15,7 @@ import { closeContextMenu, contextMenu } from './ui'
 export interface RibbonHost {
   run: (action: string) => void
   // Menus get the tile that opened them, for aria-expanded and to hand the keyboard focus back on Escape.
-  recentMenu: (x: number, y: number, opener: HTMLElement) => void // Open Folder…, the recent folders, Example Paper, Close Folder
+  recentMenu: (x: number, y: number, opener: HTMLElement) => void // Home → Open: Open Folder…, the recent folders, Example Paper, Close Folder
   bibMenu: (x: number, y: number, opener: HTMLElement) => void // open the project's .bib file (choose one if there are several)
   reviewMenu: (kind: 'accept' | 'reject', x: number, y: number, opener: HTMLElement) => void // suggested changes: accept / reject this one or all
   view: () => EditorView | null // null when no .tex file is open
@@ -28,7 +28,7 @@ export interface RibbonHost {
 const I = (d: string): string => `<svg viewBox="0 0 20 20">${d}</svg>`
 const ICON = {
   newProject: I('<path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M10 9v6M7 12h6"/>'),
-  recent: I('<circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/>'),
+  open: I('<path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 2h7.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/>'),
   word: I('<path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M7 9.5l1 4 2-3 2 3 1-4"/>'),
   wordOut: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V10"/><path d="M7 10.5l1 4 2-3 2 3 1-4M12.5 2.5h5v5M17.5 2.5l-5.5 5.5"/>'),
   review: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M7 8h4M7 10.5h4M7 13h3"/><path d="M13 8.5h4.5v4h-2l-1.5 1.3v-1.3h-1z"/>'),
@@ -51,6 +51,8 @@ const ICON = {
   changes: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M10 6.5v4M8 8.5h4M8 13.5h4"/>'),
   // Suggested changes
   send: I('<path d="M2.5 9.5l14.5-6-5 14-2.5-6z"/><path d="M9.5 11.5L17 3.5"/>'),
+  // A reply arrow: back the way it came.
+  reply: I('<path d="M8 5.5 3.5 10 8 14.5"/><path d="M3.5 10H12a4.5 4.5 0 0 1 4.5 4.5v1"/>'),
   returned: I('<path d="M11.5 2.5H5a.5.5 0 0 0-.5.5v14a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V6.5z"/><path d="M12.5 13.5h-5V9M7.5 13.5l4.5-4.5"/>'),
   tracked: I('<path d="M3.5 4.5v11"/><path d="M6.5 6.5h10M6.5 10h7M6.5 13.5h9"/><path d="M8.5 10h3" stroke-width="2.4"/>'),
   accept: I('<circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.4-4.6"/>'),
@@ -75,9 +77,15 @@ const stack = (...tiles: string[]): string => `<div class="rb-stack">${tiles.joi
 
 const ISSUES_URL = 'https://github.com/AustinHouston/OpenTex/issues'
 const PLUGIN_HELP_URL = 'https://github.com/AustinHouston/OpenTex#plugins'
+/** Ends the name of a menu row that opens the web browser (menu rows have no icon slot for a mark). */
+const BROWSER = '(opens your browser)'
+/** What a pane gives up, a step at a time, when its tiles don't fit (styles.css says what each step takes away). */
+const TIGHT = ['rb-tight-1', 'rb-tight-2', 'rb-tight-3']
+const NO_CHANGES = 'No suggested changes in this paper'
 
 export class Ribbon {
   private tab: string
+  private reviewCount = 0
 
   constructor(private root: HTMLElement, private host: RibbonHost) {
     this.tab = ((): string => {
@@ -104,6 +112,7 @@ export class Ribbon {
     })
     this.buildHome()
     this.renderDesign()
+    this.watchReviewCount()
     this.select(this.tab, false)
     this.watchOverflow()
   }
@@ -121,17 +130,20 @@ export class Ribbon {
         ['Getting Started', run('getting-started'), 'How to write, compile, cite, add figures and tables, and send the paper to a coworker'],
         ['Keyboard Shortcuts', run('keyboard-shortcuts'), 'Every keyboard shortcut in OpenTex'],
         null,
-        ['Report a Bug…',run('report-bug'), 'Tell us what went wrong. OpenTex shows you what it will send, then opens a GitHub issue in your browser.'],
-        ['Suggest a Feature…', run('suggest-feature'), 'Something OpenTex should do. Opens a GitHub issue in your browser for you to fill in.'],
-        ['See All Issues on GitHub', () => window.open(ISSUES_URL), 'Known bugs and ideas. Opens GitHub in your browser.'],
+        // Rows that leave the app say so in their name (BROWSER), and in their tooltip.
+        [`Report a Bug… ${BROWSER}`, run('report-bug'), 'Tell us what went wrong. OpenTex shows you what it will send, then opens a GitHub issue in your browser.'],
+        [`Suggest a Feature… ${BROWSER}`, run('suggest-feature'), 'Something OpenTex should do. Opens a GitHub issue in your browser for you to fill in.'],
+        [`See All Issues on GitHub ${BROWSER}`, () => window.open(ISSUES_URL), 'Known bugs and ideas. Opens GitHub in your browser.'],
         null,
-        ['How to Make a Plugin', () => window.open(PLUGIN_HELP_URL), 'The plugin guide in the README. Opens GitHub in your browser.'],
+        [`How to Make a Plugin ${BROWSER}`, () => window.open(PLUGIN_HELP_URL), 'The plugin guide in the README. Opens GitHub in your browser.'],
         null,
         ['Open the Example Paper', run('open-example'), 'A short paper that shows what OpenTex can do'],
         ['Check for Updates…', run('check-updates')]
       ], { opener: help })
     }
-    this.root.querySelector<HTMLButtonElement>('#rb-settings')!.onclick = () => this.host.run('settings')
+    const settings = this.root.querySelector<HTMLButtonElement>('#rb-settings')!
+    settings.onclick = () => this.host.run('settings')
+    settings.title = `Settings (${shortcut('Mod+,')})` // the platform's way: ⌘, on a Mac, Ctrl+, elsewhere
     this.root.querySelector<HTMLButtonElement>('#rb-collapse')!.onclick = () => this.setCollapsed(!document.body.classList.contains('ribbon-collapsed'))
     this.setCollapsed(false)
   }
@@ -209,19 +221,49 @@ export class Ribbon {
     b.setAttribute('aria-expanded', String(!on))
   }
 
-  /** A pane wider than the window scrolls sideways; fade the clipped edge so it doesn't end silently. */
+  /**
+   * Make the open pane fit: measured with every label showing, it gives up one step at a time
+   * (TIGHT) until nothing is cut, and gets the labels back as soon as there is room. A step depends
+   * on what the pane holds, never on the window's width alone, so a short tab keeps its words in a
+   * narrow window. Design's note counts as cut when it would end in "…".
+   */
+  private fit(p: HTMLElement): void {
+    if (!p.clientWidth) return // not the open tab, or the ribbon is collapsed
+    const fits = (): boolean => {
+      if (p.scrollWidth - p.clientWidth > 1) return false
+      const note = p.querySelector<HTMLElement>('.ds-note')
+      return !note || note.scrollWidth - note.clientWidth <= 1
+    }
+    const tight = TIGHT.some((c) => p.classList.contains(c))
+    if (!tight && fits()) return
+    // From the full-label width every time: the same width always gives the same step, so it can't flicker.
+    p.classList.remove(...TIGHT)
+    for (let n = 0; n < TIGHT.length && !fits(); n++) p.classList.add(TIGHT[n])
+  }
+
+  /** A pane still wider than the window scrolls sideways; fade the clipped edge so it doesn't end silently. */
   private watchOverflow(): void {
     const update = (p: HTMLElement): void => {
       const more = p.scrollWidth - p.clientWidth
       p.classList.toggle('clip-right', more > 1 && p.scrollLeft < more - 1)
       p.classList.toggle('clip-left', more > 1 && p.scrollLeft > 1)
     }
+    const refit = (p: HTMLElement): void => {
+      this.fit(p)
+      update(p)
+    }
     const panes = [...this.root.querySelectorAll<HTMLElement>('.rb-pane')]
-    const ro = new ResizeObserver(() => panes.forEach(update))
+    const ro = new ResizeObserver(() => panes.forEach(refit))
     panes.forEach((p) => {
-      ro.observe(p)
+      // The border box: a step that changes the pane's padding must not count as a resize.
+      ro.observe(p, { box: 'border-box' })
       p.addEventListener('scroll', () => update(p), { passive: true })
-      new MutationObserver(() => update(p)).observe(p, { childList: true, subtree: true })
+      new MutationObserver((records) => {
+        // Home's font, size and style boxes have fixed widths and change their text as the cursor moves: nothing to refit.
+        const fixed = records.every((r) => (r.target instanceof Element ? r.target : r.target.parentElement)?.closest('.hm-box'))
+        if (fixed) update(p)
+        else refit(p)
+      }).observe(p, { childList: true, subtree: true })
     })
   }
 
@@ -246,14 +288,22 @@ export class Ribbon {
     if (tab === 'design') this.renderDesign()
     if (tab === 'citations') this.buildCitations()
     if (tab === 'review') this.buildReview()
+    this.fit(this.openPane())
   }
 
   /** Buttons with data-run run that action; data-menu buttons open a drop-down under themselves. */
   private wire(el: HTMLElement, menus: Record<string, (x: number, y: number, opener: HTMLElement) => void> = {}): void {
-    el.querySelectorAll<HTMLButtonElement>('[data-run]').forEach((b) => (b.onclick = () => this.host.run(b.dataset.run!)))
+    // A dimmed tile (Review's, with no suggested changes) says why in the status bar and does nothing else.
+    const idle = (b: HTMLElement): boolean => {
+      if (b.getAttribute('aria-disabled') !== 'true') return false
+      this.host.notice(`${NO_CHANGES}.`)
+      return true
+    }
+    el.querySelectorAll<HTMLButtonElement>('[data-run]').forEach((b) => (b.onclick = () => idle(b) || this.host.run(b.dataset.run!)))
     el.querySelectorAll<HTMLButtonElement>('[data-menu]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation()
+        if (idle(b)) return closeContextMenu()
         if (b.getAttribute('aria-expanded') === 'true') return closeContextMenu()
         const r = b.getBoundingClientRect()
         menus[b.dataset.menu!]?.(r.left, r.bottom + 4, b)
@@ -267,7 +317,7 @@ export class Ribbon {
     const el = this.root.querySelector<HTMLElement>('[data-pane=home]')!
     el.innerHTML = `
       <div class="rb-group">
-        ${stack(row('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template'), row('data-menu="recent"', ICON.recent, 'Open Recent', 'Open a folder, one you opened recently, or the example paper', true))}
+        ${stack(row('data-run="new-project"', ICON.newProject, 'New Project', 'Start a new paper from a blank or example template'), row('data-menu="recent"', ICON.open, 'Open', 'Open a folder: choose one, go back to one you opened recently, open the example paper, or close this folder', true))}
         ${btn('data-run="save"', ICON.save, 'Save', `Save the current file (${shortcut('Mod+S')})`)}
         ${stack(row('data-run="import-word"', ICON.word, 'Import Word', 'Turn a .docx into a LaTeX project'), row('data-run="export-word"', ICON.wordOut, 'Export Word', 'Save the paper as a Word file for co-authors or a journal'))}
       </div>`
@@ -279,12 +329,12 @@ export class Ribbon {
     if (el.childElementCount) return
     el.innerHTML = `
       <div class="rb-group">
-        ${btn('data-cite', ICON.cite, 'Cite', 'Insert \\cite{…} at the cursor and pick a reference from your .bib files')}
+        ${btn('data-cite', ICON.cite, 'Cite', 'Insert \\cite{…} at the cursor and pick a reference from your reference list')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="add-stacks"', ICON.stacks, 'From Stacks', 'Pick papers from your Stacks library, add them to your .bib file and cite them')}
-        ${stack(row('data-run="add-doi"', ICON.doi, 'Add by DOI', 'Look up a paper by its DOI or arXiv ID and add it to your .bib file'), row('data-run="import-refs"', ICON.refs, 'Import References', 'Add references from EndNote, Zotero or Mendeley'))}
-        ${btn('data-menu="bib"', ICON.bib, 'Open .bib', 'Open the .bib file that holds your references', true)}
+        ${btn('data-run="add-stacks"', ICON.stacks, 'From Stacks', 'Pick papers from Stacks, the companion app that keeps your library of papers: they are added to your reference list and cited at the cursor')}
+        ${stack(row('data-run="add-doi"', ICON.doi, 'Add by DOI', 'Look up a paper by its DOI or arXiv ID and add it to your reference list'), row('data-run="import-refs"', ICON.refs, 'Import References', 'Add references from EndNote, Zotero or Mendeley'))}
+        ${btn('data-menu="bib"', ICON.bib, 'Open Reference List', 'Open your reference list (the project’s .bib file) to look over or edit its entries', true)}
       </div>`
     this.wire(el, { bib: (x, y, b) => this.host.bibMenu(x, y, b) })
     el.querySelector<HTMLButtonElement>('[data-cite]')!.onclick = () => {
@@ -301,21 +351,21 @@ export class Ribbon {
     el.innerHTML = `
       <div class="rb-group">
         ${btn('data-run="send-coworker"', ICON.send, 'Send to Coworker', 'Email a Word copy with Track Changes on (or an OpenTex copy, if they have OpenTex); when it comes back, their changes show up for you to accept or reject')}
-        ${btn('data-run="send-back"', ICON.send, 'Send Back', 'This is a review copy of someone else’s paper: send your changes and comments back to them')}
+        ${btn('data-run="send-back"', ICON.reply, 'Send Back', 'This is a review copy of someone else’s paper: send your changes and comments back to them')}
         ${stack(row('data-run="open-returned"', ICON.returned, 'Open Returned File', 'Bring in a Word file or OpenTex file a coworker sent back (you can also drag it onto the window)'), row('data-run="export-review"', ICON.review, 'Review PDF', 'Save a PDF with the comments in the margin and the changes marked, for co-authors'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${btn('data-run="toggle-changes"', ICON.tracked, 'Changes', 'Show or hide the Changes panel: suggested changes from coworkers and AI reviewers, and how they show in the text (Markup)')}
-        ${btn('data-menu="accept"', ICON.accept, 'Accept', `Accept this change (${shortcut('Mod+Alt+Return')}), all changes, or all from one person`, true)}
-        ${btn('data-menu="reject"', ICON.reject, 'Reject', `Reject this change (${shortcut('Mod+Alt+Backspace')}), all changes, or all from one person`, true)}
-        ${stack(mini('data-run="prev-change"', ICON.prev, 'Previous', 'Go to the previous suggested change'), mini('data-run="next-change"', ICON.next, 'Next', 'Go to the next suggested change'))}
+        ${btn('data-run="toggle-changes"', ICON.tracked, 'Suggestions', 'Show or hide the Suggestions panel: suggested changes from coworkers and AI reviewers, and how they show in the text (Markup)')}
+        ${btn('data-menu="accept" data-idle="to accept"', ICON.accept, 'Accept', `Accept this change (${shortcut('Mod+Alt+Return')}), all changes, or all from one person`, true)}
+        ${btn('data-menu="reject" data-idle="to reject"', ICON.reject, 'Reject', `Reject this change (${shortcut('Mod+Alt+Backspace')}), all changes, or all from one person`, true)}
+        ${stack(mini('data-run="prev-change" data-idle', ICON.prev, 'Previous', 'Go to the previous suggested change'), mini('data-run="next-change" data-idle', ICON.next, 'Next', 'Go to the next suggested change'))}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
         ${btn('data-run="add-comment"', ICON.comment, 'Add Comment', `Comment on the selected text (${shortcut('Mod+Shift+M')})`)}
         ${btn('data-run="toggle-comments"', ICON.comments, 'Comments', 'Show or hide the Comments panel')}
       </div><div class="rb-sep"></div>
       <div class="rb-group">
-        ${stack(row('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project'), row('data-run="changes-since"', ICON.changes, 'Changes Since…', 'Everything that changed in the project since a day or version you choose'))}
+        ${stack(row('data-run="history"', ICON.history, 'Version History', 'Earlier versions of this file, and what changed in the project'), row('data-run="changes-since"', ICON.changes, 'Compare with Earlier…', 'Everything that changed in the project since a day or version you choose'))}
       </div>`
     // How changes show in the text (Markup) is chosen in the Changes panel, next to the changes themselves.
     this.wire(el, {
@@ -325,6 +375,40 @@ export class Ribbon {
     // main.ts keeps these in step with the Comments and Changes panels from here on.
     el.querySelector('[data-run=toggle-comments]')!.setAttribute('aria-pressed', String(!document.body.classList.contains('comments-off')))
     el.querySelector('[data-run=toggle-changes]')!.setAttribute('aria-pressed', String(document.body.classList.contains('changes-shown')))
+    this.showReviewCount()
+  }
+
+  /**
+   * How many suggested changes are still undecided. With none, Accept, Reject, Previous and Next have
+   * nothing to act on: they dim, their tooltips say why, and so does a click (wire). They are marked
+   * aria-disabled and not disabled, so they stay in reach of the keyboard and a click on one doesn't
+   * take the cursor out of the text. The count comes from the status bar (watchReviewCount);
+   * main.ts can also call this directly.
+   */
+  setReviewCount(n: number): void {
+    if (n === this.reviewCount) return
+    this.reviewCount = n
+    this.showReviewCount()
+  }
+
+  private showReviewCount(): void {
+    const idle = this.reviewCount === 0
+    // (Nothing to do until Review is built: buildReview calls this.)
+    for (const b of this.root.querySelectorAll<HTMLButtonElement>('[data-pane=review] [data-idle]')) {
+      b.dataset.tip ??= b.title
+      b.setAttribute('aria-disabled', String(idle))
+      // A full tile's tooltip names what there is nothing of; a mini tile's starts with its name, as always.
+      b.title = !idle ? b.dataset.tip : b.classList.contains('rb-mini') ? `${b.getAttribute('aria-label')}: ${NO_CHANGES}` : `${NO_CHANGES} ${b.dataset.idle}`
+    }
+  }
+
+  /** The status bar's "3 suggested changes" item is kept current by the Changes store (hidden when there are none): follow it. */
+  private watchReviewCount(): void {
+    const st = document.getElementById('st-changes')
+    if (!st) return
+    const read = (): void => this.setReviewCount(st.classList.contains('hidden') || !st.textContent ? 0 : parseInt(st.textContent.replace(/\D/g, ''), 10) || 1)
+    new MutationObserver(read).observe(st, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true })
+    read()
   }
 
   renderDesign(): void {

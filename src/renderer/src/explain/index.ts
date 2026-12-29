@@ -96,27 +96,45 @@ export async function decorateProblems(ul: HTMLElement, list: Problem[], host: E
   }
 }
 
+/** The caret of the "TeX’s message" disclosure (drawn, like the app's other carets). */
+const CARET = '<svg class="ex-caret" viewBox="0 0 8 8" aria-hidden="true"><path d="M3 1.75 5.25 4 3 6.25"/></svg>'
+
+/**
+ * An explained problem reads: location, then the explanation as the headline (where the raw
+ * message was), then the spot, the fixes, and TeX's own words behind a closed disclosure.
+ */
 async function render(li: HTMLElement, ex: Explanation, ul: HTMLElement, host: ExplainHost, read: (f: string) => Promise<string | null>): Promise<void> {
   li.classList.add('explained')
   if (ex.followOn) li.classList.add('follow-on')
-  const box = document.createElement('div')
-  box.className = 'explain'
+  const msg = li.querySelector<HTMLElement>(':scope > .msg')
   const p = document.createElement('div')
   p.className = 'ex-text'
   p.append(...rich(ex.text))
-  box.append(p)
+  if (msg) msg.before(p)
+  else li.append(p)
+  const box = document.createElement('div')
+  box.className = 'explain'
+  // Enter or Space on a control in here presses that control; the row's own key handler (main.ts) must not also run.
+  box.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button, summary')) e.stopPropagation()
+  })
   if (ex.at) {
     const src = await read(ex.at.file)
     const line = src?.split('\n')[ex.at.line - 1]
     if (line != null && ex.at.len > 0) {
       const at = ex.at
-      const row = document.createElement('div')
+      const name = at.file.split('/').pop()
+      const row = document.createElement('button')
+      row.type = 'button'
       row.className = 'ex-at'
       const where = document.createElement('span')
       where.className = 'ex-where'
-      where.textContent = `${at.file.split('/').pop()}:${at.line}`
-      row.append(where, excerpt(line, at))
+      where.textContent = `${name}:${at.line}`
+      // The row already names this place when it is the same one: show only the line itself then.
+      const same = li.querySelector('.loc')?.textContent?.split('/').pop() === where.textContent
+      row.append(...(same ? [] : [where]), excerpt(line, at))
       row.title = 'Show this in the editor'
+      row.setAttribute('aria-label', `Show ${name} line ${at.line} in the editor`)
       row.addEventListener('click', (e) => {
         e.stopPropagation()
         void select(host, at)
@@ -130,11 +148,22 @@ async function render(li: HTMLElement, ex: Explanation, ul: HTMLElement, host: E
     for (const fix of ex.fixes) row.append(fixButton(fix, row, ul, host))
     box.append(row)
   }
-  li.append(box)
+  if (msg) {
+    const raw = document.createElement('details')
+    raw.className = 'ex-raw'
+    const summary = document.createElement('summary')
+    summary.innerHTML = CARET
+    summary.append('TeX’s message')
+    raw.append(summary, msg)
+    raw.addEventListener('click', (e) => e.stopPropagation()) // opening it, or selecting the message to copy, isn't "go to the line"
+    box.append(raw)
+  }
+  if (box.childElementCount) li.append(box)
 }
 
 function fixButton(fix: Fix, row: HTMLElement, ul: HTMLElement, host: ExplainHost): HTMLButtonElement {
   const b = document.createElement('button')
+  b.type = 'button'
   b.className = 'ex-fix'
   b.append(...rich(fix.label))
   if (fix.key) b.dataset.key = fix.key
@@ -163,11 +192,12 @@ function fixButton(fix: Fix, row: HTMLElement, ul: HTMLElement, host: ExplainHos
 function done(row: HTMLElement, recompile: boolean, host: ExplainHost): void {
   const note = document.createElement('span')
   note.className = 'ex-done'
-  note.textContent = recompile ? '✓ Changed. ' : '✓ Done.'
+  note.textContent = recompile ? 'Changed. ' : 'Done.'
   row.replaceChildren(note)
   row.closest('li')?.classList.add('fixed')
   if (recompile) {
     const again = document.createElement('button')
+    again.type = 'button'
     again.className = 'ex-fix primary'
     again.textContent = 'Compile again'
     again.addEventListener('click', (e) => {

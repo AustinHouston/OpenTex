@@ -9,6 +9,9 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', 
  * one dialog follows another in the shared #modal (a summary after a progress dialog), the first
  * one's event arrives after the second has opened, and must not count as closing it.
  */
+/** The command key as this computer writes it before a letter: "⌘" on a Mac, "Ctrl+" elsewhere (so `${MOD}S`). */
+export const MOD = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
+
 export function whenClosed(d: HTMLDialogElement, fn: () => void): void {
   const onClose = (): void => {
     if (d.open) return
@@ -18,11 +21,37 @@ export function whenClosed(d: HTMLDialogElement, fn: () => void): void {
   d.addEventListener('close', onClose)
 }
 
-/** Show a message with buttons; resolves to the chosen button's index, or -1 on Escape. */
+/** A button that throws something away: never the default, never filled with the accent. */
+const DESTRUCTIVE = /^(delete|remove|discard|replace|don[’']t save|move to)\b/i
+/** The button that backs out. */
+const BACKS_OUT = /^(cancel|not now|later|no\b)/i
+
+/**
+ * How ask() lays its buttons out, in the order they are drawn (left to right). The main action is
+ * last, on the right, as in promptText and the system's own dialogs; a button that backs out is
+ * first. A destructive action is drawn in the error colour and is not the default: the button that
+ * backs out takes the focus, so Return never deletes.
+ */
+export function dialogButtons(buttons: string[], primary = 0): { i: number; label: string; cls: string; focus: boolean }[] {
+  const danger = (i: number): boolean => DESTRUCTIVE.test(buttons[i] ?? '')
+  const out = buttons.findIndex((b) => BACKS_OUT.test(b))
+  const main = danger(primary) && out >= 0 ? -1 : primary
+  const focus = main >= 0 ? main : out
+  const order = buttons.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || b - a)
+  function rank(i: number): number {
+    return i === primary ? 2 : i === out ? 0 : 1
+  }
+  return order.map((i) => ({ i, label: buttons[i], cls: i === main ? 'primary' : danger(i) ? 'danger' : '', focus: i === focus }))
+}
+
+/** Show a message with buttons; resolves to the chosen button's index (as passed, whatever the drawn order), or -1 on Escape. */
 export function ask(message: string, buttons: string[], primary = 0): Promise<number> {
   const d = modal()
-  d.innerHTML = `<div class="modal-body"><p>${esc(message)}</p></div><div class="modal-actions">${buttons
-    .map((b, i) => `<button data-i="${i}" class="${i === primary ? 'primary' : ''}">${esc(b)}</button>`)
+  const drawn = dialogButtons(buttons, primary)
+  d.setAttribute('aria-label', message.length > 90 ? message.slice(0, 90) + '…' : message)
+  d.removeAttribute('aria-labelledby')
+  d.innerHTML = `<div class="modal-body"><p>${esc(message)}</p></div><div class="modal-actions">${drawn
+    .map((b) => `<button data-i="${b.i}" class="${b.cls}"${b.focus ? ' data-focus' : ''}>${esc(b.label)}</button>`)
     .join('')}</div>`
   return new Promise((resolve) => {
     let result = -1
@@ -34,13 +63,15 @@ export function ask(message: string, buttons: string[], primary = 0): Promise<nu
     )
     whenClosed(d, () => resolve(result))
     d.showModal()
-    ;(d.querySelector('button.primary') as HTMLButtonElement)?.focus()
+    ;(d.querySelector('button[data-focus]') as HTMLButtonElement)?.focus()
   })
 }
 
 export function promptText(message: string, initial = ''): Promise<string | null> {
   const d = modal()
-  d.innerHTML = `<form method="dialog"><div class="modal-body"><p>${esc(message)}</p><input type="text" value="${esc(initial)}" /></div>
+  d.removeAttribute('aria-label')
+  d.setAttribute('aria-labelledby', 'prompt-label')
+  d.innerHTML = `<form method="dialog"><div class="modal-body"><p><label id="prompt-label" for="prompt-input">${esc(message)}</label></p><input type="text" id="prompt-input" value="${esc(initial)}" /></div>
     <div class="modal-actions"><button value="cancel" type="button" data-cancel>Cancel</button><button class="primary" value="ok">OK</button></div></form>`
   const input = d.querySelector('input')!
   return new Promise((resolve) => {
@@ -68,6 +99,8 @@ export interface MenuCheck {
   checked: boolean
   radio?: boolean
   tip?: string
+  /** The row's keyboard shortcut, already written for this computer ("⇧⌘P"). */
+  keys?: string
 }
 
 /** A plain row that can be greyed out (Cut and Copy with nothing selected). */
@@ -110,6 +143,7 @@ export function contextMenu(x: number, y: number, items: MenuItem[], opts: MenuO
       if (!Array.isArray(item) && 'checked' in item) {
         b.innerHTML = CHECK
         b.append(Object.assign(document.createElement('span'), { textContent: label }))
+        if (item.keys) b.append(Object.assign(document.createElement('kbd'), { className: 'ctx-keys', textContent: item.keys }))
         b.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox')
         b.setAttribute('aria-checked', String(item.checked))
       } else {

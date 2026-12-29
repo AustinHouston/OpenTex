@@ -23,8 +23,9 @@
           <option value="xelatex">XeLaTeX</option>
           <option value="lualatex">LuaLaTeX</option>
         </select>
+        <!-- While a compile runs this is the Stop button: main.ts setCompiling() swaps the label, CSS the icon. -->
         <button class="primary" id="btn-compile" title="Compile (Ctrl/Cmd+Enter)">
-          <svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" /></svg><span>Compile</span>
+          <svg class="go" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" /></svg><svg class="spin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /></svg><span>Compile</span>
         </button>
       </div>
       <div class="tb-group tb-view">
@@ -50,13 +51,6 @@
             <button class="rb-tab" data-tab="citations" role="tab" id="rb-tab-citations" aria-controls="rb-citations" aria-selected="false" tabindex="-1">Citations</button>
             <button class="rb-tab" data-tab="review" role="tab" id="rb-tab-review" aria-controls="rb-review" aria-selected="false" tabindex="-1">Review</button>
           </div>
-          <!-- Looks like a tab, but opens the Settings window: a plain button outside the tablist, never selected. -->
-          <button class="rb-tab" id="rb-settings" title="Open Settings (Ctrl/Cmd+,)">Settings</button>
-        </div>
-        <!-- Not tabs: Help opens a menu, the chevron collapses the ribbon. -->
-        <div class="rb-tools">
-          <button class="rb-tool" id="rb-help" title="Report a bug, suggest a feature, the example paper and updates" aria-haspopup="menu" aria-expanded="false">Help<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i></button>
-          <button class="rb-tool icon" id="rb-collapse" title="Collapse the ribbon to its tabs" aria-label="Collapse the ribbon" aria-expanded="true"></button>
         </div>
       </div>
       <div class="rb-body">
@@ -66,40 +60,55 @@
         <div class="rb-pane" data-pane="citations" id="rb-citations" role="tabpanel" aria-labelledby="rb-tab-citations"></div>
         <div class="rb-pane" data-pane="review" id="rb-review" role="tabpanel" aria-labelledby="rb-tab-review"></div>
       </div>
+      <!-- Not tabs: Settings opens its window, Help opens a menu, the chevron collapses the ribbon. They sit at the right
+         of the tab row (CSS) but come after the buttons here, so Tab reaches them: tabs, then the buttons, then these. -->
+      <div class="rb-tools">
+        <button class="rb-tool icon" id="rb-settings" title="Settings (Ctrl/Cmd+,)" aria-label="Settings">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7" /><circle cx="12" cy="6" r="2" /><circle cx="8" cy="14" r="2" /></svg>
+        </button>
+        <button class="rb-tool" id="rb-help" title="Getting started, keyboard shortcuts, the example paper, updates, and reporting a bug" aria-haspopup="menu" aria-expanded="false">Help<i class="rb-caret" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.75 3l2.25 2.25L6.25 3"/></svg></i></button>
+        <button class="rb-tool icon" id="rb-collapse" title="Collapse the ribbon to its tabs" aria-label="Collapse the ribbon" aria-expanded="true"></button>
+      </div>
     </nav>
     <div id="ins-pop" class="ins-pop hidden" role="dialog"></div>
-    <div class="workspace" id="workspace">
+    <div id="notice" class="notice hidden" role="status">
+      <span class="notice-text"></span>
+      <button class="link notice-action hidden" type="button"></button>
+      <button class="icon small notice-close" type="button" title="Dismiss" aria-label="Dismiss this message"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg></button>
+    </div>
+    <main class="workspace" id="workspace">
+      <div id="ws-empty" class="ws-empty hidden">
+        <p>Every panel is hidden.</p>
+        <div class="ws-empty-actions">
+          <button class="secondary" id="ws-empty-text">Show the text</button>
+          <button class="secondary" id="ws-empty-reset">Reset Layout</button>
+        </div>
+      </div>
       <div id="welcome" class="welcome">
         <div class="wl-inner">
           <header class="wl-head">
             <img src="./icon.png" alt="" class="wl-icon" />
-            <div>
-              <h1>OpenTex</h1>
-              <p class="wl-tag">LaTeX has never been easier</p>
-            </div>
+            <h1>OpenTex</h1>
           </header>
           <div class="wl-cols">
             <section>
               <h2>Start</h2>
-              <button class="wl-action" id="wl-new">
-                <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>
-                <span>New Project…<small>A blank paper, or the example to learn from</small></span>
-              </button>
+              <!-- One main action: the example on a first run, Open Folder once there are recent folders (main.ts showWelcome). -->
               <button class="wl-action" id="btn-open">
-                <svg viewBox="0 0 20 20"><path d="M2.5 15V5.5a1 1 0 0 1 1-1h4l1.5 1.8h6.5a1 1 0 0 1 1 1V8.5" /><path d="M2.5 15l2.2-6.5h13l-2.2 6.5z" /></svg>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 15V5.5a1 1 0 0 1 1-1h4l1.5 1.8h6.5a1 1 0 0 1 1 1V8.5" /><path d="M2.5 15l2.2-6.5h13l-2.2 6.5z" /></svg>
                 <span>Open Folder…<small>A folder that holds your paper</small></span>
               </button>
-              <button class="wl-action" id="btn-import-word">
-                <svg viewBox="0 0 20 20"><path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z" /><path d="M7 9.5l1 4 2-3 2 3 1-4" /></svg>
-                <span>Import Word Document…<small>Turn a .docx into a LaTeX project</small></span>
-              </button>
-              <button class="wl-action" id="wl-window">
-                <svg viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="11" height="10" rx="1.5" /><path d="M6.5 5.5V4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 17.5 4v7a1.5 1.5 0 0 1-1.5 1.5h-2.5" /></svg>
-                <span>New Window<small>Work on another folder at the same time (<span data-keys="new-window">⇧⌘N</span>)</small></span>
+              <button class="wl-action" id="wl-new">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                <span>New Project…<small>A blank paper, or the example to learn from</small></span>
               </button>
               <button class="wl-action" id="wl-example">
-                <svg viewBox="0 0 20 20"><path d="M4 3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v11.5H5.5A1.5 1.5 0 0 1 4 15z" /><path d="M7.5 7h4.5M7.5 9.5h3" /></svg>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v11.5H5.5A1.5 1.5 0 0 1 4 15z" /><path d="M7.5 7h4.5M7.5 9.5h3" /></svg>
                 <span>Open the Example Paper<small>A short paper that teaches LaTeX as you read it</small></span>
+              </button>
+              <button class="wl-action" id="btn-import-word">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z" /><path d="M7 9.5l1 4 2-3 2 3 1-4" /></svg>
+                <span>Import Word Document…<small>Turn a .docx into a LaTeX project</small></span>
               </button>
             </section>
             <section>
@@ -107,11 +116,12 @@
               <ul id="wl-recent" class="wl-recent"></ul>
             </section>
           </div>
+          <p class="wl-links"><button class="link" id="wl-help">Getting Started</button><button class="link" id="wl-keys">Keyboard Shortcuts</button><button class="link" id="wl-settings">Settings</button></p>
           <p class="hint" id="welcome-tex"></p>
-          <p class="hint">Tip: drag a Word file (.docx) or an exported EndNote, Zotero or Mendeley library onto this window. Press <span data-keys="new-window">⇧⌘N</span> (File → New Window) to work on several folders at once.</p>
+          <p class="hint">Tip: drag a Word file (.docx) or an exported EndNote, Zotero or Mendeley library onto this window. Press <span data-keys="new-window">⇧⌘N</span> for a new window, to work on several folders at once.</p>
         </div>
       </div>
-    </div>
+    </main>
 
     <!-- Panel contents; main.ts moves each into a movable panel. -->
     <div id="panel-store" hidden>
@@ -125,31 +135,33 @@
         <button class="icon small" id="pdf-zoom-out" title="Zoom out" aria-label="Zoom out">
           <svg viewBox="0 0 20 20"><path d="M5 10h10" /></svg>
         </button>
-        <span id="pdf-zoom" aria-live="polite" title="Zoom">100%</span>
+        <span id="pdf-zoom" title="Zoom">100%</span>
         <button class="icon small" id="pdf-zoom-in" title="Zoom in" aria-label="Zoom in">
           <svg viewBox="0 0 20 20"><path d="M10 5v10M5 10h10" /></svg>
         </button>
         <button class="link" id="pdf-fit" title="Fit the page to the panel's width" aria-pressed="true">Fit width</button>
         <span id="pdf-pages" class="muted"></span>
       </div>
-      <div id="pdf" class="pdf"><div class="pdf-empty">Compile to see the PDF here.</div></div>
+      <div id="pdf" class="pdf" role="region" aria-label="PDF preview" tabindex="0"><div class="pdf-empty">Compile to see the PDF here.</div></div>
       <div id="problems-extras"><button class="link" id="btn-log">View log</button></div>
       <div class="problems" id="problems"><ul id="problems-list"></ul></div>
       <div id="comments-extras"><span id="comment-count" class="pcount"></span></div>
       <div id="comments" class="comments">
         <label class="show-resolved"><input type="checkbox" id="show-resolved" /> Show resolved</label>
-        <div id="comments-list"></div>
+        <div id="comments-list" role="list"></div>
       </div>
     </div>
 
-    <footer class="statusbar">
-      <span id="st-tex"></span>
+    <footer class="statusbar" aria-label="Status">
+      <button id="st-tex" class="st-button" type="button"></button>
       <label class="st-main">Main file <select id="st-main"></select></label>
       <span id="st-git"></span>
       <span class="spacer"></span>
       <button id="st-changes" class="st-changes hidden" title="Show the suggested changes from coworkers and AI reviewers"></button>
       <button id="st-tracked" class="st-tracked hidden"></button>
-      <span id="st-compile"></span>
+      <button id="st-compile" class="st-result" type="button"></button>
+      <span id="st-live" class="sr-only" role="status"></span>
+      <span id="st-saved"></span>
       <span id="st-words"></span>
       <span id="st-cursor"></span>
     </footer>
@@ -158,7 +170,7 @@
 
     <dialog id="settings-dialog"></dialog>
     <dialog id="modal"></dialog>
-    <dialog id="log-dialog" class="wide">
+    <dialog id="log-dialog" class="wide" aria-label="Compile log">
       <div class="pane-head"><span>Compile log</span><span class="spacer"></span><button class="link" data-close>Close</button></div>
       <pre id="log-text"></pre>
     </dialog>

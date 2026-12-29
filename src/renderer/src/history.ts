@@ -7,7 +7,7 @@ import type { ChangeSpec, EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { ProjectInfo, Settings } from '../../shared/types'
 import { ChangedFile, countChanges, diffLines, diffSeq, diffWords, HISTORY_EXT, Session, Version, VersionSource } from '../../shared/history'
-import { ask } from './ui'
+import { ask, MOD } from './ui'
 
 interface OpenFileLike {
   path: string
@@ -266,7 +266,7 @@ export function setupHistory(h: HistoryHost) {
       recovered.set(x.path, x.text)
       n++
     }
-    if (n) h.status(`Restored unsaved changes in ${plural(n, 'file')}. Look them over, then press Ctrl/Cmd+S to save.`, 'warn')
+    if (n) h.status(`Restored unsaved changes in ${plural(n, 'file')}. Look them over, then press ${MOD}S to save.`, 'warn')
   }
 
   // ----- History dialog -----
@@ -309,6 +309,40 @@ export function setupHistory(h: HistoryHost) {
       </div>
     </div>`
 
+  /**
+   * The list on the left is a listbox with one Tab stop: Up, Down, Home, End and Page Up/Down move
+   * the selection, and choosing a row shows it on the right, as a click does.
+   */
+  function wireList(list: HTMLUListElement, label: string, count: () => number, current: () => number, choose: (i: number) => void): void {
+    list.setAttribute('role', 'listbox')
+    list.setAttribute('aria-label', label)
+    list.onclick = (e) => {
+      const li = (e.target as HTMLElement).closest<HTMLElement>('li')
+      if (li) choose(Number(li.dataset.i))
+    }
+    list.onkeydown = (e) => {
+      const n = count()
+      if (!n || e.altKey || e.ctrlKey || e.metaKey) return
+      const i = current()
+      const moves: Record<string, number | undefined> = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: n - 1, PageDown: i + 10, PageUp: i - 10 }
+      const to = moves[e.key]
+      if (to === undefined) return
+      e.preventDefault()
+      choose(Math.max(0, Math.min(n - 1, to)))
+    }
+  }
+  /** Mark row `i` as the chosen one, for the eye and for assistive technology, and keep it in view. */
+  function markRow(list: HTMLUListElement, i: number): void {
+    list.querySelectorAll('li').forEach((li) => {
+      const on = Number(li.dataset.i) === i
+      li.classList.toggle('on', on)
+      li.setAttribute('aria-selected', String(on))
+      if (!on) return
+      list.setAttribute('aria-activedescendant', li.id)
+      li.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
   /** Restore a file to an earlier text, keeping what it had as a version first. */
   async function restore(path: string, text: string, label: string): Promise<void> {
     const name = path.split('/').pop()
@@ -326,7 +360,7 @@ export function setupHistory(h: HistoryHost) {
     await call('snapshot', path, textOf(path), 'restore').catch(() => {})
     replaceText(path, text)
     dlg?.close()
-    h.status(`Restored ${name} as it was ${label}. It isn’t saved yet: press Ctrl/Cmd+S to keep it, or Undo to go back.`, 'ok')
+    h.status(`Restored ${name} as it was ${label}. It isn’t saved yet: press ${MOD}S to keep it, or Undo to go back.`, 'ok')
   }
 
   /** The history of one file. */
@@ -334,7 +368,7 @@ export function setupHistory(h: HistoryHost) {
     if (!h.project()) return
     const d = dialog()
     d.innerHTML = layout(
-      `<span>History of <b class="hist-name"></b></span><button class="link" data-act="since">What changed in the whole project…</button>`,
+      `<span>History of <b class="hist-name"></b></span><button class="link" data-act="since">Compare the whole project with earlier…</button>`,
       `<div class="hist-info"></div><span class="spacer"></span>
        <label class="hist-cmp">Compare with <select><option value="now">your current text</option><option value="prev">the version before it</option></select></label>
        <button data-act="copy" title="Copy this version’s text">Copy text</button>
@@ -363,7 +397,7 @@ export function setupHistory(h: HistoryHost) {
         const older = versions[i + 1]
         const dz = older ? v.size - older.size : 0
         const delta = !older ? 'First version' : dz === 0 ? 'Same size' : `${dz > 0 ? '+' : '−'}${plural(Math.abs(dz), 'character')}`
-        return `<li data-i="${i}" title="${esc(new Date(v.t).toLocaleString())}">
+        return `<li role="option" id="hist-row-${i}" aria-selected="false" data-i="${i}" title="${esc(new Date(v.t).toLocaleString())}">
           <div class="hv-when">${esc(when(v.t))}${v.hash === nowHash ? '<span class="hv-tag">Same as now</span>' : ''}</div>
           <div class="hv-meta"><span class="hv-src src-${v.src}">${SOURCE[v.src]}</span>${v.before ? `<span class="hv-src src-${v.before}">${SOURCE[v.before]}</span>` : ''}<span>${delta}</span></div></li>`
       })
@@ -373,7 +407,7 @@ export function setupHistory(h: HistoryHost) {
     const select = async (i: number): Promise<void> => {
       sel = i
       const my = ++seq
-      list.querySelectorAll('li').forEach((li) => li.classList.toggle('on', Number(li.dataset.i) === i))
+      markRow(list, i)
       const v = versions[i]
       const prev = cmp.value === 'prev'
       const older = versions[i + 1]
@@ -400,16 +434,7 @@ export function setupHistory(h: HistoryHost) {
         ? '<span class="lg-add">Green</span> lines were added in this version, <span class="lg-del">red</span> lines were removed.'
         : '<span class="lg-add">Green</span> lines are in your current text but not in this version; <span class="lg-del">red</span> lines were in this version and aren’t now.'
     }
-    list.onclick = (e) => {
-      const li = (e.target as HTMLElement).closest<HTMLElement>('li')
-      if (li) void select(Number(li.dataset.i))
-    }
-    list.onkeydown = (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-      e.preventDefault()
-      void select(Math.max(0, Math.min(versions.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))))
-      list.querySelector('li.on')?.scrollIntoView({ block: 'nearest' })
-    }
+    wireList(list, 'Versions, newest first', () => versions.length, () => sel, (i) => void select(i))
     list.tabIndex = 0
     cmp.onchange = () => void select(sel)
     d.querySelector<HTMLButtonElement>('[data-act=copy]')!.onclick = async () => {
@@ -467,7 +492,7 @@ export function setupHistory(h: HistoryHost) {
     const showFile = async (i: number): Promise<void> => {
       sel = i
       const my = ++seq
-      list.querySelectorAll('li').forEach((li) => li.classList.toggle('on', Number(li.dataset.i) === i))
+      markRow(list, i)
       const f = current[i]
       bar.classList.remove('hidden')
       d.querySelector<HTMLButtonElement>('[data-act=open]')!.disabled = f.status === 'deleted'
@@ -489,6 +514,8 @@ export function setupHistory(h: HistoryHost) {
       since = o[1] === -1 ? new Date(custom.value).getTime() || today : o[1]
       const my = ++seq
       list.innerHTML = ''
+      list.removeAttribute('aria-activedescendant')
+      list.tabIndex = -1 // nothing to arrow through until the files are listed
       bar.classList.add('hidden')
       legend.innerHTML = ''
       diffEl.innerHTML = '<div class="hd-same">Looking for changes…</div>'
@@ -504,16 +531,14 @@ export function setupHistory(h: HistoryHost) {
       list.innerHTML = current
         .map((f, i) => {
           const what = f.status === 'added' ? '<span class="hv-tag">New file</span>' : f.status === 'deleted' ? '<span class="hv-tag">Deleted</span>' : ''
-          return `<li data-i="${i}"><div class="hv-when">${esc(f.path)}${what}</div>
+          return `<li role="option" id="hist-row-${i}" aria-selected="false" data-i="${i}"><div class="hv-when">${esc(f.path)}${what}</div>
             <div class="hv-meta"><span class="hv-add">+${f.added.toLocaleString()}</span><span class="hv-del">−${f.removed.toLocaleString()}</span><span>lines</span>${f.outside ? '<span class="hv-src src-outside">Changed outside OpenTex</span>' : ''}</div></li>`
         })
         .join('')
+      list.tabIndex = 0
       await showFile(0)
     }
-    list.onclick = (e) => {
-      const li = (e.target as HTMLElement).closest<HTMLElement>('li')
-      if (li) void showFile(Number(li.dataset.i))
-    }
+    wireList(list, 'Changed files', () => current.length, () => sel, (i) => void showFile(i))
     pick.onchange = () => void load()
     custom.onchange = () => void load()
     d.querySelector<HTMLButtonElement>('[data-act=open]')!.onclick = async () => {

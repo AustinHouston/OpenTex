@@ -15,7 +15,7 @@ import { labelsIn, nextLabels } from './tables'
 
 export interface InsertHost {
   view: () => EditorView | null // null when no .tex file is open
-  images: () => string[] // image files in the project, for figures
+  images: () => string[] | Promise<string[]> // image files in the project, for figures (asked again each time the Figure drop-down opens)
   ensurePackage: (pkg: string) => Promise<boolean> // true if loaded (or just added)
   hasPackage: (pkg: string) => boolean
   mainText?: () => string // the main .tex file's text, to see if it already has a table of contents
@@ -362,7 +362,7 @@ const TEMPLATES: Tmpl[] = [
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
-function buildSections(el: HTMLElement, host: InsertHost): void {
+function buildSections(el: HTMLElement, host: InsertHost): { refreshImages: () => Promise<void> } {
   const need = (): EditorView | null => {
     const v = host.view()
     if (!v) host.notice('Open a .tex file and put the cursor where you want to insert.')
@@ -400,7 +400,7 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
       <div class="ins-hint">You can also paste or drop a picture into the text.</div>
     </section>
     <section class="ins-sec"><h4>Symbols</h4>
-      <input type="text" class="ins-search" placeholder="Search symbols (e.g. alpha, arrow, approx)" data-search />
+      <input type="text" class="ins-search" placeholder="Search symbols (e.g. alpha, arrow, approx)" aria-label="Search symbols" data-search />
       ${SYMBOL_GROUPS.map(([name, syms], gi) => `<div class="ins-group" data-group><h5>${esc(name)}</h5><div class="ins-syms">${syms.map((s, si) => `<button class="ins-sym" data-sym="${gi}:${si}" title="${esc(s.name)}: ${esc(s.c.replace('¦', '…'))}${s.pkg ? ` (needs ${s.pkg})` : ''}">${esc(s.g)}</button>`).join('')}</div></div>`).join('')}
     </section>`
 
@@ -517,21 +517,30 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
   // Figure: one of the project's images, or a picture file from anywhere (copied into figures/).
   const figSel = el.querySelector<HTMLSelectElement>('[data-figure]')!
   const insertFig = el.querySelector<HTMLButtonElement>('[data-insert-figure]')!
-  const refreshImages = (): void => {
-    const imgs = host.images()
-    figSel.innerHTML = imgs.length ? imgs.map((p) => `<option>${esc(p)}</option>`).join('') : '<option value="">(no images in this project yet)</option>'
+  let asked = 0
+  /** List the project's pictures as they are now. The choice is kept when the picture is still there. */
+  const refreshImages = async (): Promise<void> => {
+    const mine = ++asked
+    const imgs = await host.images()
+    if (mine !== asked) return // a later call has the newer list
+    const had = figSel.value
+    const same = imgs.length > 0 && !figSel.disabled && imgs.length === figSel.options.length && imgs.every((p, i) => figSel.options[i].value === p)
+    if (!same) {
+      figSel.innerHTML = imgs.length ? imgs.map((p) => `<option>${esc(p)}</option>`).join('') : '<option value="">(no images in this project yet)</option>'
+      if (imgs.includes(had)) figSel.value = had
+    }
     figSel.disabled = !imgs.length
     insertFig.disabled = !imgs.length
-    insertFig.style.opacity = imgs.length ? '' : '0.45' // (styles.css has no disabled look for .ins-btn)
     insertFig.title = imgs.length ? 'Insert the chosen picture as a figure' : 'There are no pictures in the project yet: choose one below'
   }
-  figSel.addEventListener('focus', refreshImages)
-  figSel.addEventListener('mousedown', refreshImages)
-  refreshImages()
+  // A list that is open follows the project too (a disabled list gets neither event: buildInsertBar asks each time the drop-down opens).
+  figSel.addEventListener('focus', () => void refreshImages())
+  figSel.addEventListener('mousedown', () => void refreshImages())
+  void refreshImages()
   insertFig.onclick = async () => {
     const v = need()
     if (!v) return
-    refreshImages()
+    await refreshImages()
     const img = figSel.value
     if (!img) return host.notice('There are no pictures in this project yet. Use Choose a picture…, or paste or drop one into the text.')
     if (!(await host.ensurePackage('graphicx'))) return
@@ -550,6 +559,7 @@ function buildSections(el: HTMLElement, host: InsertHost): void {
     }
     input.click()
   }
+  return { refreshImages }
 }
 
 /**
@@ -603,7 +613,7 @@ export const WRAPS: Record<string, [string, string]> = {
  */
 export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertHost): void {
   const store = document.createElement('div')
-  buildSections(store, host)
+  const { refreshImages } = buildSections(store, host)
   const sections = [...store.querySelectorAll<HTMLElement>('.ins-sec')]
   const byName: Record<string, HTMLElement> = { table: sections[0], equation: sections[1], figure: sections[2], symbol: sections[3] }
   const contents = (byName.contents = document.createElement('section'))
@@ -658,9 +668,13 @@ export function buildInsertBar(bar: HTMLElement, pop: HTMLElement, host: InsertH
     pop.style.top = `${r.bottom + 4}px`
     pop.style.maxHeight = `${window.innerHeight - r.bottom - 24}px`
     if (id === 'symbol') setTimeout(() => byName.symbol.querySelector<HTMLInputElement>('[data-search]')?.focus(), 0)
-    if (id === 'figure') byName.figure.querySelector('select')?.dispatchEvent(new Event('focus'))
     // Opened from the keyboard: move into the drop-down (Escape comes back to the tile).
-    if (fromKeyboard && id !== 'symbol') pop.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled), input')?.focus()
+    const enter = (): void => {
+      if (fromKeyboard && openTool === id && id !== 'symbol') pop.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled), input')?.focus()
+    }
+    // Figure lists the project's pictures as they are now, every time it opens (the list made at startup, before any project was open, is empty and disabled).
+    if (id === 'figure') void refreshImages().then(enter)
+    else enter()
   }
   bar.addEventListener('mousedown', (e) => e.preventDefault()) // keep the editor's cursor
   bar.querySelectorAll<HTMLButtonElement>('.rb-btn').forEach((b) => {

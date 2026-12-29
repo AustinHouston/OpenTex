@@ -6,7 +6,7 @@ import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { ProjectInfo } from '../../shared/types'
 import { countWords } from './assist'
-import { allFiles } from './filetree'
+import { allFiles, typeAhead } from './filetree'
 import type { Layout } from './layout'
 
 export interface OutlineHost {
@@ -229,7 +229,7 @@ const ICON = {
   figure: '<svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="7" cy="8" r="1.5"/><path d="M3 14.5l4-4 3 3 2.5-2.5 4.5 4"/></svg>',
   table: '<svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 8h15M2.5 12.5h15M7.5 3.5v13"/></svg>',
   missing: '<svg viewBox="0 0 20 20"><path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M8 10l4 4M12 10l-4 4"/></svg>',
-  twist: '<svg viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></svg>'
+  twist: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>'
 }
 const FLOATS_KEY = 'opentex.outline.floats'
 
@@ -237,7 +237,7 @@ export function setupOutline(layout: Layout, savedLayout: unknown, host: Outline
   const api = (window as unknown as { opentex: { readFile: (p: string) => Promise<string>; on: (c: 'project:changed', fn: (paths: string[]) => void) => void } }).opentex
   const body = document.createElement('div')
   body.className = 'outline'
-  body.innerHTML = `<div class="ol-note hidden"></div><ul class="ol-list"></ul><div class="ol-empty hidden"></div>`
+  body.innerHTML = `<div class="ol-note hidden"></div><ul class="ol-list" role="tree" aria-label="Outline"></ul><div class="ol-empty hidden"></div>`
   const note = body.querySelector<HTMLElement>('.ol-note')!
   const list = body.querySelector<HTMLElement>('.ol-list')!
   const empty = body.querySelector<HTMLElement>('.ol-empty')!
@@ -324,10 +324,36 @@ export function setupOutline(layout: Layout, savedLayout: unknown, host: Outline
   }
 
   // ---------- Drawing ----------
-  let rows: { el: HTMLElement; idx: number }[] = []
+  interface Row {
+    el: HTMLElement
+    idx: number // in scan.items
+    depth: number
+    kids: boolean // a heading with something under it
+    closed: boolean
+  }
+  let rows: Row[] = []
   let shownCurrent = -1
+  // The row the arrow keys are on. The list is one Tab stop: this row while the focus is in the list,
+  // the current section otherwise.
+  let cursor: { key: string; line: number; row: number } | null = null
+
+  function toggle(it: Item): void {
+    const k = keyOf(it)
+    if (collapsed.has(k)) collapsed.delete(k)
+    else collapsed.add(k)
+    render()
+  }
+
+  /** Make this row the list's Tab stop; `focus` also puts the focus on it. */
+  function stopAt(r: number, focus = false): void {
+    rows.forEach((x, i) => (x.el.tabIndex = i === r ? 0 : -1))
+    if (!focus || !rows[r]) return
+    rows[r].el.focus({ preventScroll: true })
+    rows[r].el.scrollIntoView({ block: 'nearest' })
+  }
 
   function render(): void {
+    const hadFocus = list.contains(document.activeElement)
     shownCurrent = -1
     rows = []
     const p = host.project()
@@ -365,19 +391,21 @@ export function setupOutline(layout: Layout, savedLayout: unknown, host: Outline
       li.className = `ol-item ol-${it.kind} ol-${it.cmd}${it.starred ? ' starred' : ''}`
       li.style.setProperty('--depth', String(depth))
       const where = `${it.file}:${it.line}`
+      li.setAttribute('role', 'treeitem')
+      li.setAttribute('aria-level', String(depth + 1))
+      li.tabIndex = -1
       if (it.kind === 'heading') {
-        li.innerHTML = `<button class="ol-twist${hasKids ? '' : ' none'}${isCollapsed ? ' closed' : ''}" tabindex="-1">${ICON.twist}</button><span class="ol-title"></span><span class="ol-words"></span>`
+        // The twist is for the mouse; the keyboard and screen readers get aria-expanded and the arrow keys.
+        li.innerHTML = `<span class="ol-twist${hasKids ? '' : ' none'}${isCollapsed ? ' closed' : ''}" aria-hidden="true">${ICON.twist}</span><span class="ol-title"></span><span class="ol-words"></span>`
         li.querySelector('.ol-title')!.textContent = it.title
         const w = total[i]
         li.querySelector('.ol-words')!.textContent = w ? w.toLocaleString() : ''
         li.title = `${it.title}\n${where}${w ? ` · ${w.toLocaleString()} words` : ''}${it.starred && it.cmd !== 'abstract' ? ' · not numbered' : ''}`
-        li.querySelector<HTMLButtonElement>('.ol-twist')!.onclick = (e) => {
+        li.setAttribute('aria-label', w ? `${it.title}, ${w.toLocaleString()} words` : it.title)
+        if (hasKids) li.setAttribute('aria-expanded', String(!isCollapsed))
+        li.querySelector<HTMLElement>('.ol-twist')!.onclick = (e) => {
           e.stopPropagation()
-          if (!hasKids) return
-          const k = keyOf(it)
-          if (collapsed.has(k)) collapsed.delete(k)
-          else collapsed.add(k)
-          render()
+          if (hasKids) toggle(it)
         }
       } else {
         li.innerHTML = `<span class="ol-icon">${ICON[it.kind === 'missing' ? 'missing' : (it.cmd as 'figure' | 'table')]}</span><span class="ol-title"></span><span class="ol-label"></span>`
@@ -385,14 +413,55 @@ export function setupOutline(layout: Layout, savedLayout: unknown, host: Outline
         li.querySelector('.ol-title')!.textContent = what
         li.querySelector('.ol-label')!.textContent = it.label
         li.title = `${what}${it.label ? `\n\\label{${it.label}}` : ''}\n${where}`
+        li.setAttribute('aria-label', it.kind === 'missing' ? what : `${it.cmd === 'table' ? 'Table' : 'Figure'}: ${what}`)
       }
       li.onclick = () => void host.goTo(it.file, it.line)
       out.push(li)
-      rows.push({ el: li, idx: i })
+      rows.push({ el: li, idx: i, depth, kids: hasKids, closed: isCollapsed })
     })
     list.replaceChildren(...out)
     highlight()
+    // Drawing replaced every row: put the Tab stop (and the focus, if the list had it) back.
+    let stop = shownCurrent
+    if (hadFocus && cursor) {
+      const c = cursor
+      const same = rows.map((r, n) => ({ n, it: items[r.idx] })).filter((x) => keyOf(x.it) === c.key)
+      same.sort((a, b) => Math.abs(a.it.line - c.line) - Math.abs(b.it.line - c.line))
+      stop = same[0]?.n ?? Math.min(c.row, rows.length - 1)
+    }
+    stopAt(Math.max(stop, 0), hadFocus)
   }
+
+  list.addEventListener('focusin', (e) => {
+    const r = rows.findIndex((x) => x.el === e.target)
+    if (r < 0 || !scan) return
+    const it = scan.items[rows[r].idx]
+    cursor = { key: keyOf(it), line: it.line, row: r }
+    stopAt(r)
+  })
+  const find = typeAhead()
+  list.addEventListener('keydown', (e) => {
+    const at = rows.findIndex((x) => x.el === e.target)
+    if (at < 0 || !scan || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    const r = rows[at]
+    const it = scan.items[r.idx]
+    let to = -1
+    if (e.key === 'ArrowDown') to = at + 1
+    else if (e.key === 'ArrowUp') to = at - 1
+    else if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = rows.length - 1
+    else if (e.key === 'ArrowRight') {
+      if (r.kids && r.closed) toggle(it)
+      else if (r.kids) to = at + 1
+    } else if (e.key === 'ArrowLeft') {
+      if (r.kids && !r.closed) toggle(it)
+      else for (to = at - 1; to >= 0 && rows[to].depth >= r.depth; ) to--
+    } else if (e.key === 'Enter' || e.key === ' ') void host.goTo(it.file, it.line)
+    else if (e.key.length === 1) to = find(e.key, rows.map((x) => scan!.items[x.idx].title), at)
+    else return
+    e.preventDefault()
+    if (to >= 0 && to < rows.length) stopAt(to, true)
+  })
 
   /** Highlight the section the cursor is in (or the nearest shown item above it). */
   function highlight(): void {
@@ -417,11 +486,16 @@ export function setupOutline(layout: Layout, savedLayout: unknown, host: Outline
       break
     }
     if (row === shownCurrent) return
-    if (shownCurrent >= 0) rows[shownCurrent]?.el.classList.remove('current')
+    if (shownCurrent >= 0) {
+      rows[shownCurrent]?.el.classList.remove('current')
+      rows[shownCurrent]?.el.removeAttribute('aria-current')
+    }
     shownCurrent = row
+    if (!list.contains(document.activeElement)) stopAt(Math.max(row, 0)) // Tab comes in at the current section
     if (row >= 0) {
       const el = rows[row].el
       el.classList.add('current')
+      el.setAttribute('aria-current', 'location')
       const box = body.getBoundingClientRect() // the scrolling box
       const r = el.getBoundingClientRect()
       if (box.height && (r.top < box.top || r.bottom > box.bottom)) el.scrollIntoView({ block: 'nearest' })

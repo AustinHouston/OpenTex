@@ -29,6 +29,8 @@ const api = {
   outputPdf: (mainFile: string, engine: string): Promise<string | null> => ipcRenderer.invoke('tex:outputPdf', mainFile, engine),
   cancelCompile: () => ipcRenderer.invoke('tex:cancel'),
   installTinyTex: () => ipcRenderer.invoke('tinytex:install'),
+  /** Stop a TinyTeX install or a Pandoc download that is running. */
+  cancelInstall: (): Promise<boolean> => ipcRenderer.invoke('install:cancel'),
   canInstallPackages: () => ipcRenderer.invoke('tex:canInstallPackages'),
   installMissing: (files: string[]) => ipcRenderer.invoke('tex:installMissing', files),
   filesMissing: (files: string[]): Promise<string[]> => ipcRenderer.invoke('tex:filesMissing', files),

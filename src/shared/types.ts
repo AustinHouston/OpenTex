@@ -14,6 +14,10 @@ export interface Settings {
   focusWidth: number // characters
   focusDim: boolean
   focusFullscreen: boolean
+  /** Follow the system's light or dark mode: the chosen theme when it suits, else the standard Light or Dark. */
+  matchSystem: boolean
+  /** In dark themes, draw the PDF page a little darker than pure white. */
+  dimPdf: boolean
   authorName: string
   lastProject: string
   recentProjects: string[]
@@ -52,6 +56,8 @@ export const DEFAULT_SETTINGS: Settings = {
   focusWidth: 80,
   focusDim: true,
   focusFullscreen: false,
+  matchSystem: false,
+  dimPdf: false,
   authorName: '',
   lastProject: '',
   recentProjects: [],

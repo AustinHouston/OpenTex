@@ -249,6 +249,21 @@ export async function deleteLine(host: ExplainHost, file: string, line: number, 
   return true
 }
 
+/** Move a whole line up, to just before line `before` (both 1-based), if it still reads `expected`. One edit, so one Undo. */
+export async function moveLineUp(host: ExplainHost, file: string, line: number, before: number, expected: string): Promise<boolean> {
+  const v = await openAt(host, file, line)
+  if (!v || before < 1 || before >= line) return false
+  const doc = v.state.doc
+  const l = doc.line(line)
+  if (l.text !== expected) return false
+  const pos = doc.line(before).from
+  // Take the line with its line break (the one before it, when it is the file's last line).
+  const cut = line < doc.lines ? { from: l.from, to: doc.line(line + 1).from } : { from: l.from - 1, to: l.to }
+  v.dispatch({ changes: [{ from: pos, insert: l.text + '\n' }, cut], selection: { anchor: pos, head: pos + l.text.length }, scrollIntoView: true })
+  v.focus()
+  return true
+}
+
 /** Where a new preamble line goes in the main file: after the last \usepackage (but before hyperref and cleveref, which like to be last). */
 export function preambleLine(text: string, last = false): number {
   const lines = text.split('\n')

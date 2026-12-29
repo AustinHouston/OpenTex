@@ -68,7 +68,7 @@ export async function placeComments(threads?: Thread[]): Promise<{ comments: Exp
 export async function exportToWord(host: ExportHost): Promise<void> {
   const project = host.project()
   if (!project) {
-    await host.ask('Open your paper’s folder first (File → Open Folder…), then export it to Word.', ['OK'])
+    await host.ask('Open your paper’s folder first (Home → Open → Open Folder…), then export it to Word.', ['OK'])
     return
   }
   const mainFile = project.mainFile

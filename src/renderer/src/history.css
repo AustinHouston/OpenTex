@@ -1,6 +1,10 @@
 /* File → History… and "What changed in this project" (see history.ts). */
 dialog.hist { width: min(1200px, 94vw); height: 86vh; max-width: 94vw; }
 dialog.hist[open] { display: flex; flex-direction: column; }
+/* Added is the theme's green (Math Green), removed its Error Red. As text (the +/− counts, the legend,
+   the sign column) each is mixed toward the text colour, to hold 4.5:1 on the panel, on a selected
+   row and on its own tint. */
+dialog.hist { --hist-add: color-mix(in srgb, var(--syn-math) 75%, var(--text)); --hist-del: color-mix(in srgb, var(--error) 75%, var(--text)); }
 dialog.hist .pane-head { height: auto; min-height: 40px; padding: 4px 8px 4px 14px; gap: 8px; flex-wrap: wrap; }
 dialog.hist .pane-head b { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 12px; }
 dialog.hist .pane-head select, dialog.hist .pane-head input { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text); width: auto; }
@@ -13,11 +17,11 @@ dialog.hist .pane-head select, dialog.hist .pane-head input { text-transform: no
 .hist-list:focus-visible li.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 .hv-when { font-weight: 600; word-break: break-all; }
 .hv-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font-size: 11px; color: var(--muted); }
-.hv-tag { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 500; background: var(--panelAlt); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+.hv-tag { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: var(--type-label); font-weight: 500; background: var(--panelAlt); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
 .hv-src.src-outside { color: var(--warning); font-weight: 600; }
-.hv-src.src-design, .hv-src.src-restore { color: var(--accent); }
-.hv-add, .lg-add { color: #2da44e; font-weight: 600; }
-.hv-del, .lg-del { color: var(--error); font-weight: 600; }
+.hv-src.src-design, .hv-src.src-restore { color: var(--link); }
+.hv-add, .lg-add { color: var(--hist-add); font-weight: 600; }
+.hv-del, .lg-del { color: var(--hist-del); font-weight: 600; }
 .hist-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .hist-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px 6px; }
 .hist-bar button:not(.primary) { border-color: var(--border); }
@@ -30,12 +34,14 @@ dialog.hist .pane-head select, dialog.hist .pane-head input { text-transform: no
 .hd-n { text-align: right; padding-right: 8px; color: var(--muted); opacity: 0.75; user-select: none; }
 .hd-s { color: var(--muted); user-select: none; text-align: center; }
 .hd-t { white-space: pre-wrap; word-break: break-word; padding-right: 16px; }
-.hd-add { background: color-mix(in srgb, #2da44e 16%, transparent); }
-.hd-add .hd-s { color: #2da44e; }
+.hd-add { background: color-mix(in srgb, var(--syn-math) 16%, transparent); }
+.hd-add .hd-s { color: var(--hist-add); }
 .hd-del { background: color-mix(in srgb, var(--error) 14%, transparent); }
-.hd-del .hd-s { color: var(--error); }
+.hd-del .hd-s { color: var(--hist-del); }
 .hd-row mark { color: inherit; border-radius: 2px; }
-.hd-add mark { background: color-mix(in srgb, #2da44e 38%, transparent); }
+.hd-add mark { background: color-mix(in srgb, var(--syn-math) 38%, transparent); }
+/* A dark theme's green is a light tint: less of it keeps the text on it at 4.5:1. */
+:root[data-dark='true'] .hd-add mark { background: color-mix(in srgb, var(--syn-math) 22%, transparent); }
 .hd-del mark { background: color-mix(in srgb, var(--error) 34%, transparent); }
 .hd-gap { display: block; width: 100%; text-align: left; border-radius: 0; padding: 3px 0 3px 110px; margin: 2px 0; font: inherit; font-size: 11px; color: var(--accent); background: var(--panel); border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
 .hd-gap:hover { background: var(--panelAlt); }

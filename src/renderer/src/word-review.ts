@@ -45,6 +45,22 @@ export interface WordReviewHost {
   status: (text: string, cls?: string) => void
   /** Open a project folder: in this window when no folder is open, otherwise in a new window. */
   openFolder: (root: string) => Promise<void>
+  /** Home → Open → Open Folder… (the folder picker), so "open a folder first" can offer it as a button. */
+  chooseFolder?: () => void | Promise<void>
+}
+
+/** A dialog's title: a real heading that names the dialog (see named()). The inner HTML is the caller's, already escaped. */
+export const titleHtml = (inner: string): string => `<h2 class="modal-title" id="modal-title">${inner}</h2>`
+/** Name the dialog by its title for screen readers (the shared #modal is reused, so this is set every time one opens). */
+export function named(d: HTMLDialogElement): void {
+  d.removeAttribute('aria-label') // a message dialog before this one may have left its own name
+  d.setAttribute('aria-labelledby', 'modal-title')
+}
+
+/** A message that asks for a folder to be open: with the Open Folder… button when the host can show the picker. */
+async function needFolder(h: Pick<WordReviewHost, 'ask' | 'chooseFolder'>, message: string): Promise<void> {
+  if (!h.chooseFolder) return void (await h.ask(message, ['OK']))
+  if ((await h.ask(message, ['Open Folder…', 'Cancel'], 0)) === 0) await h.chooseFolder()
 }
 
 // ---------- The main process's answers (src/main/review-word.ts, src/main/review-return.ts) ----------
@@ -142,10 +158,11 @@ async function reveal(h: Pick<WordReviewHost, 'project' | 'status'>, path: strin
 /** A modal with an error and the conversion log behind a disclosure. */
 async function showError(h: WordReviewHost, title: string, error: string, log?: string): Promise<void> {
   await h.modal(
-    `<div class="modal-body import word-review"><p><b>${esc(title)}</b></p><p>${esc(error)}</p>${
+    `<div class="modal-body import word-review">${titleHtml(esc(title))}<p>${esc(error)}</p>${
       log?.trim() ? `<details class="wr-log"><summary>Details</summary><pre></pre></details>` : ''
     }</div><div class="modal-actions"><button class="primary" data-value="ok">OK</button></div>`,
     (d) => {
+      named(d)
       const pre = d.querySelector('pre')
       if (pre && log) pre.textContent = log.trim()
     }
@@ -183,9 +200,10 @@ export async function shareAndTell(h: Pick<WordReviewHost, 'project' | 'modal' |
         ? `Outlook opened a new email with <b>${file}</b> attached. Add ${possessive(name)} address and send it.`
         : `The file is in the folder that just opened: attach <b>${file}</b> to an email to ${name}.`
   const done = await h.modal(
-    `<div class="modal-body import word-review"><p><b>${esc(o.title)}</b></p><p>${what}</p><p class="hint">${esc(o.after)}</p><p class="hint" data-copied hidden></p></div>
+    `<div class="modal-body import word-review">${titleHtml(esc(o.title))}<p>${what}</p><p class="hint">${esc(o.after)}</p><p class="hint" data-copied hidden></p></div>
      <div class="modal-actions"><button data-copy title="Save the file somewhere easy to find, such as the Desktop, to attach it yourself">Save a Copy…</button>${how === 'folder' || how === 'big' ? '' : '<button data-value="show">Show File</button>'}<button class="primary" data-value="ok">Done</button></div>`,
     (d) => {
+      named(d)
       // The file itself is in the paper's hidden .opentex folder; a copy can go anywhere (the dialog stays open).
       const btn = d.querySelector<HTMLButtonElement>('[data-copy]')!
       const note = d.querySelector<HTMLElement>('[data-copied]')!
@@ -213,7 +231,7 @@ export async function shareAndTell(h: Pick<WordReviewHost, 'project' | 'modal' |
 export async function sendToCoworker(h: WordReviewHost): Promise<void> {
   const project = h.project()
   if (!project) {
-    await h.ask('Open your paper’s folder first (File → Open Folder…), then send it to a coworker.', ['OK'])
+    await needFolder(h, 'Open your paper’s folder first (Home → Open → Open Folder…), then send it to a coworker.')
     return
   }
   const mainFile = project.mainFile
@@ -242,7 +260,7 @@ export async function sendToCoworker(h: WordReviewHost): Promise<void> {
   let via: SentVia = 'word'
   let withComments = comments.length > 0
   const go = await h.modal(
-    `<div class="modal-body import word-review"><p><b>Send to a coworker</b></p>
+    `<div class="modal-body import word-review">${titleHtml('Send to Coworker')}
      <label class="wr-field"><span>Their name</span><input type="text" data-to list="wr-coworkers" autocomplete="off" spellcheck="false" placeholder="For example, Jane Smith" autofocus /></label>
      <datalist id="wr-coworkers"></datalist>
      <div class="wr-field"><span id="wr-via-label">They’ll open it in</span>
@@ -254,6 +272,7 @@ export async function sendToCoworker(h: WordReviewHost): Promise<void> {
      <p class="hint" data-hint></p></div>
      <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go" data-go disabled>Send…</button></div>`,
     (d) => {
+      named(d)
       const list = d.querySelector('datalist')!
       for (const n of known) {
         const o = document.createElement('option')
@@ -326,7 +345,7 @@ export async function sendToCoworker(h: WordReviewHost): Promise<void> {
     to,
     file: r.sent.file || fileName(r.path),
     title: `Ready to send to ${to}`,
-    after: `When ${to} sends it back, drag the file onto this window (or choose Review → Open a Returned File…). Each change shows up in the Changes panel, ready to accept or reject.`
+    after: `When ${to} sends it back, drag the file onto this window (or choose Review → Open Returned File). Each change shows up in the Suggestions panel, ready to accept or reject.`
   })
   h.status(`${kind} copy for ${to} saved`)
 }
@@ -365,11 +384,14 @@ async function pickSent(h: WordReviewHost, file: string, list: Sent[]): Promise<
     )
     .join('')
   const go = await h.modal(
-    `<div class="modal-body import word-review"><p><b>Which copy is this?</b></p>
+    `<div class="modal-body import word-review">${titleHtml('Which copy is this?')}
      <p><b>${esc(fileName(file))}</b> doesn’t say which Word file it came from (Google Docs and some other apps leave that out). Pick the copy it answers:</p>
      <div class="wr-choices">${rows}<label class="wr-choice"><input type="radio" name="wr-sent" value="import" /><span>None of these: import it as a new project</span></label></div></div>
      <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Continue</button></div>`,
-    (d) => d.querySelectorAll<HTMLInputElement>('input[name="wr-sent"]').forEach((r) => (r.onchange = () => r.checked && (chosen = r.value)))
+    (d) => {
+      named(d)
+      d.querySelectorAll<HTMLInputElement>('input[name="wr-sent"]').forEach((r) => (r.onchange = () => r.checked && (chosen = r.value)))
+    }
   )
   if (go !== 'go') return null
   if (chosen === 'import') return 'import'
@@ -398,14 +420,15 @@ async function readChanges(h: WordReviewHost, who: string, call: () => Promise<I
   return ok && r?.ok ? r : null
 }
 
-/** What came back, before it goes to the Changes panel: counts, overlaps, what couldn't be placed. Then merge it. */
+/** What came back, before it goes to the Changes panel: counts, overlaps, what couldn't be placed. Then merge it. `head` is the dialog's title (titleHtml). */
 async function summarize(h: WordReviewHost, r: ImportResult & { ok: true }, head: string, extra = ''): Promise<void> {
   const n = r.counts
   const formatting = n.formatting ? `<p class="hint">Word-only formatting (fonts, colors) isn’t brought over.</p>` : ''
   if (!n.changes && !n.comments) {
     await h.modal(
       `<div class="modal-body import word-review">${head}${extra}<p>There are no changes or comments in it: the text is the same as the copy you sent.</p>${formatting}</div>
-       <div class="modal-actions"><button class="primary" data-value="ok">OK</button></div>`
+       <div class="modal-actions"><button class="primary" data-value="ok">OK</button></div>`,
+      named
     )
     return
   }
@@ -418,7 +441,8 @@ async function summarize(h: WordReviewHost, r: ImportResult & { ok: true }, head
   const go = await h.modal(
     `<div class="modal-body import word-review">${head}${extra}<p>${esc(found)}.</p>${notes.length ? `<ul class="wr-notes">${notes.join('')}</ul>` : ''}${formatting}
      <p class="hint">Your .tex files don’t change until you accept a change.</p></div>
-     <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Review Changes</button></div>`
+     <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Review Changes</button></div>`,
+    named
   )
   if (go !== 'go') return
   await h.mergeReturned(r.item)
@@ -455,7 +479,7 @@ async function review(h: WordReviewHost, file: string, info: Inspect): Promise<v
   dismissed.add(key(file))
   const title = info.title?.trim() || h.project()?.name || 'the paper'
   const when = dayWord(sent.date)
-  await summarize(h, r, `<p><b>${esc(possessive(who))} copy of <i>${esc(title)}</i></b>${when ? ` <span class="wr-muted">(sent ${esc(when)})</span>` : ''}</p>`)
+  await summarize(h, r, titleHtml(`${esc(possessive(who))} copy of <i>${esc(title)}</i>${when ? ` <span class="wr-muted">(sent ${esc(when)})</span>` : ''}`))
 }
 
 /** Review → Open a Returned File… (path given when a file was dropped on the window): a Word file or an OpenTex reply. */
@@ -464,7 +488,7 @@ export async function openReturned(h: WordReviewHost, path?: string): Promise<vo
   if (!file) return
   if (isPackage(file)) return openPackage(h, file)
   if (!h.project()) {
-    await h.ask('Open your paper’s folder first (File → Open Folder…), then open the Word file your coworker sent back.', ['OK'])
+    await needFolder(h, 'Open your paper’s folder first (Home → Open → Open Folder…), then open the Word file your coworker sent back.')
     return
   }
   const info = await inspect(file)
@@ -513,12 +537,13 @@ async function openReviewCopy(h: WordReviewHost, path: string, info: PackageInfo
   let parent = await api.defaultProjectParent().catch(() => '')
   const when = dayWord(info.date)
   const go = await h.modal(
-    `<div class="modal-body import word-review"><p><b>${esc(owner)} sent you <i>${esc(title)}</i> to review</b>${when ? ` <span class="wr-muted">(${esc(when)})</span>` : ''}</p>
+    `<div class="modal-body import word-review">${titleHtml(`${esc(owner)} sent you <i>${esc(title)}</i> to review${when ? ` <span class="wr-muted">(${esc(when)})</span>` : ''}`)}
      ${info.note?.trim() ? `<blockquote class="wr-note"></blockquote>` : ''}
      <p>OpenTex keeps it as a folder of its own. Edit it as you like: your changes are tracked, and <b>Send Back</b> returns them to ${esc(owner)} with one click.</p>
      <p class="wr-where"><span class="wr-muted">Saved in</span> <span data-where></span> <button class="link" data-change>Change…</button></p></div>
      <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Open Review Copy</button></div>`,
     (d) => {
+      named(d)
       const note = d.querySelector('.wr-note')
       if (note) note.textContent = info.note!.trim()
       const where = d.querySelector<HTMLElement>('[data-where]')!
@@ -561,10 +586,7 @@ async function openReply(h: WordReviewHost, path: string, p: PkgInspect): Promis
   const root = await rpkg<string | null>('findProject', info.id).catch(() => null)
   const here = h.project()
   if (!root || (here && sameDir(root, here.root))) {
-    await h.ask(
-      `This is ${possessive(who)} reply to “${title}”, but OpenTex can’t tell which folder you sent it from. Open that folder (File → Open Folder…), then drop this file on the window again.`,
-      ['OK']
-    )
+    await needFolder(h, `This is ${possessive(who)} reply to “${title}”, but OpenTex can’t tell which folder you sent it from. Open that folder (Home → Open → Open Folder…), then drop this file on the window again.`)
     return
   }
   const c = await h.ask(
@@ -606,7 +628,7 @@ async function reviewReply(h: WordReviewHost, path: string, sent: Sent, info: Pa
   const title = info.title?.trim() || h.project()?.name || 'the paper'
   const when = dayWord(sent.date)
   const note = info.note?.trim() ? `<blockquote class="wr-note">${esc(info.note.trim())}</blockquote>` : ''
-  await summarize(h, r, `<p><b>${esc(possessive(who))} reply to <i>${esc(title)}</i></b>${when ? ` <span class="wr-muted">(sent ${esc(when)})</span>` : ''}</p>`, note)
+  await summarize(h, r, titleHtml(`${esc(possessive(who))} reply to <i>${esc(title)}</i>${when ? ` <span class="wr-muted">(sent ${esc(when)})</span>` : ''}`), note)
 }
 
 // ---------- "Jane's copy came back" (a returned copy saved into the paper's folder) ----------
@@ -626,7 +648,7 @@ function noticeBar(h: WordReviewHost): HTMLElement {
   bar = document.createElement('span')
   bar.id = 'st-returned'
   bar.className = 'hidden'
-  bar.innerHTML = `<span class="wr-n-text"></span> — <button class="link" data-wr="review">Review changes</button><button class="link wr-n-x" data-wr="close" title="Hide this notice">×</button>`
+  bar.innerHTML = `<span class="wr-n-text"></span> — <button class="link" data-wr="review">Review changes</button><button class="link wr-n-x" data-wr="close" title="Hide this notice" aria-label="Hide this notice"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`
   const sb = document.querySelector('.statusbar')
   const spacer = sb?.querySelector('.spacer')
   if (spacer) spacer.after(bar)

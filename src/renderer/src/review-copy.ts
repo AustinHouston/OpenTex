@@ -17,7 +17,7 @@ import type { Markup } from './suggest'
 import { revertAllSpec, setTrackBase, trackBase, trackedChanges, trackedCore, trackedCount, trackedExtension } from './tracked'
 import { contextMenu, MenuItem } from './ui'
 import { esc } from './apphost'
-import { shareAndTell, WordReviewHost } from './word-review'
+import { named, shareAndTell, titleHtml, WordReviewHost } from './word-review'
 import './review-copy.css'
 
 export interface ReviewCopyHost {
@@ -291,11 +291,12 @@ export class ReviewCopyMode {
     const what = [changes ? plural(changes, 'change') : '', comments ? plural(comments, 'new comment') : ''].filter(Boolean).join(' and ')
     let note = ''
     const go = await this.h.modal(
-      `<div class="modal-body import word-review"><p><b>Send back to ${esc(owner)}</b></p>
+      `<div class="modal-body import word-review">${titleHtml(`Send Back to ${esc(owner)}`)}
        <p>${what ? `Your ${esc(what)} go${changes + comments === 1 ? 'es' : ''} back to ${esc(owner)}, who can accept or reject each change.` : `Your copy goes back to ${esc(owner)} unchanged.`}</p>
        <label class="wr-field"><span>A note for ${esc(owner)} (optional)</span><textarea rows="3" data-note placeholder="For example: I tightened the introduction and checked the references."></textarea></label></div>
        <div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="go">Send Back…</button></div>`,
       (d) => {
+        named(d)
         const ta = d.querySelector<HTMLTextAreaElement>('[data-note]')!
         ta.oninput = () => (note = ta.value)
       }

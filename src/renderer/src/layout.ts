@@ -34,6 +34,8 @@ export interface LayoutState {
   root: LNode | null
   hidden: Record<string, Spot | null>
   collapsed: string[]
+  /** Panels whose collapsed state follows the app until the user collapses, hides or moves them (see follow()). */
+  auto?: string[]
 }
 /** Where a panel goes the first time it is shown (there is no saved place for it yet). */
 export type Zone = 'left' | 'right' | 'side' | 'bottom'
@@ -78,6 +80,9 @@ const EDGE = 18 // px at the workspace border that mean "split the whole workspa
 const MIN = 80 // smallest panel a splitter will make
 const USEFUL = 140 // shorter than this, a panel shows only a few lines: opening another collapses one instead
 const BAND = 0.3 // share of a panel, from each edge, that splits it on that side
+// Narrow windows keep the text and the PDF: the columns right of them fold to strips first, then the ones left of them.
+const NARROW_RIGHT = 1200
+const NARROW_LEFT = 1000
 
 // ---------- Tree helpers (pure) ----------
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
@@ -222,11 +227,38 @@ function hideIn(s: LayoutState, id: string): void {
   s.hidden[id] = spot
 }
 
-function defaultState(width: number): LayoutState {
+/** The standard arrangement's column widths at this workspace width: the text takes the largest share. */
+function standardWeights(width: number): number[] {
   const w = width || 1400
-  const right = 0.38 * w
-  const editor = Math.max(300, w - 250 - right - 300)
-  return { v: 2, root: { type: 'row', children: ['project', 'files', 'pdf', 'comments'], weights: [250, editor, right, 300] }, hidden: {}, collapsed: [] }
+  const side = Math.min(280, Math.max(200, 0.16 * w))
+  const notes = Math.min(320, Math.max(220, 0.17 * w))
+  const rest = Math.max(400, w - side - notes)
+  return [side, rest * 0.54, rest * 0.46, notes]
+}
+
+/**
+ * The standard layout: Project, the text, the PDF, Comments. Comments starts folded to a strip and
+ * follows the paper (it opens when the paper has comments) until the user takes it over.
+ */
+function defaultState(width: number): LayoutState {
+  return { v: 2, root: { type: 'row', children: ['project', 'files', 'pdf', 'comments'], weights: standardWeights(width) }, hidden: {}, collapsed: ['comments'], auto: ['comments'] }
+}
+
+/**
+ * A layout saved by 0.5.11 or earlier that is still the old standard one (Project 250px, PDF 38%,
+ * Comments 300px, the text in what was left: 318px of 1400) gets the new proportions. A layout the
+ * user arranged is left alone.
+ */
+function upgradeStandard(st: LayoutState, width: number): void {
+  const r = st.root
+  if (r === null || typeof r === 'string' || r.type !== 'row' || r.children.length !== 4) return
+  const [a, b, c, d] = r.children.map((n) => leaves(n))
+  if (!a.includes('project') || !b.includes('files') || !c.includes('pdf') || !d.includes('comments')) return
+  const [w0, , w2, w3] = r.weights
+  const total = sum(r.weights)
+  if (Math.abs(w2 / total - 0.38) > 0.004 || Math.abs(w0 / w3 - 250 / 300) > 0.02) return
+  r.weights = standardWeights(width)
+  if (!st.auto) st.auto = ['comments']
 }
 
 interface OldLayout {
@@ -279,6 +311,8 @@ export function normalize(saved: unknown, size = { w: 0, h: 0 }): LayoutState {
   if (s.zones && !('root' in s)) return migrate(s as OldLayout, size)
   if (s.v !== 2) return defaultState(size.w)
   const st: LayoutState = { v: 2, root: tidy(clone(s.root ?? null)), hidden: {}, collapsed: Array.isArray(s.collapsed) ? s.collapsed.filter((x) => typeof x === 'string') : [] }
+  if (Array.isArray(s.auto)) st.auto = s.auto.filter((x) => typeof x === 'string')
+  upgradeStandard(st, size.w)
   const inTree = new Set(leaves(st.root))
   for (const [id, spot] of Object.entries(s.hidden ?? {})) {
     if (inTree.has(id)) continue
@@ -314,8 +348,18 @@ export class Layout {
   private frame = 0
   /** When each panel was last clicked or opened, to choose which one to collapse for room. */
   private used = new Map<string, number>()
+  /** Panels folded only because the window is narrow (never saved), and the ones the user opened anyway. */
+  private narrow = new Set<string>()
+  private forced = new Set<string>()
+  private band = 0
+  private narrowChanged = false
+  private wasEmpty = false
   /** Right-click on a panel's title bar. */
   onHeaderMenu: ((id: string, x: number, y: number) => void) | null = null
+  /** The user closed a panel from its title bar: the app says so and offers `undo`. */
+  onUserHide: ((id: string, undo: () => void) => void) | null = null
+  /** No panel is shown (true), or one is again (false). */
+  onEmpty: ((empty: boolean) => void) | null = null
 
   constructor(private root: HTMLElement, public state: LayoutState, private persist: (s: LayoutState) => void) {
     if (!state || state.v !== 2) this.state = { v: 2, root: null, hidden: {}, collapsed: [] }
@@ -328,6 +372,8 @@ export class Layout {
       if (Math.round(r.width) === this.size.w && Math.round(r.height) === this.size.h) return
       this.size = { w: Math.round(r.width), h: Math.round(r.height) }
       this.layoutNow()
+      // Crossing a narrow-window step folds or unfolds panels: tell the app, as after any change.
+      if (this.narrowChanged) this.persist(this.state)
     }).observe(root)
   }
 
@@ -348,9 +394,9 @@ export class Layout {
     el.className = `panel${def.className ? ' ' + def.className : ''}`
     el.dataset.panel = def.id
     el.innerHTML = `<header class="panel-head" title="Drag to move this panel">
-      <button class="collapse" title="Collapse or expand"><svg viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></svg></button>
+      <button class="collapse" aria-expanded="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
       <span class="ptitle"></span><span class="spacer"></span><span class="pextras"></span>
-      <button class="phide" title="Hide panel"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+      <button class="phide"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
     </header>`
     el.querySelector('.ptitle')!.textContent = def.title
     if (def.extras) el.querySelector('.pextras')!.appendChild(def.extras)
@@ -360,15 +406,17 @@ export class Layout {
     el.appendChild(body)
     const head = el.querySelector<HTMLElement>('.panel-head')!
     const close = head.querySelector<HTMLElement>('.phide')!
-    if (def.closeTitle) close.title = def.closeTitle
+    el.setAttribute('aria-label', `${def.title} panel`)
+    close.title = def.closeTitle ?? `Hide the ${def.title} panel`
+    close.setAttribute('aria-label', close.title)
     head.querySelector<HTMLElement>('.collapse')!.onclick = () => this.toggleCollapsed(def.id)
-    close.onclick = () => (def.onClose ? def.onClose() : this.hide(def.id))
+    close.onclick = () => (def.onClose ? def.onClose() : this.hideByUser(def.id))
     head.addEventListener('dblclick', (e) => {
       if (!(e.target as HTMLElement).closest('button')) this.toggleCollapsed(def.id)
     })
     // Clicking a collapsed strip expands it.
     head.addEventListener('click', (e) => {
-      if (this.state.collapsed.includes(def.id) && !(e.target as HTMLElement).closest('button, select, input')) this.toggleCollapsed(def.id)
+      if (this.isCollapsed(def.id) && !(e.target as HTMLElement).closest('button, select, input')) this.toggleCollapsed(def.id)
     })
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || (e.target as HTMLElement).closest('button, select, input')) return
@@ -404,6 +452,7 @@ export class Layout {
     this.state.root = tidy(detach(this.state.root, id))
     delete this.state.hidden[id]
     this.state.collapsed = this.state.collapsed.filter((x) => x !== id)
+    this.takeOver(id)
     this.commit()
   }
 
@@ -442,14 +491,37 @@ export class Layout {
     return this.panels.has(id) && leaves(this.state.root).includes(id)
   }
 
+  /** Folded to its title bar or strip: by the user, or because the window is narrow. */
+  isCollapsed(id: string): boolean {
+    return this.state.collapsed.includes(id) || (this.narrow.has(id) && !this.forced.has(id))
+  }
+
   /** Shown and expanded. */
   isVisible(id: string): boolean {
-    return this.isShown(id) && !this.state.collapsed.includes(id)
+    return this.isShown(id) && !this.isCollapsed(id)
+  }
+
+  /** The user arranged this panel themselves: it no longer follows the app. */
+  private takeOver(id: string): void {
+    if (this.state.auto?.includes(id)) this.state.auto = this.state.auto.filter((x) => x !== id)
+  }
+
+  /**
+   * Open or fold a panel the layout still manages (state.auto), so it follows what the app shows:
+   * Comments opens when the paper has comments and folds to its strip when it has none. Once the user
+   * collapses, hides or moves the panel it stays as they left it.
+   */
+  follow(id: string, open: boolean): void {
+    if (!this.state.auto?.includes(id) || !leaves(this.state.root).includes(id)) return
+    if (this.state.collapsed.includes(id) === !open) return
+    this.state.collapsed = open ? this.state.collapsed.filter((x) => x !== id) : [...this.state.collapsed, id]
+    this.commit()
   }
 
   show(id: string): void {
-    const wasCollapsed = this.state.collapsed.includes(id)
+    const wasCollapsed = this.isCollapsed(id)
     this.state.collapsed = this.state.collapsed.filter((x) => x !== id)
+    if (this.narrow.has(id)) this.forced.add(id)
     if (leaves(this.state.root).includes(id)) {
       if (wasCollapsed) this.commit()
       return
@@ -467,7 +539,7 @@ export class Layout {
   /** Give a shown panel at least `share` of its column's height (Find in Project's results need room). */
   grow(id: string, share: number): void {
     const p = this.state.root === null ? null : parentOf(this.state.root, id)
-    if (!p || p.parent.type !== 'col' || this.state.collapsed.includes(id)) return
+    if (!p || p.parent.type !== 'col' || this.isCollapsed(id)) return
     const col = p.parent
     const flex = col.children.map((c, i) => (this.present(c) && !this.allCollapsed(c) ? col.weights[i] : 0))
     const want = ((sum(flex) - flex[p.index]) * share) / (1 - share)
@@ -491,7 +563,7 @@ export class Layout {
     const col = p.parent
     for (let i = 0; i < col.children.length; i++) {
       this.layoutNow()
-      const open = col.children.filter((c): c is string => typeof c === 'string' && this.panels.has(c) && !this.state.collapsed.includes(c))
+      const open = col.children.filter((c): c is string => typeof c === 'string' && this.panels.has(c) && !this.isCollapsed(c))
       if (!open.some((c) => (this.rects.get(c)?.h ?? Infinity) < USEFUL)) return
       const candidates = open.filter((c) => c !== id && c !== 'pdf' && !/^files(:|$)/.test(c))
       if (!candidates.length) return
@@ -502,9 +574,17 @@ export class Layout {
 
   hide(id: string): void {
     if (!this.knows(id) || leaves(this.state.root).includes(id)) {
+      this.takeOver(id)
       hideIn(this.state, id)
       this.commit()
     }
+  }
+
+  /** Hide from the panel's own title bar or menu: the app gets a way to undo it (onUserHide). */
+  hideByUser(id: string): void {
+    if (!leaves(this.state.root).includes(id)) return
+    this.hide(id)
+    this.onUserHide?.(id, () => this.show(id))
   }
 
   toggle(id: string): void {
@@ -512,14 +592,22 @@ export class Layout {
   }
 
   toggleCollapsed(id: string): void {
+    this.takeOver(id)
     const c = this.state.collapsed
-    this.state.collapsed = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]
+    if (c.includes(id)) {
+      this.state.collapsed = c.filter((x) => x !== id)
+      if (this.narrow.has(id)) this.forced.add(id)
+    } else if (this.narrow.has(id)) {
+      // Folded by the narrow window, not by the user: open it anyway, or fold it again. Never saved.
+      this.forced.has(id) ? this.forced.delete(id) : this.forced.add(id)
+    } else this.state.collapsed = [...c, id]
     this.commit()
   }
 
   /** Move (or show) panel `id` next to panel `target` on `side`; with no target, along the workspace edge. */
   place(id: string, target: string | null, side: Side, frac = 0.5): void {
     if (id === target) return
+    this.takeOver(id)
     this.state.root = tidy(detach(this.state.root, id))
     delete this.state.hidden[id]
     this.state.collapsed = this.state.collapsed.filter((x) => x !== id)
@@ -537,6 +625,8 @@ export class Layout {
       return n
     }
     if (a === b || !leaves(this.state.root).includes(a)) return
+    this.takeOver(a)
+    this.takeOver(b)
     if (!leaves(this.state.root).includes(b)) return this.place(b, a, 'right')
     this.state.root = swapIn(this.state.root)
     this.commit()
@@ -573,7 +663,7 @@ export class Layout {
       const t = first('pdf')
       t ? put(t, 'bottom', 0.5) : first('files') ? put('files', 'right', 0.4) : put(null, 'right', 0.3)
     } else if (zone === 'bottom') {
-      first('files') ? put('files', 'bottom', 0.25) : put(null, 'bottom', 0.25)
+      first('files') ? put('files', 'bottom', 0.34) : put(null, 'bottom', 0.3)
     } else {
       const t = tree.filter((x) => this.panels.get(x)!.def.defaultZone === 'side').pop()
       t ? put(t, 'bottom', 0.5) : put(null, 'right', 0.22)
@@ -605,7 +695,7 @@ export class Layout {
   }
 
   private allCollapsed(n: LNode): boolean {
-    if (typeof n === 'string') return this.state.collapsed.includes(n)
+    if (typeof n === 'string') return this.isCollapsed(n)
     return n.children.filter((c) => this.present(c)).every((c) => this.allCollapsed(c))
   }
 
@@ -617,8 +707,37 @@ export class Layout {
     return sum(kids.map((c) => this.fixedSize(c, 'col'))) + GAP * (kids.length - 1)
   }
 
+  /**
+   * Which panels a narrow window folds. With the standard arrangement (columns side by side) the
+   * text and the PDF keep their room: below 1200px the columns to their right become strips, below
+   * 1000px the ones to their left too. Clicking a strip opens it all the same (forced).
+   */
+  private updateNarrow(): void {
+    const w = this.size.w
+    const band = w > 0 && w < NARROW_LEFT ? 2 : w > 0 && w < NARROW_RIGHT ? 1 : 0
+    if (band !== this.band) {
+      this.band = band
+      this.forced.clear()
+    }
+    const next = new Set<string>()
+    const root = this.state.root
+    if (band && root !== null && typeof root !== 'string' && root.type === 'row') {
+      const core = (n: LNode): boolean => leaves(n).some((id) => id === 'pdf' || /^files(:|$)/.test(id))
+      const kids = root.children.map((c, i) => ({ c, i })).filter((k) => this.present(k.c))
+      const cores = kids.filter((k) => core(k.c)).map((k) => k.i)
+      if (cores.length) {
+        const first = cores[0]
+        const last = cores[cores.length - 1]
+        for (const k of kids) if (k.i > last || (band === 2 && k.i < first)) for (const id of leaves(k.c)) next.add(id)
+      }
+    }
+    this.narrowChanged = next.size !== this.narrow.size || [...next].some((id) => !this.narrow.has(id))
+    this.narrow = next
+  }
+
   private layoutNow(): void {
     this.measure()
+    this.updateNarrow()
     this.rects.clear()
     const strips = new Set<string>()
     const seps: { info: SplitterInfo; rect: Rect; inert: boolean }[] = []
@@ -664,9 +783,16 @@ export class Layout {
         p.visible = false
         continue
       }
-      const collapsed = this.state.collapsed.includes(id)
+      const collapsed = this.isCollapsed(id)
       p.el.classList.toggle('collapsed', collapsed)
       p.el.classList.toggle('vstrip', strips.has(id))
+      const fold = p.el.querySelector<HTMLElement>('.collapse')!
+      const foldTitle = `${collapsed ? 'Expand' : 'Collapse'} the ${p.def.title} panel`
+      if (fold.title !== foldTitle) {
+        fold.title = foldTitle
+        fold.setAttribute('aria-label', foldTitle)
+        fold.setAttribute('aria-expanded', String(!collapsed))
+      }
       const key = `${r.x},${r.y},${r.w},${r.h}`
       if (key !== p.rect) {
         p.rect = key
@@ -680,6 +806,12 @@ export class Layout {
       // Only when it comes into view, not on every resize.
       if (!collapsed && !p.visible) p.def.onVisible?.()
       p.visible = !collapsed
+    }
+
+    const empty = this.panels.size > 0 && this.rects.size === 0
+    if (empty !== this.wasEmpty) {
+      this.wasEmpty = empty
+      this.onEmpty?.(empty)
     }
 
     // Splitters: reuse the elements, one per gap.

@@ -1,0 +1,57 @@
+/* Settings dialog (settings-ui.ts): a section list on the left, the chosen section on the right.
+   The dialog keeps one size whichever section shows; in a small window it shrinks and the right side scrolls. */
+#settings-dialog { width: min(760px, 92vw); height: min(600px, 88vh); overflow: hidden; }
+#settings-dialog[open] { display: flex; flex-direction: column; }
+#settings-dialog [hidden] { display: none !important; }
+#settings-dialog .set-head { border-bottom: 1px solid var(--border); }
+#settings-dialog .set-head h2 { margin: 0; font: inherit; letter-spacing: inherit; }
+
+.set-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr); }
+.set-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid var(--border); overflow-y: auto; }
+.set-nav [role='tab'] { flex: none; padding: 5px 10px; text-align: left; white-space: nowrap; color: var(--ui-label); }
+.set-nav [role='tab']:hover { color: var(--text); }
+.set-nav [role='tab'][aria-selected='true'] { color: var(--text); background: var(--on-fill-chrome); border-color: var(--accent); }
+.set-panels { min-width: 0; overflow-y: auto; }
+
+/* A section: labels on the left (170px), controls on the right. The setup steps inside AI reviewers use the same columns. */
+.settings { padding: 16px 20px 20px; }
+.settings, .settings .ai-setup-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 14px; align-items: center; align-content: start; }
+.settings h3 { grid-column: 1 / -1; margin: 0; font-size: var(--type-label); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.settings h3:not(:first-child) { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.settings label.top { align-self: start; padding-top: 1px; }
+.settings .note { grid-column: 2; margin: -6px 0 0; font-size: var(--type-small); line-height: 1.45; color: var(--muted); }
+.settings .note.wide { grid-column: 1 / -1; margin-top: 0; max-width: 68ch; }
+.settings .note .set-links { display: inline-block; margin-left: -6px; white-space: nowrap; }
+.settings input[type='checkbox'] { justify-self: start; margin-left: 0; accent-color: var(--accent); }
+.settings input[type='number'] { justify-self: start; width: 84px; font-variant-numeric: tabular-nums; }
+.settings select { justify-self: start; max-width: 100%; }
+.settings .set-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.settings .set-inline input { flex: 1; min-width: 0; }
+.settings .set-inline button { flex: none; }
+.settings .set-actions { grid-column: 2; }
+.settings .set-actions button.link:first-child { margin-left: -6px; }
+
+/* TeX folder: what was found there, said under the field. */
+.settings .tex-status { display: flex; align-items: flex-start; gap: 6px; }
+.settings .tex-status span { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.settings .tex-status svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.settings .tex-status .i-bad, .settings .tex-status.bad .i-ok { display: none; }
+.settings .tex-status.bad { color: var(--text); }
+.settings .tex-status.bad .i-bad { display: block; color: var(--error); }
+
+/* Theme picker: a radio group of cards. */
+.theme-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.theme-card { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 2px solid var(--border); border-radius: 8px; font-size: var(--type-label); color: var(--text); }
+.theme-card svg { width: 100%; height: auto; border-radius: 4px; display: block; stroke: none; }
+.theme-card[aria-checked='true'] { border-color: var(--accent); font-weight: 600; }
+.theme-card:hover { background: var(--panelAlt); }
+
+/* Plugins: the switch, then what the plugin does. */
+.plugin-row { display: flex; gap: 8px; align-items: flex-start; }
+.plugin-row .note-inline { font-size: var(--type-small); line-height: 1.45; color: var(--muted); }
+
+/* Keyboard focus and switched-off controls, the same for everything in the dialog. */
+#settings-dialog :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#settings-dialog .theme-card:focus-visible { outline-offset: 2px; }
+#settings-dialog :is(button, input, select, textarea):disabled { opacity: 0.45; cursor: default; }
+#settings-dialog button:disabled:hover { background: none; }

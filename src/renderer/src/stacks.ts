@@ -4,7 +4,7 @@
 import './stacks.css'
 import type { DoiTool } from './doi'
 import { bibChoices, makeKey, Ref } from './refs-import'
-import { ask, whenClosed } from './ui'
+import { whenClosed } from './ui'
 
 interface Library {
   root: string
@@ -102,7 +102,7 @@ export function setupStacks(host: StacksHost): { open: () => Promise<void> } {
     const root = host.projectRoot()
     const target = host.doi.target()
     if (!root || !target) {
-      await ask('Open your paper’s folder first (File → Open Folder…), then add references to it.', ['OK'])
+      await host.doi.needFolder('add references to it')
       return
     }
     const found = await api().stacksLibraries(root).catch(() => ({ installed: false, libraries: [] as Library[] }))
@@ -110,7 +110,7 @@ export function setupStacks(host: StacksHost): { open: () => Promise<void> } {
 
     if (!found.libraries.length) {
       d.innerHTML = `<div class="modal-body stk-dialog stk-empty">
-        <p><b>Add from Stacks</b></p>
+        <h2 class="modal-title" id="modal-title">Add from Stacks</h2>
         ${
           found.installed
             ? `<p>OpenTex couldn’t find a Stacks library. Open Stacks once so it remembers your library, then try again.</p>`
@@ -123,6 +123,8 @@ export function setupStacks(host: StacksHost): { open: () => Promise<void> } {
         window.open(STACKS_DOWNLOAD, '_blank')
         d.close()
       })
+      d.removeAttribute('aria-label') // a message dialog before this one may have left its own name on the shared #modal
+      d.setAttribute('aria-labelledby', 'modal-title')
       d.showModal()
       return
     }
@@ -142,7 +144,7 @@ export function setupStacks(host: StacksHost): { open: () => Promise<void> } {
     const preferred = [lastBib, target.preferred].find((b) => b && (b === '__new' || target.bibs.includes(b))) ?? '__new'
     d.innerHTML = `<div class="modal-body stk-dialog">
       <div class="stk-head">
-        <p><b>Add from Stacks</b></p>
+        <h2 class="modal-title" id="modal-title">Add from Stacks</h2>
         ${libs.length > 1 ? `<select data-lib aria-label="Stacks library">${libs.map((l) => `<option value="${esc(l.root)}">${esc(libLabel(l))}</option>`).join('')}</select>` : `<span class="stk-lib">${esc(libLabel(lib))}</span>`}
       </div>
       <div class="stk-bar">
@@ -307,6 +309,8 @@ export function setupStacks(host: StacksHost): { open: () => Promise<void> } {
       }
       whenClosed(d, () => resolve(false))
     })
+    d.removeAttribute('aria-label') // a message dialog before this one may have left its own name on the shared #modal
+    d.setAttribute('aria-labelledby', 'modal-title')
     d.showModal()
     q.focus()
     await load(lib)

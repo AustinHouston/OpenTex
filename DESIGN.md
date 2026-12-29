@@ -7,19 +7,19 @@ colors:
   panelAlt: "#e8e8e4"
   border: "#dcdcd6"
   text: "#24292f"
-  muted: "#6e7781"
+  muted: "#5f6771"
   accent: "#2f6feb"
   accentText: "#ffffff"
   selection: "#cfe0ff"
   cursor: "#24292f"
   activeLine: "#f6f8fa"
   error: "#cf222e"
-  warning: "#9a6700"
+  warning: "#976500"
   pdfBg: "#e4e4e0"
   syn-command: "#8250df"
   syn-math: "#0a7b52"
   syn-env: "#0550ae"
-  syn-comment: "#8c959f"
+  syn-comment: "#6a727c"
   syn-bracket: "#953800"
   syn-number: "#0550ae"
   # Download site (docs/): light values, then their dark-mode twins (-dark)
@@ -378,7 +378,7 @@ It must not look like a web SaaS dashboard: no floating cards with soft shadows,
 A quiet, near-neutral palette with warm-grey chrome and a single clear blue accent (Light theme values; other themes swap every key).
 
 ### Primary
-- **Compile Blue** (accent): the main action (Compile, Start focus), the 2px bar on top of the open ribbon tab, "on" rings, folder icons, focus outlines, splitter and drop-target highlights, links, and the comment bar in the text. Used sparingly enough that it always points at the one thing to do next.
+- **Compile Blue** (accent): the main action (Compile, Start focus), the 2px bar on top of the open ribbon tab, "on" rings, folder icons, focus outlines, splitter and drop-target highlights, and the comment bar in the text. Text links use `--link`, the accent mixed toward the ink, so they pass 4.5:1 on the panel. Used sparingly enough that it always points at the one thing to do next.
 - **On-Accent White** (accentText): text and icons placed on the accent, such as the Compile label and count badges.
 
 ### Neutral
@@ -393,17 +393,18 @@ A quiet, near-neutral palette with warm-grey chrome and a single clear blue acce
 - **Desk Under the Page** (pdfBg): the grey behind PDF pages, which are always white (#fff) with a small shadow regardless of theme.
 
 ### Status
-- **Error Red** (error): compile errors, PDF file icons, detached comments.
+- **Error Red** (error): compile errors and detached comments. Nothing that isn't a problem is red (a PDF in the tree is neutral).
 - **Note Amber** (warning): warnings, comment highlights in the text (tinted background plus underline), image file icons, the SyncTeX flash on the PDF.
 
 ### Syntax
-- **Command Violet** (syn-command), **Math Green** (syn-math), **Environment Blue** (syn-env), **Comment Grey** (syn-comment), **Bracket Brown** (syn-bracket), **Number Blue** (syn-number). They color LaTeX in the editor and are reused for file-type icons and badges in the tree (tex = command, refs = math), so a file's color matches how its contents look.
+- **Command Violet** (syn-command), **Math Green** (syn-math), **Environment Blue** (syn-env), **Comment Grey** (syn-comment), **Bracket Brown** (syn-bracket), **Number Blue** (syn-number). They color LaTeX in the editor and are reused for file-type icons and badges in the tree (tex = command, refs = math), so a file's color matches how its contents look. Every built-in theme's muted, comment, warning, error and accent pass 4.5:1 as text on its own surfaces.
 
 ### Derived Chrome Roles
 Mixed in `styles.css` from each theme's own keys, so they resolve per theme:
 - `--ui-label` (text 60% / muted): tab labels, Help and other words on chrome; passes 4.5:1 on panel.
 - `--ui-icon` (text 25% / muted): toolbar and ribbon icons and carets at rest; quiet, but 3:1 on panel and bg.
 - `--on-fill` (accent 14% on bg) and `--on-fill-chrome` (accent 14% on panel): the "on" tint of a tile or a toolbar toggle.
+- `--link` (accent 75% / text): text links and link-style buttons (Reply, Undo, View log).
 - `--head` (text 7% on panel): a panel's title bar, one step toward the ink from the panel body (darker in light themes, lighter in dark ones), so the bar reads as a handle and not as the panel's first row.
 
 ### Named Rules
@@ -443,9 +444,11 @@ The window is a column: toolbar (42px, three groups: project, build, view), ribb
 
 Each panel has a 32px head (drag handle, collapse arrow, title, extras, hide) and a body. A panel collapsed inside a row becomes a thin strip with a vertical title. When a panel opens in a column and leaves a neighbour there shorter than 140px, the neighbour used least recently collapses to its head instead (file windows and the PDF never do); Search takes at least half its column when it opens. File windows ("Files") carry their own 34px tab bar.
 
-Spacing runs on a tight 2/4/6/8/12/16/20px rhythm: 4px gaps inside button groups, 8–12px horizontal padding in rows and heads, 16–20px in dialogs. Default sizes: Project sidebar 240px, PDF column 38%, dock 300px, each with a minimum width (140–220px).
+Spacing runs on a tight 2/4/6/8/12/16/20px rhythm: 4px gaps inside button groups, 8–12px horizontal padding in rows and heads, 16–20px in dialogs.
 
-Responsive behavior is about narrow windows, not phones: the ribbon scrolls sideways with a 4px scrollbar, tiles drop their labels in steps (Design's note and Insert's last group below 1000px, all of Insert below 880px, every tab below 760px), anything still too wide fades at its edge, and the welcome page's two columns stack below 760px.
+**The default layout** is one row: Project (with Outline under it) 16% of the window (200–280px), the text and the PDF sharing the rest 54/46, and Comments 17% (220–320px). Comments starts as a 34px strip with its count and follows the paper: it opens when the paper has open comments and folds when it has none, until the user opens or folds it themself. Problems is hidden until a compile has something to report, then takes the height its list needs (25–45% of the column) under the text. Below 1200px the right-hand side panels fold to strips, below 1000px the left ones do too; a strip opens with a click and the fold is never saved. Hiding a panel shows a notice with Undo; with every panel hidden the workspace says how to bring them back.
+
+Responsive behavior is about narrow windows, not phones: each ribbon tab is measured with every label showing and gives up labels one step at a time until it fits (small-tile pairs first, then the rest), so the steps follow the content and not fixed window widths; anything still too wide scrolls sideways with a 4px scrollbar and fades at its edge. Side panels fold to strips (see above), and the welcome page's two columns stack below 760px.
 
 Focus mode removes everything except the focused file window, centers the text at 80ch with generous top and bottom padding (18vh / 45vh), and hides gutters and comment marks.
 
@@ -464,7 +467,7 @@ The window is flat. Panels, tabs, the ribbon and the status bar sit on one plane
 ### Named Rules
 **The Only Floaters Cast Shadows Rule.** If it is docked in the layout, it is flat. Shadows are for pages, menus, popovers, dialogs, bubbles and drag ghosts, in that vocabulary and nowhere else.
 
-**The Inset for State Rule.** "Selected" and "flash" states use inset or outline rings in the accent (`inset 0 0 0 1px var(--accent)`, a 3px accent left bar), not drop shadows. "On" (a toggle, a chosen preset, an open popover's tile, Fit width in the PDF head) is the 14% accent tint plus a 1px accent ring; the ring carries the 3:1. Hover never uses the accent: it is panel or panelAlt and text-colored ink. Every control's keyboard focus is a 2px accent outline (`:focus-visible`).
+**The Inset for State Rule.** "Selected" and "flash" states use inset or outline rings in the accent (`inset 0 0 0 1px var(--accent)`, a 3px accent left bar), not drop shadows. "On" (a toggle, a chosen preset, an open popover's tile, Fit width in the PDF head) is the 14% accent tint plus a 1px accent ring; the ring carries the 3:1. Hover never uses the accent: it is panel or panelAlt and text-colored ink. Every control's keyboard focus is a 2px accent outline (`:focus-visible`), set once for buttons, links, inputs, selects, tabs and rows; a control that is disabled is 45% opaque with no hover. Transitions are short, and all motion stops under `prefers-reduced-motion`.
 
 ## Shapes
 
@@ -477,47 +480,52 @@ Icons are hand-drawn line SVGs: 18px by default (14–20px in context), no fill,
 ### Buttons
 Quiet by default; only the main action is filled.
 - **Shape:** gently rounded (6px), 4px 10px padding, 1px transparent border.
-- **Primary:** accent background, accentText label, weight 600, an optional 14px filled icon with a 6px gap. Used for Compile and the confirming action in a dialog. Hover brightens it slightly (`filter: brightness(1.08)`); busy drops it to 70% opacity.
+- **Primary:** accent background, accentText label, weight 600, an optional 14px filled icon with a 6px gap. Used for Compile and the confirming action in a dialog. Hover brightens it slightly (`filter: brightness(1.08)`). While a compile runs, Compile becomes a bordered **Stop** button with a turning arc (`aria-busy`), and a click stops the compile.
+- **Danger:** a dialog action that deletes or discards (Delete, Remove, Discard, Replace, Don't Save, Move to Trash) is Error Red text on a bordered button, never filled and never the default; the keyboard starts on the button that backs out.
 - **Ghost (default):** no background; hover fills it with panelAlt. Used for nearly every toolbar and panel action.
 - **Icon:** ghost button with muted icon color, turning to text color on hover or when on.
 - **Secondary:** panel background with a 1px border; used on the welcome page and as the non-primary dialog action.
-- **Link:** accent-colored text, 2px 6px padding; for inline actions such as Reply, Resolve, Delete.
+- **Link:** `--link` text, 2px 6px padding, at least 24px tall where it is a target; for inline actions such as Reply, Resolve, Delete.
 
 ### Ribbon Tab Row
-Content tabs Home, Insert, Design, Citations, Review form a `role=tablist` (arrow keys, Home and End move between them; only the open tab is in the Tab order). Then Settings, styled as a tab but a plain button that opens the Settings window. At the right end: a Help menu (Getting Started and Keyboard Shortcuts, which open sheets in the app; Report a Bug, Suggest a Feature, See All Issues on GitHub, How to Make a Plugin, Open the Example Paper, Check for Updates; items that open the browser say so in their tooltip) and a chevron that collapses the ribbon. Clicking the open tab collapses it too. Plugins are switched in Settings → Plugins. The open tab takes the paper background, a semibold `--text` label and a 2px inset accent bar on top; the others use `--ui-label`.
+Content tabs Home, Insert, Design, Citations, Review form a `role=tablist` (arrow keys, Home and End move between them; only the open tab is in the Tab order). At the right end sit three tools that are not tabs: Settings (a sliders icon button), a Help menu (Getting Started and Keyboard Shortcuts, which open sheets in the app; Report a Bug, Suggest a Feature, See All Issues on GitHub, How to Make a Plugin, Open the Example Paper, Check for Updates; items that open the browser say so in their label) and a chevron that collapses the ribbon. In the page they come after the buttons, so Tab runs tabs, then the open tab's buttons, then these three. Clicking the open tab collapses it too. Plugins are switched in Settings → Plugins. The open tab takes the paper background, a semibold `--text` label and a 2px inset accent bar on top; the others use `--ui-label`.
 
 ### Ribbon Tiles
-The ribbon is the one place controls are labelled tiles, kept restrained: one tile family on the paper background with a 1px border and 6px corners, 46px tall and only as wide as its content: an 18px icon in `--ui-icon` over a one-line 11px label, with 8px side padding (11px when it carries a caret). Tools that are a single mark (Home's B, I, x², x₂, lists, quote and alignment; Review's Previous and Next arrows) are 26×22 mini tiles in two rows, so the rows are exactly one tile tall (46px; 22px rows keep every target 24px apart, center to center). Actions that come in pairs or matter less than their neighbours are small tiles: a 16px icon beside a one-line 11px label, 22px tall, also two to a column, both taking the wider one's width so the pair reads as one block (Home: New Project/Open Recent, Import/Export Word, Promote/Demote; Review: Open Returned File/Review PDF, Version History/Changes Since). Full tiles are kept for a tab's main actions; a tab never runs more than a few full tiles in a row, and no group holds a single small tile. Panel toggles (Review → Changes, Comments) are full tiles and draw their on state from `aria-pressed`; how changes show in the text (Markup) is set in the Changes panel, not the ribbon. Home's Font, Paragraph and Styles groups follow Word: two 22px rows (font and size boxes, small tiles showing the value with a caret; grow and shrink; B, I, x², x₂ and a split color button whose bar shows the last color), the three list kinds and Quote over the four alignments, and a style box (the line's style with its icon: ¶ Normal, T Title, a book for Chapter, H1 to H4 for the heading levels) over Promote and Demote. The style box's list sets each name in the paper's serif at its heading's size and weight, with its shortcut. Their `aria-pressed` follows the cursor, and their drop-downs are Insert-style popovers; the font list draws each name in the nearest system font and lists fonts that aren't installed under their own heading, each with an accent download button. With no .tex file open the formatting groups fade. Home steps down before the other tabs: below 1100px the File group's small tiles show only their icons; below 760px every small tile does, and the style box shrinks to its icon and caret. Keyboard: Tab from a tab goes into its buttons; each group is one Tab stop (the tool last used in it), and Left/Right/Home/End move from tool to tool. Tooltips and menus write shortcuts the platform's way (⌥⌘1 on a Mac, Ctrl+Alt+1 elsewhere). On Design, Custom is a full tile with its page sketch where the icon goes, and the presets are small tiles with a 14×17 page sketch beside the name, paired by kind (Article/Review draft, Nature-/Science-style, Physical Review-style/IEEE conference). Citations pairs Add by DOI with Import References. Hover moves to the panel tone with a text-tinted border and text-colored icon; on uses `--on-fill` with an accent border; keyboard focus shows a 2px accent outline. Tiles that open a menu or popover carry a drawn caret and `aria-expanded`; Escape closes them and returns the focus to the tile. Tiles in a group are 3px apart; groups are separated by a 32px hairline. **The Fit the Content Rule.** A ribbon button is no bigger than its icon and label need and no smaller than a comfortable target: no fixed widths, no empty two-line slots, no lone glyph in a big box.
+The ribbon is the one place controls are labelled tiles, kept restrained: one tile family on the paper background with a 1px border and 6px corners, 46px tall and only as wide as its content: an 18px icon in `--ui-icon` over a one-line 11px label, with 8px side padding (11px when it carries a caret). Tools that are a single mark (Home's B, I, x², x₂, lists, quote and alignment; Review's Previous and Next arrows) are 26×22 mini tiles in two rows, so the rows are exactly one tile tall (46px; 22px rows keep every target 24px apart, center to center). Actions that come in pairs or matter less than their neighbours are small tiles: a 16px icon beside a one-line 11px label, 22px tall, also two to a column, both taking the wider one's width so the pair reads as one block (Home: New Project/Open, Import/Export Word, Promote/Demote; Review: Open Returned File/Review PDF, Version History/Compare with Earlier). Full tiles are kept for a tab's main actions; a tab never runs more than a few full tiles in a row, and no group holds a single small tile. Panel toggles (Review → Suggestions, Comments) are full tiles and draw their on state from `aria-pressed`; how changes show in the text (Markup) is set in the Suggestions panel, not the ribbon. Accept, Reject and the two arrows dim (`aria-disabled`, still reachable) while the paper has no suggested changes, and say so in their tooltips. Home's Font, Paragraph and Styles groups follow Word: two 22px rows (font and size boxes, small tiles showing the value with a caret; grow and shrink; B, I, x², x₂ and a split color button whose bar shows the last color), the three list kinds and Quote over the four alignments, and a style box (the line's style with its icon: ¶ Normal, T Title, a book for Chapter, H1 to H4 for the heading levels) over Promote and Demote. The style box's list sets each name in the paper's serif at its heading's size and weight, with its shortcut. Their `aria-pressed` follows the cursor, and their drop-downs are Insert-style popovers; the font list draws each name in the nearest system font and lists fonts that aren't installed under their own heading, each with a quiet download icon. With no .tex file open the formatting groups fade. When a tab doesn't fit, its small-tile pairs go icon-only first, then the remaining labels, and the style box shrinks to its icon and caret. Keyboard: Tab from a tab goes into its buttons; each group is one Tab stop (the tool last used in it), and Left/Right/Home/End move from tool to tool. Tooltips and menus write shortcuts the platform's way (⌥⌘1 on a Mac, Ctrl+Alt+1 elsewhere). On Design, Custom is a full tile with its page sketch where the icon goes, and the presets are small tiles with a 14×17 page sketch beside the name, paired by kind (Article/Review draft, Nature-/Science-style, Physical Review-style/IEEE conference). Citations pairs Add by DOI with Import References. Hover moves to the panel tone with a text-tinted border and text-colored icon; on uses `--on-fill` with an accent border; keyboard focus shows a 2px accent outline. Tiles that open a menu or popover carry a drawn caret and `aria-expanded`; Escape closes them and returns the focus to the tile. Tiles in a group are 3px apart; groups are separated by a 32px hairline. **The Fit the Content Rule.** A ribbon button is no bigger than its icon and label need and no smaller than a comfortable target: no fixed widths, no empty two-line slots, no lone glyph in a big box.
 
 ### Toolbar
 Icon buttons (project files, PDF, focus mode, panels) are `--ui-icon` at rest, text and panelAlt on hover, and when on take `--on-fill-chrome` with a 1px accent ring and `aria-pressed`. Each has an `aria-label`. Panels is a 2×2 grid of panes with a caret; the PDF toggle is a drawn "PDF" badge. Focus and Panels also carry a 12px `--ui-label` text label after the icon (text-colored on hover and when on), because their icons alone weren't recognisable on first use; below 880px the labels hide and the tooltips carry the names.
 
 ### Inputs / Fields
 - **Style:** paper background, 1px border, 6px corners, 5px 8px padding, full width. Selects match at 3px 6px.
-- **Focus:** the operating system's focus ring; no custom glow.
+- **Focus:** the same 2px accent outline as every other control; no glow.
+- **Labels:** every field has a visible label or an `aria-label`; a hint or an error sits under the field in 12px and is tied to it with `aria-describedby`.
 
 ### Navigation: Tabs, Tree and Panel Heads
-- **Editor tabs:** folder tabs that belong to their file window: 28px tall with 6px top corners, set 4px below the panel head on the panel tone and standing on the editor's top edge. Inactive tabs are borderless `--ui-label` text (panelAlt on hover); the open tab takes the paper background, a 1px border on three sides and no bottom edge, so it runs straight into the text. They must never read as a second bar to grab: the panel head is the only drag handle. A dirty file shows a dot in place of the close icon until hovered.
-- **File tree:** 3px 8px rows with 5px corners; hover panelAlt, selected file in the selection color. File-type icons and small outlined badges (10px, 4px corners) use syntax and status colors: main in accent, tex in command violet, refs in math green, pdf in error red, images in amber.
-- **Panel heads:** 32px on `--head`, an 11px uppercase semibold label in `--ui-label` (`--text` for the focused file window), drag cursor, with collapse and hide buttons at 14px. The PDF head reads − 45% + [Fit width] 3 pages: drawn minus and plus, the real percentage always, and Fit width shown as on while the zoom follows the panel.
+- **Editor tabs:** folder tabs that belong to their file window: 28px tall with 6px top corners, set 4px below the panel head on the panel tone and standing on the editor's top edge. Inactive tabs are borderless `--ui-label` text (panelAlt on hover); the open tab takes the paper background, a 1px border on three sides and no bottom edge, so it runs straight into the text. They must never read as a second bar to grab: the panel head is the only drag handle. A dirty file shows a drawn dot in place of the close icon until hovered. Tabs are a `role=tablist`: the arrow keys move between them, and each close button names its file.
+- **File tree:** 3px 8px rows with 5px corners; hover panelAlt, selected file in the selection color. File-type icons and small outlined badges (11px, 4px corners) use syntax and status colors mixed toward the ink so they pass 4.5:1: main in accent, tex in command violet, refs in math green, images in amber; pdf and style files are neutral. The tree, the outline and the history list are keyboard lists (arrows, Home/End, Enter; Left/Right fold) with drawn carets.
+- **Panel heads:** 32px on `--head`, an 11px uppercase semibold label in `--ui-label` (`--text` for the focused file window), drag cursor, with collapse and hide buttons (14px icons in 24px targets) that name their panel. The PDF head reads − 45% + [Fit width] 3 pages: drawn minus and plus, the real percentage always, and Fit width shown as on while the zoom follows the panel.
 
 ### Menus
-Panel background, 1px border, 8px corners, menu shadow, 4px padding. Rows are ghost buttons; separators are 1px border lines with 6px insets. A long menu is split into sections, each optionally named by an 11px uppercase muted heading that the arrow keys skip. On/off rows (`menuitemcheckbox`) and one-of-a-set rows (`menuitemradio`, such as the layout Reset Layout returns to) draw a 14px stroked check in a column of their own, and every other row in that menu indents to match. The panels menu runs: Project, Outline, Search / PDF, Files, Problems / Comments, Changes / Plugins / Save Layout…, Reset Layout, then My Layouts (Standard and the saved ones) and Delete a Layout….
+Panel background, 1px border, 8px corners, menu shadow, 4px padding. Rows are ghost buttons; separators are 1px border lines with 6px insets. A long menu is split into sections, each optionally named by an 11px uppercase muted heading that the arrow keys skip. On/off rows (`menuitemcheckbox`) and one-of-a-set rows (`menuitemradio`, such as the layout Reset Layout returns to) draw a 14px stroked check in a column of their own, and every other row in that menu indents to match. Rows that have a shortcut show it as a quiet key cap at the right. The panels menu runs: Project, Outline, Search / PDF, Files, Problems / Comments, Suggestions / Plugins / Save Layout…, Reset Layout, then My Layouts (Standard and the saved ones) and Delete a Layout….
 
 ### Comment Cards
-Paper background, 1px border plus a 3px accent left bar, 6px corners, 8px 10px padding, 12px text. Meta line in 11px muted with the author in bold text color; replies are indented behind a 2px border line; the quoted text is italic with an amber bar; actions are small accent links. Resolved cards drop to 60% opacity with a muted bar; detached ones turn the bar red. In the text, commented passages get an amber tint with an amber underline, like a highlighter.
+Paper background, 1px border plus a 3px accent left bar, 6px corners, 8px 10px padding, 12px text. Meta line in 11px muted with the author in bold text color and a short date; replies are indented behind a 2px border line; the quoted text has an amber bar; the place (file and line) is a button that goes there; actions are small `--link` buttons. A new comment or a reply is written in the card itself (a draft card at the top of the panel, a field under the thread), never in a dialog; the first comment asks for the name in the same card. Delete asks only when the thread has replies, and always leaves a notice with Undo. The floating + Comment chip is neutral (panel, 1px border, 6px corners), not accent. Resolved cards drop to 60% opacity with a muted bar; detached ones turn the bar red. In the text, commented passages get an amber tint with an amber underline, like a highlighter.
 
 ### Dialogs and Popovers
-Panel background, 1px border, 10px corners, dialog shadow; body padding 18px 20px; actions right-aligned with 8px gaps. Settings use a two-column grid (170px labels). Insert popovers share the look with their own widths (230–400px) and 11px uppercase section heads.
+Panel background, 1px border, 10px corners, dialog shadow; body padding 18px 20px; actions right-aligned with 8px gaps, the main action last. Every dialog has a Title Case `h2` title that names it for screen readers. Settings is two panes: a section list on the left (Appearance, Editing and saving, Compiling, Comments and review, Plugins, Advanced) and that section's rows on the right in a two-column grid (170px labels); it can open at a section or a field. A long task (installing TeX or Pandoc) shows one status line with the log folded under it and a Cancel button. Insert popovers share the look with their own widths (230–400px) and 11px uppercase section heads.
 
 ### Status Bar
-26px, 12px muted text, 14px gaps, top hairline. Errors turn red and are clickable; warnings amber. The compile slot holds the last compile's result; other messages pass through it for about 6 seconds (10 with a warning or an action, such as Undo after Reset Layout, drawn as an accent text link) and the result comes back. Clicking the result always opens Problems, never closes it.
+26px, 12px muted text, 14px gaps, top hairline. Left: whether LaTeX was found (a button that opens Settings at the TeX folder) and the main file. Right: the last compile's result with a drawn mark (check, warning triangle, error circle), Saved or Unsaved, the word count and the cursor. The result stays put: nothing else is written over it, and clicking it always opens Problems, never closes it.
+
+### Notices
+Anything the app has to say outside the compile result (a panel was hidden, a comment was deleted, an import finished, something failed) is a notice: one line on the panel tone with a 1px border, 8px corners and the menu shadow, centered at the top of the workspace, with an optional `--link` action (Undo) and a close button. It goes after 6 seconds (10 with an action or a warning), waits while pointed at or focused, and an error stays until dismissed. Errors are announced at once (`role=alert`), the rest politely.
 
 ### Compile Problems in the Text and on the PDF
-After a compile, each problem's real line (the section file's, not the `\input` line TeX names) gets a 2px inset bar and a colored number in the line-number gutter, and a light tint on the line: Error Red at 10%, warnings in Note Amber at 7%; the explanation is the line's tooltip. When the compile had errors, the PDF panel shows a flat strip under its tabs (Error Red 10% on panel, a 7px red dot, 12px text, a "Show problems" link) until a compile or a live preview works again; the live preview's own "Paused" chip is unchanged.
+After a compile, each problem's real line (the section file's, not the `\input` line TeX names) gets a 2px inset bar and a colored number in the line-number gutter, and a light tint on the line: Error Red at 10%, warnings in Note Amber at 7%; the explanation is the line's tooltip. The Problems list leads each row with a drawn severity mark and the plain-language explanation; TeX's own message is folded under it. When the compile had errors, the PDF panel keeps the PDF from before and shows a flat strip under its tabs (Error Red 10% on panel, a 7px red dot, 12px text, "Show what compiled" and "Show problems" links) until a compile or a live preview works again; the live preview's own "Paused" chip is unchanged.
 
 ### Welcome Page
-The one full-window composition: an 860px column, the 76px app icon beside the 34px display name and a 16px muted tagline, then two columns (actions, recent projects) with 12px uppercase section heads. Actions are 8px-rounded rows with a 20px accent icon, a 14px title and a 12px muted description.
+The one full-window composition: an 860px column, the 76px app icon beside the 34px display name, then two columns (actions, recent projects) with 12px uppercase section heads. Actions are 8px-rounded rows with a 20px icon, a 14px title and a 12px muted description, in the order Open Folder, New Project, Example Paper, Import Word; exactly one carries the accent (the example paper until there are recent projects, then Open Folder). A quiet row of links under them opens Getting Started, Keyboard Shortcuts and Settings.
 
 ## Do's and Don'ts
 
@@ -528,7 +536,9 @@ The one full-window composition: an 860px column, the 76px app icon beside the 3
 - **Do** keep chrome text in the system font at 11–14px, with 11px uppercase letter-spaced (0.04em) labels for panel names.
 - **Do** reserve the filled accent button for the single main action in a view.
 - **Do** use the existing radii: 6px for controls and ribbon tiles, 8px for cards, 10px only for floating dialogs and popovers.
-- **Do** draw icons as 1.5px-stroke line SVGs in currentColor.
+- **Do** draw icons as 1.5px-stroke line SVGs in currentColor, including checks, crosses, carets and status marks; no text glyphs or emoji stand in for an icon.
+- **Do** call a thing by one name everywhere (ribbon, menus, panel title, messages): Suggestions, Comments, Version History, Compare with Earlier, Open Folder.
+- **Do** write shortcuts the platform's way (⇧⌘P on a Mac, Ctrl+Shift+P elsewhere), never "Ctrl/Cmd".
 - **Do** keep playful, illustrated or pixel-art content inside plugin panels.
 
 ### Don't:
@@ -536,6 +546,7 @@ The one full-window composition: an 860px column, the 76px app icon beside the 3
 - **Don't** add drop shadows to docked panels, tabs or ribbon tiles.
 - **Don't** hard-code Light theme hex values in UI code.
 - **Don't** use the accent as decoration or for more than one competing action per view.
+- **Don't** write a passing message over the compile result, or put a question in a dialog when it can be answered where the work is (a comment, a name, an undo).
 - **Don't** introduce web fonts for the chrome; the system font is the interface's voice.
 
 ## Download site (docs/)

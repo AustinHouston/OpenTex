@@ -15,7 +15,8 @@ export interface Preset {
   classLine: string
   block: string[]
   bibstyle: string
-  look: { cols: 1 | 2; spacing: 1 | 1.5 | 2; lineNumbers?: boolean; superscript?: boolean }
+  /** What the gallery's page sketch shows: columns, line spacing, line numbers in the margin, a row of author blocks under the title. */
+  look: { cols: 1 | 2; spacing: 1 | 1.5 | 2; lineNumbers?: boolean; authorRow?: boolean }
 }
 
 export interface CustomDesign {
@@ -51,7 +52,7 @@ export const PRESETS: Preset[] = [
     classLine: '\\documentclass[11pt]{article}',
     block: ['\\usepackage[a4paper,margin=2.5cm]{geometry}', '\\renewcommand{\\rmdefault}{ptm} % Times for the text', '\\usepackage{setspace}', '\\onehalfspacing', '\\usepackage[numbers,super,sort&compress]{natbib}'],
     bibstyle: 'unsrtnat',
-    look: { cols: 1, spacing: 1.5, superscript: true }
+    look: { cols: 1, spacing: 1.5 }
   },
   {
     id: 'science',
@@ -78,7 +79,7 @@ export const PRESETS: Preset[] = [
     classLine: '\\documentclass[conference]{IEEEtran}',
     block: ['\\usepackage{cite}'],
     bibstyle: 'IEEEtran',
-    look: { cols: 2, spacing: 1 }
+    look: { cols: 2, spacing: 1, authorRow: true }
   },
   {
     id: 'draft',
@@ -144,15 +145,37 @@ function parse(text: string): Parsed {
   }
 }
 
-/** Which design the file uses now: a preset id if it is that preset, unchanged; otherwise 'custom'. */
-export function currentDesign(text: string, extras: PreambleFile[] = []): string {
-  const p = parse(text)
-  if (!p.block || p.designLines.length || extras.some((f) => activeDesignLines(f.text).length)) return 'custom'
+/** A line as LaTeX reads it, for comparing a setup written by hand with a preset's: no trailing comment, no spaces. */
+const bare = (line: string): string => line.replace(/(^|[^\\])%.*$/, '$1').replace(/\s+/g, '')
+
+/** The preset whose managed block the file carries, unchanged; null when the setup is the user's own. */
+function managedPreset(p: Parsed, text: string, extras: PreambleFile[]): string | null {
+  if (!p.block || p.designLines.length || extras.some((f) => activeDesignLines(f.text).length)) return null
   const preset = PRESETS.find((x) => x.id === p.block!.id)
-  if (!preset) return 'custom'
+  if (!preset) return null
   const bib = bibstyleOf(text, extras)
   const same = preset.classLine === p.classLine && preset.block.join('\n') === p.block.lines.map((l) => l.trim()).join('\n') && (bib === null || bib === preset.bibstyle)
-  return same ? preset.id : 'custom'
+  return same ? preset.id : null
+}
+
+/**
+ * The preset a setup written by hand amounts to: the same class line and the same design lines in the
+ * same order, whatever comments follow them, and no other reference style. The templates' own preamble
+ * (\documentclass[11pt]{article} with 1-inch margins from geometry) is Article's, so a new paper shows
+ * Article and not Custom. Null with a managed block or anything else.
+ */
+function handwrittenPreset(p: Parsed, text: string, extras: PreambleFile[]): string | null {
+  if (p.block || !p.classLine) return null
+  const cls = bare(p.classLine)
+  const lines = [...p.designLines, ...extras.flatMap((f) => activeDesignLines(f.text))].map(bare).join('\n')
+  const bib = bibstyleOf(text, extras)
+  return PRESETS.find((x) => bare(x.classLine) === cls && x.block.map(bare).join('\n') === lines && (bib === null || bib === x.bibstyle))?.id ?? null
+}
+
+/** Which design the file uses now: a preset id if it is that preset (set here, or written by hand); otherwise 'custom'. */
+export function currentDesign(text: string, extras: PreambleFile[] = []): string {
+  const p = parse(text)
+  return managedPreset(p, text, extras) ?? handwrittenPreset(p, text, extras) ?? 'custom'
 }
 
 /** Rewrite the design part of `text`. Returns the new text and the Custom design to remember. */
@@ -166,9 +189,10 @@ export function applyDesign(
   const fail = (error: string) => ({ text, extras: [], custom: saved, error })
   if (!p.classLine) return fail('This file has no \\documentclass line, so it isn’t the main file of a paper.')
   if (p.beginDoc < 0) return fail('This file has no \\begin{document}.')
-  // Remember the current setup as Custom, unless it's an unmodified preset.
+  // Remember the current setup as Custom, unless it's an unmodified preset set from here. A setup written
+  // by hand is remembered even when it amounts to a preset, so Custom puts the user's own lines back.
   const custom: CustomDesign | undefined =
-    currentDesign(text, extras) === 'custom' ? { classLine: p.classLine, active: [...p.designLines, ...extras.flatMap((f) => activeDesignLines(f.text))].map((l) => l.trim()), block: p.block && !PRESETS.some((x) => x.id === p.block!.id && x.block.join('\n') === p.block!.lines.join('\n')) ? p.block.lines : p.block?.id === 'custom' ? p.block.lines : [], bibstyle: bibstyleOf(text, extras) } : saved
+    managedPreset(p, text, extras) === null ? { classLine: p.classLine, active: [...p.designLines, ...extras.flatMap((f) => activeDesignLines(f.text))].map((l) => l.trim()), block: p.block && !PRESETS.some((x) => x.id === p.block!.id && x.block.join('\n') === p.block!.lines.join('\n')) ? p.block.lines : p.block?.id === 'custom' ? p.block.lines : [], bibstyle: bibstyleOf(text, extras) } : saved
   let classLine: string
   let lines: string[]
   let bibstyle: string | null
@@ -236,21 +260,28 @@ export function applyDesign(
   return { text: out, extras: toggled.filter((f, i) => f.text !== extras[i].text), custom }
 }
 
-/** A small picture of the page layout for the Design gallery. */
+/**
+ * A page sketch for the Design gallery, drawn on the 14×17 grid it shows at so every stroke lands on
+ * a pixel. Only what tells the layouts apart at that size is drawn, and exaggerated: one column or
+ * two, how far apart the lines sit (five, four or three to the page for single, 1.5 and double
+ * spacing), line numbers in a wide margin, a row of author blocks under the title. `null` is Custom:
+ * a page with a pencil.
+ */
 export function designThumb(look: Preset['look'] | null): string {
-  const cols = look?.cols ?? 1
-  const gap = look ? (look.spacing === 2 ? 7 : look.spacing === 1.5 ? 5.5 : 4.5) : 4.5
-  const lines: string[] = []
-  const colW = cols === 2 ? 15 : 34
-  for (let c = 0; c < cols; c++) {
-    const x0 = 8 + c * 19
-    for (let y = 22, i = 0; y < 52; y += gap, i++) {
-      const w = i % 4 === 3 ? colW * 0.6 : colW
-      lines.push(`<rect x="${x0}" y="${y}" width="${w}" height="1.6" rx=".8" fill="currentColor" opacity=".45"/>`)
-      if (look?.lineNumbers && c === 0) lines.push(`<rect x="3.5" y="${y}" width="2" height="1.6" fill="currentColor" opacity=".35"/>`)
-    }
+  const page = '<rect x=".5" y=".5" width="13" height="16" rx="1.5" fill="var(--bg)" stroke-width="1" stroke-opacity=".5"/>'
+  const title = '<path d="M4 3h6" stroke-linecap="butt" stroke-opacity=".85"/>'
+  const body = (d: string): string => `<path d="${d}" stroke-width="1" stroke-linecap="butt" stroke-opacity=".6"/>`
+  if (!look) return `<svg viewBox="0 0 14 17" aria-hidden="true">${page}${title}${body('M3 5.5h8')}<path d="M4 14.5l.6-2.4 5-5 1.8 1.8-5 5z" stroke-width="1"/></svg>`
+  const top = look.authorRow ? 8.5 : 5.5
+  const pitch = look.spacing === 2 ? 4 : look.spacing === 1.5 ? 3 : 2
+  // Line numbers take a wide left margin; two columns run close to the page's edges.
+  const cols: [number, number][] = look.cols === 2 ? [[2, 4], [8, 4]] : look.lineNumbers ? [[5, 6]] : [[3, 8]]
+  const d: string[] = []
+  if (look.authorRow) d.push('M2 5.5h2M6 5.5h2M10 5.5h2')
+  for (let y = top; y <= 14.5; y += pitch) {
+    const last = y + pitch > 14.5
+    cols.forEach(([x, w], c) => d.push(`M${x} ${y}h${last && c === cols.length - 1 ? Math.round(w * 0.6) : w}`))
+    if (look.lineNumbers) d.push(`M2 ${y}h1.5`)
   }
-  const sup = look?.superscript ? '<text x="40" y="17" font-size="5" fill="currentColor" opacity=".7">¹</text>' : ''
-  const custom = look ? '' : '<path d="M17 30l6 6 10-12" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".25"/>'
-  return `<svg viewBox="0 0 50 60" aria-hidden="true"><rect x=".5" y=".5" width="49" height="59" rx="2" fill="var(--bg)" stroke="var(--border)"/><rect x="12" y="7" width="26" height="2.6" rx="1.3" fill="currentColor" opacity=".7"/><rect x="17" y="12" width="16" height="1.6" rx=".8" fill="currentColor" opacity=".4"/>${sup}${custom}${lines.join('')}</svg>`
+  return `<svg viewBox="0 0 14 17" aria-hidden="true">${page}${title}${body(d.join(''))}</svg>`
 }

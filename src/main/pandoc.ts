@@ -60,8 +60,20 @@ export async function pandocVersion(path: string): Promise<string | null> {
   return r.code === 0 ? (r.out.match(/pandoc(?:\.exe)? ([\d.]+)/)?.[1] ?? null) : null
 }
 
+let downloading: AbortController | null = null
+
+/** Stop the Pandoc download that is running, if any (it can't be stopped once unpacking starts). */
+export function cancelPandoc(): boolean {
+  if (!downloading) return false
+  downloading.abort()
+  return true
+}
+
 /** Download the official Pandoc release for this computer into OpenTex's own folder. */
 export async function installPandoc(log: Log): Promise<boolean> {
+  const abort = new AbortController()
+  downloading = abort
+  let tmp = ''
   try {
     // The "latest" page redirects to the newest tag; this avoids GitHub's rate-limited API.
     // If that lookup fails, fall back to a release known to work.
@@ -80,10 +92,10 @@ export async function installPandoc(log: Log): Promise<boolean> {
           : `pandoc-${version}-linux-${process.arch === 'arm64' ? 'arm64' : 'amd64'}.tar.gz`
     const url = `https://github.com/jgm/pandoc/releases/download/${version}/${asset}`
     log(`Downloading Pandoc ${version}…`)
-    const res = await net.fetch(url)
+    const res = await net.fetch(url, { signal: abort.signal })
     if (!res.ok || !res.body) throw new Error(`Download failed (HTTP ${res.status}) from ${url}`)
     const total = Number(res.headers.get('content-length')) || 0
-    const tmp = await fs.mkdtemp(join(tmpdir(), 'opentex-pandoc-'))
+    tmp = await fs.mkdtemp(join(tmpdir(), 'opentex-pandoc-'))
     const file = join(tmp, asset)
     let got = 0
     let lastPct = -20
@@ -96,7 +108,8 @@ export async function installPandoc(log: Log): Promise<boolean> {
         log(`  ${pct}%`)
       }
     })
-    await pipeline(body, createWriteStream(file))
+    await pipeline(body, createWriteStream(file), { signal: abort.signal })
+    downloading = null
     log('Unpacking…')
     await fs.rm(ownDir(), { recursive: true, force: true })
     await fs.mkdir(ownDir(), { recursive: true })
@@ -115,8 +128,12 @@ export async function installPandoc(log: Log): Promise<boolean> {
     log(v ? `Pandoc ${v} is ready.` : 'Pandoc was unpacked but does not run on this computer.')
     return Boolean(v)
   } catch (e) {
-    log(`Could not get Pandoc: ${(e as Error).message}`)
+    if (abort.signal.aborted) log('Download cancelled.')
+    else log(`Could not get Pandoc: ${(e as Error).message}`)
+    if (tmp) fs.rm(tmp, { recursive: true, force: true }).catch(() => {})
     return false
+  } finally {
+    if (downloading === abort) downloading = null
   }
 }
 

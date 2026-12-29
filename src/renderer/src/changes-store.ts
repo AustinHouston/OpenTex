@@ -108,7 +108,7 @@ export class ChangesStore {
       openReturned: () => this.h.openReturned(),
       setMarkup: (m) => this.setMarkup(m)
     })
-    layout.add({ id: 'changes', title: 'Changes', body: this.panel.el, defaultZone: 'side', startHidden: true, onVisible: () => this.refresh(0) })
+    layout.add({ id: 'changes', title: 'Suggestions', body: this.panel.el, defaultZone: 'side', startHidden: true, onVisible: () => this.refresh(0) })
   }
 
   get visible(): boolean {
@@ -243,7 +243,7 @@ export class ChangesStore {
       for (const s of this.data.sent) if (s.returned) s.returned = s.returned.filter((id) => id !== item.review.id)
       this.showPanel()
       this.refresh(0)
-      this.h.status(`Nothing new from ${item.review.author}: every change and comment in this file is already in the Changes panel`, 'ok')
+      this.h.status(`Nothing new from ${item.review.author}: every change and comment in this file is already in the Suggestions panel`, 'ok')
       return
     }
     await this.save()
@@ -582,7 +582,7 @@ export class ChangesStore {
     await this.saveAccepted(edited)
     const verb = status === 'accepted' ? 'Accepted' : 'Rejected'
     let msg = `${verb} ${plural(done, 'change')}`
-    if (missing) msg += `; ${plural(missing, 'change')} could not be applied (the text changed, or they overlap): see the Changes panel`
+    if (missing) msg += `; ${plural(missing, 'change')} could not be applied (the text changed, or they overlap): see the Suggestions panel`
     else if (status === 'accepted' && done) msg += `${this.h.saveFile ? ' and saved' : ''}. Version History keeps the text from before.`
     this.h.status(msg, missing ? 'warn' : 'ok')
     this.refresh(0)
@@ -603,7 +603,7 @@ export class ChangesStore {
   async decideCurrent(status: 'accepted' | 'rejected'): Promise<void> {
     const s = this.current()
     if (!s) {
-      this.h.status('Put the cursor in a suggested change first (or choose one in the Changes panel)')
+      this.h.status('Put the cursor in a suggested change first (or choose one in the Suggestions panel)')
       return
     }
     const ok = status === 'accepted' ? await this.accept(s.id) : await this.reject(s.id)
@@ -662,7 +662,9 @@ export class ChangesStore {
             })
     }
     if (!target) {
-      this.h.status(dir === 1 ? 'No more suggested changes after this one' : 'No suggested changes before this one')
+      // Nothing at all, nothing left to decide, or just nothing further in this direction: say which.
+      const none = !this.data.suggestions.length ? 'No suggested changes in this paper' : !list.some((s) => OPEN.has(s.status)) ? 'No suggested changes left to decide' : null
+      this.h.status(none ?? (dir === 1 ? 'No more suggested changes after this one' : 'No suggested changes before this one'))
       return
     }
     await this.go(target.id)
@@ -797,7 +799,7 @@ export class ChangesStore {
     this.rendering = true
     try {
       const n = this.pendingCount()
-      this.h.layout().setTitle('changes', n ? `Changes (${n})` : 'Changes')
+      this.h.layout().setTitle('changes', n ? `Suggestions (${n})` : 'Suggestions')
       const st = document.getElementById('st-changes')
       if (st) {
         st.textContent = n ? plural(n, 'suggested change') : ''

@@ -7,10 +7,11 @@ import type { OpenTexApi } from '../../preload/index'
 import { dimCompartment, dimExtension, goToLine, makeExtensions, PluginMark, setPluginMarks } from './editor'
 import { allFiles, expandedFolders, isTextFile, renderTree, setExpandedFolders } from './filetree'
 import { PdfView } from './pdfview'
-import { openSettings } from './settings-ui'
+import { openSettings, SettingsOpen } from './settings-ui'
 import { applyTheme, BUILT_IN } from './themes'
-import { ask, closeContextMenu, contextMenu, MenuItem, promptText, whenClosed } from './ui'
-import { findQuote, parseComments, promptComment } from './comments'
+import { ask, closeContextMenu, contextMenu, MenuItem, MOD, promptText, whenClosed } from './ui'
+import { findQuote, parseComments } from './comments'
+import { setupFocusTips } from './focus-tips'
 import { anchorAt, commentClicks, commentField, COMMENTS_FILE, locate, newId, Placed, placedIn, setComments, StoreFile, Thread, today } from './review'
 import { CompletionData, countWords, scanBib, scanTex, spellCompartment, spellExtension } from './assist'
 import { PluginPanels } from './panels'
@@ -96,9 +97,7 @@ let problems: Problem[] = []
 // The status bar's compile slot (setCompileResult, setCompileStatus).
 let compileStatus = { text: '', cls: '' }
 let statusTimer = 0
-let statusTransient = false
-const statusAction = Object.assign(document.createElement('button'), { className: 'st-action hidden', type: 'button' })
-statusAction.addEventListener('click', (e) => e.stopPropagation())
+let noticeLife = 0
 let lastLog = ''
 let compiling = false
 let compileQueued = false
@@ -195,11 +194,14 @@ const extensions = [...makeExtensions(
     onSelection: () => {
       placeBubble()
       home?.refresh()
+      scheduleWords() // "(12 selected)" follows the selection, and goes when it does
     }
   },
   false,
   () => completion
 ), commentField, commentClicks((id) => layout.isVisible('comments') && focusCard(id)), suggestExtension(changes.handlers), reviewCopy.extension(), lineMarks]
+// A screen reader hears which file the editor holds, not just "text box".
+extensions.push(EditorView.contentAttributes.of((v) => ({ 'aria-label': `${windows.find((w) => w.view === v)?.active ?? 'LaTeX source'}, editor` })))
 extensions.push(hoverPreviews({ project: () => project, active: () => active, fileOf: (v) => windows.find((w) => w.view === v)?.active ?? null, textOf, lastPdf: () => lastPdf })) // hover previews (hover.ts)
 const emptyState = (): EditorState => EditorState.create({ doc: '', extensions })
 createWindow('files')
@@ -217,8 +219,8 @@ const live = setupLivePreview({
 
 // ---------- Settings & themes ----------
 function applySettings(): void {
-  const theme = themes.find((t) => t.name === settings.theme) ?? BUILT_IN[0]
-  applyTheme(theme)
+  applyTheme(currentTheme())
+  document.documentElement.classList.toggle('dim-pdf', !!settings.dimPdf)
   const r = document.documentElement.style
   r.setProperty('--editor-font', settings.fontFamily)
   r.setProperty('--editor-font-size', `${settings.fontSize}px`)
@@ -232,8 +234,14 @@ function applySettings(): void {
   plugins?.broadcastTheme()
 }
 
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
+systemDark.addEventListener('change', () => settings?.matchSystem && applySettings())
+
+/** The theme in use: the chosen one, or with "Match the system" the standard theme for the system's mode when the chosen one doesn't suit it. */
 function currentTheme(): Theme {
-  return themes.find((t) => t.name === settings.theme) ?? BUILT_IN[0]
+  const chosen = themes.find((t) => t.name === settings.theme) ?? BUILT_IN[0]
+  if (!settings.matchSystem || chosen.dark === systemDark.matches) return chosen
+  return BUILT_IN.find((t) => t.dark === systemDark.matches) ?? chosen
 }
 
 async function updateSettings(patch: Partial<Settings>): Promise<void> {
@@ -247,9 +255,11 @@ async function updateSettings(patch: Partial<Settings>): Promise<void> {
 async function refreshTex(): Promise<void> {
   tex = await api.detectTex()
   const el = $('st-tex')
-  el.textContent = tex.found ? `TeX: ${tex.latexmk ? 'latexmk' : tex.engines[0]}` : 'No TeX found'
+  el.textContent = tex.found ? 'LaTeX ready' : 'LaTeX not found'
   el.className = tex.found ? '' : 'err'
-  el.title = tex.found ? tex.binDir! : 'Install TeX (MacTeX, MiKTeX, TeX Live or TinyTeX), or set its folder in Settings.'
+  el.title = tex.found
+    ? `Compiles with ${tex.latexmk ? 'latexmk' : tex.engines[0]} from ${tex.binDir}. Click to change the TeX folder.`
+    : 'Install TeX (MacTeX, MiKTeX, TeX Live or TinyTeX), or click to set its folder in Settings.'
   $('welcome-tex').textContent = tex.found
     ? `Using TeX from ${tex.binDir}`
     : 'No TeX installation was found. Install MacTeX, MiKTeX or TinyTeX, or set its folder in Settings.'
@@ -312,6 +322,8 @@ function refreshProjectUi(): void {
     open: (p) => openFile(p),
     contextMenu: (n, x, y) => treeMenu(n, x, y),
     decorate: (row, n) => fileOps.decorate(row, n),
+    rename: (n) => void fileOps.rename(n), // F2 on a row
+    remove: (n) => void fileOps.remove(n), // Delete on a row (asks first; goes to the Trash)
     toggled: () => scheduleWorkspaceSave()
   })
   void fillMainMenu()
@@ -338,13 +350,23 @@ async function fillMainMenu(): Promise<void> {
 
 function treeMenu(n: TreeNode, x: number, y: number): void {
   const items: MenuItem[] = []
-  if (!n.dir && n.path.endsWith('.tex')) items.push(['Set as main file', () => setMainFile(n.path)])
   if (!n.dir) items.push(['Open', () => openFile(n.path)])
-  if (!n.dir && versions.tracked(n.path)) items.push(['Show history', () => versions.open(n.path)])
-  items.push(['New file here…', () => newFile(n.dir ? n.path + '/' : n.path.replace(/[^/]+$/, ''))])
+  if (!n.dir)
+    items.push([
+      'Open to the Side',
+      () => {
+        const w = newWindow()
+        layout.place(w.id, targetWindow().id, 'right')
+        void openFile(n.path, w)
+      },
+      'Open in a second file window, to the right of the text'
+    ])
+  if (!n.dir && n.path.endsWith('.tex')) items.push(['Set as Main File', () => setMainFile(n.path)])
+  if (!n.dir && versions.tracked(n.path)) items.push(['Show History', () => versions.open(n.path)])
+  items.push(null, ['New File Here…', () => newFile(n.dir ? n.path + '/' : n.path.replace(/[^/]+$/, ''))])
   items.push(...fileOps.menuItems(n))
-  items.push([navigator.platform.startsWith('Mac') ? 'Reveal in Finder' : 'Show in folder', () => api.reveal(n.path)])
-  contextMenu(x, y, [...items, null, ...splitItems('project', x, y)])
+  items.push(null, [navigator.platform.startsWith('Mac') ? 'Reveal in Finder' : 'Show in Folder', () => api.reveal(n.path)])
+  contextMenu(x, y, items)
 }
 
 async function setMainFile(path: string): Promise<void> {
@@ -372,7 +394,40 @@ function newFile(prefix = ''): Promise<void> {
 }
 
 // ---------- File windows, files & tabs ----------
-const TAB_CLOSE = '<button class="close" title="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button>'
+const TAB_CLOSE = '<button class="close" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>'
+
+/**
+ * A tab in a strip (files, PDFs) for the keyboard and screen readers: the strip is one tab stop,
+ * the arrows move along it, Enter or Space shows the tab and Delete closes it. The × names its file.
+ */
+function tabRole(tab: HTMLElement, name: string, selected: boolean, select: () => void, close: () => void): void {
+  tab.setAttribute('role', 'tab')
+  tab.setAttribute('aria-selected', String(selected))
+  tab.tabIndex = selected ? 0 : -1
+  const x = tab.querySelector<HTMLElement>('.close')!
+  x.title = `Close ${name}`
+  x.setAttribute('aria-label', x.title)
+  tab.addEventListener('keydown', (e) => {
+    if (e.target !== tab) return
+    const all = [...tab.parentElement!.querySelectorAll<HTMLElement>('[role=tab]')]
+    const i = all.indexOf(tab)
+    const to = e.key === 'ArrowRight' ? all[(i + 1) % all.length] : e.key === 'ArrowLeft' ? all[(i - 1 + all.length) % all.length] : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null
+    if (to) {
+      e.preventDefault()
+      to.focus()
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      select()
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      close()
+    }
+  })
+}
+/** A strip with no selected tab (nothing active) still needs one tab stop. */
+function tabStop(strip: HTMLElement): void {
+  if (!strip.querySelector('[role=tab][tabindex="0"]')) strip.querySelector<HTMLElement>('[role=tab]')?.setAttribute('tabindex', '0')
+}
 const primaryWindow = (): FileWindow => windows[0]
 const windowOf = (path: string): FileWindow | undefined => windows.find((w) => w.tabs.includes(path))
 
@@ -388,6 +443,8 @@ function createWindow(id: string): FileWindow {
   el.className = 'fw'
   const tabsEl = document.createElement('div')
   tabsEl.className = 'tabs fw-tabs'
+  tabsEl.setAttribute('role', 'tablist')
+  tabsEl.setAttribute('aria-label', 'Open files')
   const host = document.createElement('div')
   host.className = 'fw-editor'
   if (id === 'files') {
@@ -654,6 +711,8 @@ function renderTabs(): void {
         tab.dataset.path = p
         tab.innerHTML = `<span></span>${TAB_CLOSE}`
         tab.firstElementChild!.textContent = p.split('/').pop()!
+        tabRole(tab, p.split('/').pop()!, p === w.active, () => switchTo(w, p), () => void closeTab(p))
+        if (f?.dirty) tab.setAttribute('aria-label', `${p.split('/').pop()!}, unsaved changes`)
         tab.addEventListener('pointerdown', (e) => {
           if (e.button === 0 && !(e.target as HTMLElement).closest('.close')) dragTab(e, p)
         })
@@ -667,8 +726,11 @@ function renderTabs(): void {
         return tab
       })
     )
+    tabStop(w.tabsEl)
     updateEmpty(w)
   }
+  // The status bar says whether everything is on disk (autosave makes this "Saved" again by itself).
+  $('st-saved').textContent = !project ? '' : [...files.values()].some((f) => f.dirty) ? 'Unsaved changes' : 'Saved'
 }
 
 /** Drag a tab: onto a tab strip (reorder or move), into another file window, or to an edge (a new window there). */
@@ -836,6 +898,7 @@ async function restoreWorkspace(info: ProjectInfo): Promise<boolean> {
   for (const w of [...windows]) if (w.id !== 'files' && !wanted.has(w.id)) removeWindow(w)
   for (const id of wanted) if (!windows.some((w) => w.id === id)) addWindowPanel(createWindow(id))
   layout.render()
+  if (!problems.length && layout.isShown('problems')) layout.hide('problems') // nothing to report yet: it opens when a compile has something
   // Then each window's tabs, skipping files that are gone.
   const exists = new Set(allFiles(info.tree, () => true))
   let opened = 0
@@ -957,51 +1020,57 @@ async function onDiskChange(paths: string[]): Promise<void> {
   if (paths.some((p) => /\.(tex|bib)$/.test(p))) refreshIndex()
   if (paths.some((p) => p === project?.mainFile || preambles.some((f) => f.path === p))) void refreshPreambles()
   if (structural) refreshGit()
-  if (lastPdf && paths.includes(lastPdf) && !compiling && Date.now() - lastPdfLoad > 2000) showPdf(lastPdf)
+  if (lastPdf && paths.includes(lastPdf) && !compiling && Date.now() - lastPdfLoad > 2000 && !(stalePdf?.partial && stalePdf.path === lastPdf)) showPdf(lastPdf)
 }
 
 // ---------- Compile ----------
-// The status slot holds the last compile's result (compileStatus). Other messages ("Moved
-// scratch.tex to the Trash") are passing news: they show for a few seconds, then the result comes back.
+// The status bar's slot holds the last compile's result (compileStatus). Other messages ("Moved
+// scratch.tex to the Trash") are passing news: they show in the notice under the ribbon, near the
+// controls that caused them, and leave on their own. An error stays until it is dismissed.
 
-function drawStatus(text: string, cls: string, action?: { label: string; run: () => void }): void {
+function drawStatus(text: string, cls: string): void {
   const el = $('st-compile')
   el.textContent = text
-  el.className = cls
-  el.title = text.length > 60 ? text : ''
-  if (!statusAction.isConnected) el.after(statusAction)
-  statusAction.classList.toggle('hidden', !action)
-  statusAction.textContent = action?.label ?? ''
-  statusAction.onclick = action
+  el.className = `st-result ${cls}`
+  el.title = text.length > 60 ? text : text ? 'Show the problems from the last compile' : ''
+}
+
+/** A compile's progress or result: it stays until the next compile. */
+function setCompileResult(text: string, cls = ''): void {
+  compileStatus = { text, cls }
+  drawStatus(text, cls)
+  // Read out the result, not "Compiling…" (the Compile button already says that).
+  if (cls) $('st-live').textContent = text
+}
+
+/** A passing message (what most of the app reports), with an optional action such as Undo. */
+function setCompileStatus(text: string, cls = '', action?: { label: string; run: () => void }): void {
+  clearTimeout(statusTimer)
+  const n = $('notice')
+  n.className = `notice ${cls}`
+  n.setAttribute('role', cls === 'err' ? 'alert' : 'status')
+  n.style.top = `${$('workspace').getBoundingClientRect().top + 8}px` // just under the ribbon, whatever its height
+  n.querySelector('.notice-text')!.textContent = text
+  const b = n.querySelector<HTMLButtonElement>('.notice-action')!
+  b.classList.toggle('hidden', !action)
+  b.textContent = action?.label ?? ''
+  b.onclick = action
     ? () => {
         restoreStatus()
         action.run()
       }
     : null
+  noticeLife = cls === 'err' ? 0 : action || cls === 'warn' ? 10000 : 6000
+  if (noticeLife) statusTimer = window.setTimeout(restoreStatus, noticeLife)
 }
 
-/** A compile's progress or result: it stays until the next compile. */
-function setCompileResult(text: string, cls = ''): void {
-  clearTimeout(statusTimer)
-  statusTransient = false
-  compileStatus = { text, cls }
-  drawStatus(text, cls)
-}
-
-/** A passing message (what most of the app reports): back to the compile result after a few seconds, longer for a warning or an action to take. */
-function setCompileStatus(text: string, cls = '', action?: { label: string; run: () => void }): void {
-  clearTimeout(statusTimer)
-  statusTransient = true
-  drawStatus(text, cls, action)
-  statusTimer = window.setTimeout(restoreStatus, action ? 10000 : cls === 'warn' || cls === 'err' ? 10000 : 6000)
-}
-
+/** Take the notice away. */
 function restoreStatus(): void {
   clearTimeout(statusTimer)
-  if (!statusTransient) return
-  statusTransient = false
-  drawStatus(compileStatus.text, compileStatus.cls)
+  $('notice').classList.add('hidden')
 }
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 /** Join a path relative to a project file's folder ("../../thesis.tex") into a project path. */
 function joinRel(fromFile: string, rel: string): string {
@@ -1074,7 +1143,7 @@ async function compile(): Promise<void> {
   }
   compiling = true
   live.compileStarting()
-  $('btn-compile').classList.add('busy')
+  setCompiling(true)
   const other = target !== project.mainFile ? `${target.split('/').pop()} ` : '' // say so when it isn't the main file
   setCompileResult(other ? `Compiling ${other.trim()}…` : 'Compiling…')
   lastTarget = target
@@ -1093,8 +1162,8 @@ async function compile(): Promise<void> {
   const warnings = r.problems.length - errors
   const secs = (r.durationMs / 1000).toFixed(1)
   if (r.cancelled) setCompileResult('Compile stopped')
-  else if (errors) setCompileResult(`✗ ${other}${errors} error${errors > 1 ? 's' : ''}, ${warnings} warning${warnings === 1 ? '' : 's'}`, 'err')
-  else setCompileResult(`✓ ${other ? `${other.trim()} compiled` : 'Compiled'} in ${secs}s${warnings ? ` · ${warnings} warning${warnings > 1 ? 's' : ''}` : ''}`, warnings ? 'warn' : 'ok')
+  else if (errors) setCompileResult(`${other}${plural(errors, 'error')}${warnings ? `, ${plural(warnings, 'warning')}` : ''}`, 'err')
+  else setCompileResult(`${other ? `${other.trim()} compiled` : 'Compiled'} in ${secs}s${warnings ? ` · ${plural(warnings, 'warning')}` : ''}`, warnings ? 'warn' : 'ok')
   if (r.missingFiles.length) setCompileResult(`Missing package file: ${r.missingFiles.join(', ')}`, 'err')
   showProblems(r.problems, errors > 0)
   if (errors && !r.cancelled && !r.missingFiles.length) {
@@ -1105,22 +1174,36 @@ async function compile(): Promise<void> {
       if (compileStatus.text === before && now.startsWith(before)) compileStatus.text = now
     })
   }
+  // A compile with errors still writes a PDF, often cut short. When the panel already shows this
+  // paper's PDF, keep that one (the last that worked) and offer the new one, instead of replacing a
+  // whole paper with half of it.
+  const keep = !!r.pdf && errors > 0 && !r.cancelled && lastPdf === r.pdf
   if (!r.cancelled) {
     const shown = r.pdf ?? outputPdfs.get(target) ?? null
     if (!errors) setPdfStale(null)
-    else if (shown) setPdfStale({ path: shown, text: r.pdf ? 'The last compile had errors, so this PDF may be out of date or incomplete.' : 'Showing the last PDF that worked. Fix the error to update it.' })
+    else if (shown) setPdfStale({ path: shown, text: keep || !r.pdf ? 'Showing the PDF from before this compile. Fix the error to update it.' : PARTIAL_PDF, partial: keep })
   }
   if (r.pdf) {
     outputPdfs.set(target, r.pdf)
-    await showPdf(r.pdf)
+    if (!keep) await showPdf(r.pdf)
   }
   finishCompile()
   if (r.missingFiles.length) offerMissing(r.missingFiles)
 }
 
+/** The Compile button while a compile runs: it says so, and a click stops it. */
+function setCompiling(on: boolean): void {
+  const b = $('btn-compile')
+  b.classList.toggle('busy', on)
+  b.setAttribute('aria-busy', String(on))
+  b.querySelector('span')!.textContent = on ? 'Stop' : 'Compile'
+  b.title = on ? 'Compiling… Click to stop' : `Compile (${keys('CmdOrCtrl+Return')})`
+  b.setAttribute('aria-label', on ? 'Compiling. Stop' : 'Compile')
+}
+
 function finishCompile(): void {
   compiling = false
-  $('btn-compile').classList.remove('busy')
+  setCompiling(false)
   if (compileQueued) {
     compileQueued = false
     compile()
@@ -1132,16 +1215,26 @@ let pdfTabs: string[] = []
 const pdfScroll = new Map<string, number>() // where each PDF was scrolled to when you left its tab
 const pdfTabsEl = document.createElement('div')
 pdfTabsEl.className = 'tabs pdf-tabs'
+pdfTabsEl.setAttribute('role', 'tablist')
+pdfTabsEl.setAttribute('aria-label', 'Compiled PDFs')
 
 // After a compile with errors the PDF is the one from before, or half made: a quiet strip on the PDF
 // panel says so until a compile (or a live preview) works again.
+const PARTIAL_PDF = 'This PDF is from a compile with errors, so it may be incomplete.'
 const pdfStaleEl = document.createElement('div')
 pdfStaleEl.className = 'pdf-stale hidden'
 pdfStaleEl.setAttribute('role', 'status')
-pdfStaleEl.innerHTML = '<span></span><button class="link" type="button">Show problems</button>'
-pdfStaleEl.querySelector('button')!.onclick = () => $('st-compile').click()
-let stalePdf: { path: string; text: string } | null = null
-function setPdfStale(s: { path: string; text: string } | null): void {
+pdfStaleEl.innerHTML = '<span></span><div class="pdf-stale-actions"><button class="link" type="button" data-partial>Show what compiled</button><button class="link" type="button" data-problems>Show problems</button></div>'
+pdfStaleEl.querySelector<HTMLElement>('[data-problems]')!.onclick = () => $('st-compile').click()
+pdfStaleEl.querySelector<HTMLElement>('[data-partial]')!.onclick = () => {
+  if (!stalePdf) return
+  const path = stalePdf.path
+  setPdfStale({ path, text: PARTIAL_PDF })
+  void showPdf(path)
+}
+/** `partial`: the panel still shows the PDF from before a failed compile; the new, cut-short one is on disk. */
+let stalePdf: { path: string; text: string; partial?: boolean } | null = null
+function setPdfStale(s: { path: string; text: string; partial?: boolean } | null): void {
   stalePdf = s
   updatePdfStale()
 }
@@ -1150,6 +1243,7 @@ function updatePdfStale(): void {
   const on = !!stalePdf && stalePdf.path === lastPdf && !live.showing()
   pdfStaleEl.classList.toggle('hidden', !on)
   if (stalePdf) pdfStaleEl.firstElementChild!.textContent = stalePdf.text
+  pdfStaleEl.querySelector('[data-partial]')!.classList.toggle('hidden', !stalePdf?.partial)
 }
 
 /** Show `path` in the PDF panel, in its own tab (the paper's PDF first). */
@@ -1220,6 +1314,7 @@ function renderPdfTabs(): void {
       tab.title = p
       tab.innerHTML = `<span></span>${TAB_CLOSE}`
       tab.firstElementChild!.textContent = p.split('/').pop()!
+      tabRole(tab, p.split('/').pop()!, p === lastPdf, () => p !== lastPdf && void showPdf(p), () => closePdfTab(p))
       tab.addEventListener('mousedown', (e) => {
         if (e.button === 1) closePdfTab(p)
       })
@@ -1230,6 +1325,9 @@ function renderPdfTabs(): void {
       return tab
     })
   )
+  tabStop(pdfTabsEl)
+  // Zoom and Fit width mean nothing until a PDF shows.
+  $('pdf-extras').classList.toggle('no-pdf', !lastPdf)
 }
 
 // Plain-English explanations and one-click fixes for the problems list (see explain/).
@@ -1295,10 +1393,14 @@ function showProblems(list: Problem[], open: boolean): void {
       const li = document.createElement('li')
       li.className = p.severity
       const loc = p.line ? `${p.file ?? lastTarget ?? project?.mainFile ?? ''}:${p.line}` : p.file ?? ''
-      li.innerHTML = `<span class="sev">${p.severity === 'error' ? '✗' : '!'}</span><span class="loc"></span><span class="msg"></span>`
-      li.querySelector('.loc')!.textContent = loc
+      // The place is a real button, so the error can be reached and followed from the keyboard; the row's click does the same.
+      li.innerHTML = `<span class="sev">${p.severity === 'error' ? SEV_ERROR : SEV_WARNING}<span class="sr-only">${p.severity === 'error' ? 'Error' : 'Warning'}</span></span>${loc ? '<button class="loc" type="button"></button>' : '<span class="loc"></span>'}<span class="msg"></span>`
+      const locEl = li.querySelector<HTMLElement>('.loc')!
+      locEl.textContent = loc
+      if (loc) locEl.setAttribute('aria-label', `Show ${loc.replace(/:(\d+)$/, ' line $1')} in the editor`)
       li.querySelector('.msg')!.textContent = p.message
-      li.addEventListener('click', async () => {
+      li.addEventListener('click', async (e) => {
+        if ((e.target as HTMLElement).closest('button, summary, a') && e.target !== locEl) return
         const { place } = await places[i]
         if (!place) return
         if (place.at) return selectSpot(explainHost, place.at)
@@ -1308,10 +1410,34 @@ function showProblems(list: Problem[], open: boolean): void {
       return li
     })
   )
-  void decorateProblems(ul, list, explainHost)
   void markProblems(list, places, gen)
   if (open && list.length) layout.show('problems')
   if (!list.length && layout.isShown('problems')) layout.hide('problems')
+  // Once the explanations are in, give the panel the room its list needs (up to 45% of the column).
+  void decorateProblems(ul, list, explainHost).then(async () => {
+    if (gen !== problemsGen) return
+    fitProblems()
+    // The panel has just taken room from the editor: bring the first error's line back into view
+    // (only when its file is the one in front; nothing is opened and the cursor stays put).
+    if (!open) return
+    const first = list.findIndex((p) => p.severity === 'error')
+    const place = first >= 0 ? (await places[first]).place : null
+    if (gen !== problemsGen || !place || place.file !== active) return
+    const doc = view.state.doc
+    requestAnimationFrame(() => view.dispatch({ effects: EditorView.scrollIntoView(doc.line(Math.min(Math.max(1, place.line), doc.lines)).from, { y: 'center' }) }))
+  })
+}
+
+const SEV_ERROR = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M7.5 7.5l5 5M12.5 7.5l-5 5"/></svg>'
+const SEV_WARNING = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5l7 12.5H3z"/><path d="M10 8.5v3.5M10 14.2v.3"/></svg>'
+
+/** Problems takes the height of its list, between a quarter and 45% of the workspace, so the first errors show whole. */
+function fitProblems(): void {
+  if (!layout.isVisible('problems')) return
+  const h = layout.workspaceSize().h
+  if (!h) return
+  const want = ($('problems-list').scrollHeight + 44) / h
+  layout.grow('problems', Math.min(0.45, Math.max(0.25, want)))
 }
 
 /** Once the real places are known: name them on the cards, and mark the lines in the editor. */
@@ -1415,11 +1541,18 @@ document.addEventListener(
 // ---------- TinyTeX ----------
 /** Run a long task while showing its output in a dialog. */
 /** A dialog with a live log while task runs. closeOnSuccess: when a result dialog follows, close by itself if it worked (failures still wait, to show the log). */
-async function withProgress(title: string, task: () => Promise<boolean>, opts: { closeOnSuccess?: boolean } = {}): Promise<boolean> {
+async function withProgress(title: string, task: () => Promise<boolean>, opts: { closeOnSuccess?: boolean; cancel?: () => Promise<unknown> } = {}): Promise<boolean> {
   const d = $<HTMLDialogElement>('modal')
-  d.innerHTML = `<div class="modal-body"><p><b></b></p></div><pre class="progress-log"></pre><div class="modal-actions"><button class="primary" disabled>Working…</button></div>`
-  d.querySelector('b')!.textContent = title
+  d.removeAttribute('aria-label')
+  d.setAttribute('aria-labelledby', 'progress-title')
+  // One line says what is happening now; the installer's own output is under Details.
+  d.innerHTML = `<div class="modal-body"><h2 class="modal-title" id="progress-title"></h2><p class="progress-now" role="status">Starting…</p></div>
+    <details class="progress-details"><summary>Details</summary><pre class="progress-log" tabindex="0"></pre></details>
+    <div class="modal-actions"><button type="button" data-cancel class="hidden">Cancel</button><button class="primary" data-done disabled>Working…</button></div>`
+  d.querySelector('h2')!.textContent = title
   const logEl = d.querySelector('pre')!
+  const nowEl = d.querySelector<HTMLElement>('.progress-now')!
+  const details = d.querySelector('details')!
   // Installers redraw their progress line with backspaces or carriage returns ("61% 6710 - file"):
   // keep only what's left after the redraw, show one updating percentage line instead of thousands,
   // and keep just the last few hundred lines so a long install stays light.
@@ -1435,18 +1568,39 @@ async function withProgress(title: string, task: () => Promise<boolean>, opts: {
     if (lines.length > 400) lines.splice(0, lines.length - 400)
     logEl.textContent = lines.join('\n')
     logEl.scrollTop = logEl.scrollHeight
+    nowEl.textContent = lines[lines.length - 1] ?? ''
   }
-  d.addEventListener('cancel', (e) => e.preventDefault(), { once: true }) // Esc can't hide a running install
+  const keepOpen = (e: Event): void => e.preventDefault() // Esc can't hide a running install
+  d.addEventListener('cancel', keepOpen)
+  const cancelBtn = d.querySelector<HTMLButtonElement>('[data-cancel]')!
+  let cancelled = false
+  if (opts.cancel) {
+    cancelBtn.classList.remove('hidden')
+    cancelBtn.onclick = () => {
+      cancelled = true
+      cancelBtn.disabled = true
+      cancelBtn.textContent = 'Cancelling…'
+      void opts.cancel!()
+    }
+  }
   d.showModal()
+  ;(opts.cancel ? cancelBtn : logEl).focus()
   const ok = await task().catch(() => false)
   progressSink = null
+  d.removeEventListener('cancel', keepOpen)
   if (ok && opts.closeOnSuccess) {
     d.close()
     return ok
   }
-  const btn = d.querySelector('button')!
+  cancelBtn.classList.add('hidden')
+  if (!ok) {
+    details.open = !cancelled
+    nowEl.textContent = cancelled ? 'Cancelled. Nothing was installed.' : 'That didn’t work. The details below say why.'
+  }
+  const btn = d.querySelector<HTMLButtonElement>('[data-done]')!
   btn.disabled = false
   btn.textContent = ok ? 'Done' : 'Close'
+  btn.focus()
   await new Promise<void>((r) => (btn.onclick = () => (d.close(), r())))
   return ok
 }
@@ -1458,7 +1612,7 @@ async function installTinyTex(): Promise<void> {
     ['Install TinyTeX', 'Cancel']
   )
   if (r !== 0) return
-  const ok = await withProgress('Installing TinyTeX', () => api.installTinyTex())
+  const ok = await withProgress('Installing TinyTeX', () => api.installTinyTex(), { cancel: () => api.cancelInstall() })
   await refreshTex()
   if (ok && tex.found) setCompileStatus('TinyTeX installed. Missing packages are offered when a paper needs them.', 'ok')
 }
@@ -1473,7 +1627,7 @@ async function installFonts(pkgs: string[], files: string[], name: string): Prom
       ? `<p>Open <b>MiKTeX Console</b>, go to <b>Packages</b>, search for <b>${pkgs.join(', ')}</b> and click <b>+</b> to install it. With TeX Live instead, run this in a Command Prompt opened as administrator:</p>`
       : `<p>Your TeX installation belongs to the system, so adding a font needs your password. Open <b>Terminal</b>, paste this command, press Return and type your password:</p>`
     await modal(
-      `<div class="modal-body"><p><b>Download ${name}</b></p>${how}<pre class="hm-cmd">${cmd}</pre><p class="hint">Then choose ${name} again.</p></div>
+      `<div class="modal-body"><h2 class="modal-title">Download ${name}</h2>${how}<pre class="hm-cmd">${cmd}</pre><p class="hint">Then choose ${name} again.</p></div>
        <div class="modal-actions"><button data-copy>Copy Command</button><button class="primary" data-value="ok">Done</button></div>`,
       (d) => {
         const b = d.querySelector<HTMLButtonElement>('[data-copy]')!
@@ -1564,6 +1718,8 @@ async function loadComments(): Promise<void> {
   }
   for (const f of files.keys()) placeIn(f)
   await checkDetached()
+  // In the standard layout Comments follows the paper: open when it has open comments, a strip when it has none.
+  layout.follow('comments', store.some((t) => !t.resolved))
   scheduleComments()
 }
 
@@ -1659,29 +1815,115 @@ function lineOf(t: Thread): number | null {
   return p ? state!.doc.lineAt(p.from).number : null
 }
 
+/** "Nov 11", with the year when it isn't this one (comments store the day as 2026-11-11). */
+function shortDate(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return iso
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const thisYear = d.getFullYear() === new Date().getFullYear()
+  return d.toLocaleDateString(undefined, thisYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+/** Comments in reading order: the main file first, then the other files by name, each from its top. */
+function inReadingOrder(list: Thread[]): Thread[] {
+  const main = project?.mainFile
+  return list
+    .map((t) => ({ t, first: t.file === main ? 0 : 1, line: lineOf(t) ?? Number.MAX_SAFE_INTEGER }))
+    .sort((a, b) => a.first - b.first || a.t.file.localeCompare(b.t.file) || a.line - b.line)
+    .map((x) => x.t)
+}
+
+// A comment or a reply is typed in the Comments panel itself, never in a dialog over the text.
+// The box is kept across redraws of the list, so what was typed stays.
+let composing: { /** 'new', or the id of the thread being replied to */ on: string; el: HTMLElement } | null = null
+
+/** The box and its buttons. `askName` is the name to suggest when none is set yet (null: one is set). */
+function composer(o: { label: string; button: string; askName: string | null; submit: (text: string, name: string | null) => void }): HTMLFormElement {
+  const f = document.createElement('form')
+  f.className = 'c-compose'
+  f.innerHTML = `${o.askName !== null ? '<label class="c-name">Your name, shown on your comments<input type="text" autocomplete="name" /></label>' : ''}
+    <textarea rows="3" spellcheck="true"></textarea>
+    <div class="c-compose-row"><span class="c-hint"></span><button type="button" data-cancel>Cancel</button><button class="primary" type="submit"></button></div>`
+  const name = f.querySelector<HTMLInputElement>('input')
+  if (name) name.value = o.askName ?? ''
+  const box = f.querySelector('textarea')!
+  box.setAttribute('aria-label', o.label)
+  box.placeholder = o.label
+  f.querySelector('.c-hint')!.textContent = `${keys('CmdOrCtrl+Return')} to save`
+  f.querySelector<HTMLButtonElement>('button.primary')!.textContent = o.button
+  const stop = (): void => {
+    composing = null
+    renderComments()
+  }
+  f.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = stop
+  f.onclick = (e) => e.stopPropagation()
+  f.onsubmit = (e) => {
+    e.preventDefault()
+    const text = box.value.trim()
+    const who = name ? name.value.trim() : null
+    if (name && !who) return name.focus()
+    if (!text) return box.focus()
+    composing = null
+    o.submit(text, who)
+  }
+  f.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing) {
+      e.preventDefault()
+      f.requestSubmit()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      stop()
+      view.focus()
+    }
+  })
+  return f
+}
+
+/** Open the box in the panel (`on`: 'new' or a thread's id) and put the cursor in it. */
+async function compose(on: string, make: (askName: string | null) => HTMLElement): Promise<void> {
+  const askName = settings.authorName ? null : await api.fullName().catch(() => '')
+  const el = make(askName)
+  composing = { on, el }
+  if (!layout.isVisible('comments')) layout.show('comments')
+  renderComments()
+  el.scrollIntoView({ block: 'nearest' })
+  el.querySelector<HTMLElement>(askName === '' ? 'input' : 'textarea')?.focus()
+}
+
 function renderComments(): void {
   const open = store.filter((t) => !t.resolved).length
-  $('comment-count').textContent = open ? String(open) : ''
+  const count = $('comment-count')
+  count.textContent = open ? String(open) : ''
+  count.title = open ? plural(open, 'open comment') : ''
   if (!layout.isVisible('comments')) return
   const showResolved = ($('show-resolved') as HTMLInputElement).checked
   const list = $('comments-list')
-  const shown = store.filter((t) => showResolved || !t.resolved)
-  if (!shown.length) {
-    list.innerHTML = `<div class="c-empty">${store.length ? 'No open comments.' : 'No comments yet. Select some text in the editor or the PDF and click <b>+ Comment</b>, or right-click it. Press Ctrl/Cmd+Shift+M to comment at the cursor.'}</div>`
+  const shown = inReadingOrder(store.filter((t) => showResolved || !t.resolved))
+  if (composing && composing.on !== 'new' && !shown.some((t) => t.id === composing!.on)) composing = null
+  const draft = composing?.on === 'new' ? composing.el : null
+  // Redrawing moves the box in the page: give the cursor back to whatever in it had it.
+  const typing = composing?.el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null
+  if (!shown.length && !draft) {
+    list.innerHTML = `<div class="c-empty">${store.length ? 'No open comments.' : `No comments yet. Select some text in the editor or the PDF and click <b>+ Comment</b>, or right-click it. Press ${keys('CmdOrCtrl+Shift+M')} to comment at the cursor.`}</div>`
     return
   }
   list.replaceChildren(
+    ...(draft ? [draft] : []),
     ...shown.map((t) => {
       const card = document.createElement('div')
       const broken = detached.has(t.id)
       card.className = `c-card${t.resolved ? ' resolved' : ''}${broken ? ' detached' : ''}`
       card.dataset.id = t.id
+      card.setAttribute('role', 'listitem')
       const entry = (e: { author: string; date: string; text: string }, cls = ''): HTMLElement => {
         const d = document.createElement('div')
         d.className = cls
         d.innerHTML = `<div class="c-meta"><b></b><span></span></div><div class="c-text"></div>`
         d.querySelector('b')!.textContent = e.author || 'Anonymous'
-        d.querySelector('.c-meta span')!.textContent = e.date
+        const when = d.querySelector<HTMLElement>('.c-meta span')!
+        when.textContent = shortDate(e.date)
+        when.title = e.date
         d.querySelector('.c-text')!.textContent = e.text
         return d
       }
@@ -1689,7 +1931,7 @@ function renderComments(): void {
         const b = document.createElement('button')
         b.className = 'c-broken'
         b.title = 'The text this comment was on has changed or moved. Click to re-link it.'
-        b.innerHTML = '<svg viewBox="0 0 20 20"><path d="M8.5 11.5l3-3M7 9.2 5.4 10.8a2.6 2.6 0 0 0 3.7 3.7l1.6-1.6M13 10.8l1.6-1.6a2.6 2.6 0 0 0-3.7-3.7L9.3 7.1M4 4l2 2M16 16l-2-2"/></svg> Not found in the text · Re-link'
+        b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5l3-3M7 9.2 5.4 10.8a2.6 2.6 0 0 0 3.7 3.7l1.6-1.6M13 10.8l1.6-1.6a2.6 2.6 0 0 0-3.7-3.7L9.3 7.1M4 4l2 2M16 16l-2-2"/></svg> Not found in the text · Re-link'
         b.onclick = (e) => {
           e.stopPropagation()
           relink(t)
@@ -1705,30 +1947,42 @@ function renderComments(): void {
       }
       card.appendChild(entry(t))
       t.replies.forEach((r) => card.appendChild(entry(r, 'c-reply')))
-      const ctx = document.createElement('div')
+      // Where it is in the paper: a real button, so the keyboard can follow a comment to its text too.
+      const ctx = document.createElement('button')
+      ctx.type = 'button'
       ctx.className = 'c-ctx'
       const ln = lineOf(t)
       ctx.textContent = `${t.file}${ln ? `:${ln}` : ''}`
-      card.appendChild(ctx)
-      const actions = document.createElement('div')
-      actions.className = 'c-actions'
-      const btn = (label: string, fn: () => void): void => {
-        const b = document.createElement('button')
-        b.textContent = label
-        b.onclick = (e) => {
-          e.stopPropagation()
-          fn()
-        }
-        actions.appendChild(b)
+      ctx.title = 'Show this in the text'
+      ctx.setAttribute('aria-label', `Show ${t.file}${ln ? ` line ${ln}` : ''} in the text`)
+      ctx.onclick = (e) => {
+        e.stopPropagation()
+        void showThread(t)
       }
-      btn('Reply', () => replyTo(t))
-      btn(t.resolved ? 'Reopen' : 'Resolve', () => setResolved(t, !t.resolved))
-      btn('Delete', () => deleteThread(t))
-      card.appendChild(actions)
+      card.appendChild(ctx)
+      if (composing?.on === t.id) card.appendChild(composing.el)
+      else {
+        const actions = document.createElement('div')
+        actions.className = 'c-actions'
+        const btn = (label: string, fn: () => void): void => {
+          const b = document.createElement('button')
+          b.textContent = label
+          b.onclick = (e) => {
+            e.stopPropagation()
+            fn()
+          }
+          actions.appendChild(b)
+        }
+        btn('Reply', () => replyTo(t))
+        btn(t.resolved ? 'Reopen' : 'Resolve', () => setResolved(t, !t.resolved))
+        btn('Delete', () => deleteThread(t))
+        card.appendChild(actions)
+      }
       card.onclick = () => showThread(t)
       return card
     })
   )
+  typing?.focus()
 }
 
 /** Jump to a comment's text in the editor and select it. */
@@ -1757,33 +2011,18 @@ function focusCard(id: string): void {
   card.classList.add('flash')
 }
 
-async function authorName(): Promise<string | null> {
-  if (settings.authorName) return settings.authorName
-  const guess = await api.fullName().catch(() => '')
-  const name = await promptText('Your name, shown on comments you write:', guess)
-  if (name) await updateSettings({ authorName: name })
-  return name
-}
-
 /**
  * Add a comment on the editor selection (or at the cursor). From the PDF, `target` names the
  * source file and line found with SyncTeX, and the PDF text, which is looked up near that line.
+ * The comment is typed in the Comments panel, on a card that shows what it will be attached to.
  */
 async function addComment(target?: { file: string; line: number; quote: string }): Promise<void> {
   if (!target && (!active || !active.endsWith('.tex'))) {
     await ask('Open a .tex file and select the text (or click where) you want to comment.', ['OK'])
     return
   }
-  const sel = view.state.selection.main
-  const shownQuote = target ? target.quote : view.state.sliceDoc(sel.from, sel.to)
   hideBubble()
-  const name = await authorName()
-  if (!name) return
-  const short = shownQuote.replace(/\s+/g, ' ').trim()
-  const body = await promptComment(short ? `Comment on “${short.length > 80 ? short.slice(0, 80) + '…' : short}”:` : 'Comment:')
-  if (!body) return
-  let from = sel.from
-  let to = sel.to
+  let { from, to } = view.state.selection.main
   if (target) {
     await openFile(target.file)
     const doc = view.state.doc
@@ -1793,21 +2032,62 @@ async function addComment(target?: { file: string; line: number; quote: string }
     from = hit ? line.from + hit[0] : line.from
     to = hit ? line.from + hit[1] : line.from
   }
-  const t: Thread = { id: newId(), file: active!, ...anchorAt(view.state.doc.toString(), from, to), author: name, date: today(), text: body.trim(), replies: [], resolved: false }
-  store.push(t)
-  redraw(active!, { id: t.id, from, to, resolved: false })
-  await saveComments()
-  focusCard(t.id)
+  // Where it goes is fixed now, as an anchor in the text: the selection may be gone, and the text
+  // edited, by the time the comment is typed.
+  const file = active!
+  const anchor = anchorAt(view.state.doc.toString(), from, to)
+  const place = `${file}:${view.state.doc.lineAt(from).number}`
+  const short = (target ? target.quote : view.state.sliceDoc(from, to)).replace(/\s+/g, ' ').trim()
+  await compose('new', (askName) => {
+    const card = document.createElement('div')
+    card.className = 'c-card c-draft'
+    card.setAttribute('role', 'listitem')
+    if (short) {
+      const q = document.createElement('div')
+      q.className = 'c-quote'
+      q.textContent = `“${short.length > 140 ? short.slice(0, 140) + '…' : short}”`
+      card.appendChild(q)
+    }
+    const ctx = document.createElement('div')
+    ctx.className = 'c-ctx'
+    ctx.textContent = short ? place : `At the cursor · ${place}`
+    card.append(
+      ctx,
+      composer({
+        label: 'Comment',
+        button: 'Comment',
+        askName,
+        submit: async (text, who) => {
+          if (who) await updateSettings({ authorName: who })
+          const t: Thread = { id: newId(), file, ...anchor, author: who ?? settings.authorName ?? 'Anonymous', date: today(), text, replies: [], resolved: false }
+          store.push(t)
+          const now = textOf(file)
+          const at = now === null ? null : locate(now, t)
+          if (at) redraw(file, { id: t.id, ...at, resolved: false })
+          else if (now !== null) detached.add(t.id)
+          await saveComments()
+          focusCard(t.id)
+        }
+      })
+    )
+    return card
+  })
 }
 
 async function replyTo(t: Thread): Promise<void> {
-  const name = await authorName()
-  if (!name) return
-  const text = await promptComment('Reply:', '', 'Reply')
-  if (!text) return
-  t.replies.push({ author: name, date: today(), text: text.trim() })
-  await saveComments()
-  renderComments()
+  await compose(t.id, (askName) =>
+    composer({
+      label: 'Reply',
+      button: 'Reply',
+      askName,
+      submit: async (text, who) => {
+        if (who) await updateSettings({ authorName: who })
+        t.replies.push({ author: who ?? settings.authorName ?? 'Anonymous', date: today(), text })
+        await saveComments()
+        renderComments()
+      }
+    })
+  )
 }
 
 async function setResolved(t: Thread, resolved: boolean): Promise<void> {
@@ -1817,13 +2097,33 @@ async function setResolved(t: Thread, resolved: boolean): Promise<void> {
   renderComments()
 }
 
+/** Delete a comment. A thread with replies is confirmed first; either way the notice offers Undo. */
 async function deleteThread(t: Thread): Promise<void> {
-  if ((await ask('Delete this comment and its replies?', ['Delete', 'Cancel'])) !== 0) return
+  if (t.replies.length && (await ask(`Delete this comment and its ${plural(t.replies.length, 'reply', 'replies')}?`, ['Delete', 'Cancel'])) !== 0) return
+  const index = store.indexOf(t)
+  const state = stateOf(t.file)
+  const was = state ? placedIn(state).find((p) => p.id === t.id) : undefined
+  const wasDetached = detached.has(t.id)
   store = store.filter((x) => x !== t)
   detached.delete(t.id)
   redraw(t.file)
   await saveComments()
   renderComments()
+  setCompileStatus('Comment deleted.', 'ok', {
+    label: 'Undo',
+    run: async () => {
+      if (store.includes(t)) return
+      store.splice(Math.min(index, store.length), 0, t)
+      const now = stateOf(t.file)
+      if (wasDetached) detached.add(t.id)
+      else if (now && was) {
+        const len = now.doc.length
+        redraw(t.file, { id: t.id, from: Math.min(was.from, len), to: Math.min(was.to, len), resolved: t.resolved })
+      } else if (now) placeIn(t.file)
+      await saveComments()
+      renderComments()
+    }
+  })
 }
 
 /** Attach a comment to the text selected in the editor (or the cursor position). */
@@ -2009,7 +2309,7 @@ function showContextMenu(spell: { misspelled: string; suggestions: string[] }): 
     const pos = view.posAtCoords({ x: c.x, y: c.y })
     const word = pos !== null ? view.state.wordAt(pos) : null
     if (spell.misspelled && word) {
-      for (const s of spell.suggestions) items.push([`✓ ${s}`, () => view.dispatch({ changes: { from: word.from, to: word.to, insert: s } })])
+      for (const s of spell.suggestions) items.push([s, () => view.dispatch({ changes: { from: word.from, to: word.to, insert: s } })])
       if (!spell.suggestions.length) items.push(['(no spelling suggestions)', () => {}])
       items.push([`Add “${spell.misspelled}” to dictionary`, () => api.addToDictionary(spell.misspelled)])
     }
@@ -2114,7 +2414,11 @@ async function updateWords(): Promise<void> {
 async function refreshGit(): Promise<void> {
   const g = project ? await api.gitStatus() : null
   const el = $('st-git')
-  el.textContent = g ? `⎇ ${g.branch}${g.changed ? ` · ${g.changed} changed` : ''}` : ''
+  el.innerHTML = g ? '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="7" r="2"/><path d="M6 7v6M14 9c0 3-8 1.5-8 4"/></svg><span></span>' : ''
+  if (g) {
+    el.querySelector('span')!.textContent = `${g.branch}${g.changed ? ` · ${g.changed} changed` : ''}`
+    el.title = `Git branch ${g.branch}${g.changed ? `, ${plural(g.changed, 'changed file')}` : ''}`
+  }
   el.title = g ? 'Git branch and number of files with uncommitted changes' : ''
 }
 
@@ -2197,6 +2501,9 @@ const layout = new Layout($('workspace'), {} as LayoutState, (state) => {
   updatePanelButtons()
   plugins.syncVisibility()
 })
+// Closing a panel from its title bar says so, with a way back; with every panel closed the workspace offers the way back itself.
+layout.onUserHide = (id, undo) => setCompileStatus(`${panelLabel(id)} panel hidden. Panels (top right) brings it back.`, 'ok', { label: 'Undo', run: undo })
+layout.onEmpty = (empty) => $('ws-empty').classList.toggle('hidden', !empty)
 const plugins = new PluginPanels(layout, {
   storageGet: (id) => api.pluginStorageGet(id),
   storageSet: (id, k, v) => api.pluginStorageSet(id, k, v),
@@ -2275,7 +2582,7 @@ function splitItems(panel: string, x: number, y: number): MenuItem[] {
 function chooseSplit(target: string, side: Side, x: number, y: number): void {
   const items: MenuItem[] = [
     [
-      'New file window',
+      'New File Window',
       () => {
         const w = newWindow()
         layout.place(w.id, target, side)
@@ -2292,9 +2599,9 @@ function chooseSplit(target: string, side: Side, x: number, y: number): void {
 function panelMenu(id: string, x: number, y: number): MenuItem[] {
   const w = windows.find((x) => x.id === id)
   const items: MenuItem[] = [...splitItems(id, x, y), null]
-  items.push([layout.state.collapsed.includes(id) ? 'Expand' : 'Collapse', () => layout.toggleCollapsed(id)])
-  if (w && w !== primaryWindow()) items.push(['Close window', () => closeWindow(w)])
-  else items.push(['Hide', () => layout.hide(id)])
+  items.push([layout.isCollapsed(id) ? 'Expand' : 'Collapse', () => layout.toggleCollapsed(id)])
+  if (w && w !== primaryWindow()) items.push(['Close Window', () => closeWindow(w)])
+  else items.push(['Hide', () => layout.hideByUser(id)])
   return items
 }
 
@@ -2539,12 +2846,15 @@ const PANEL_GROUPS: string[][] = [
   ['comments', 'changes']
 ]
 
+const PANEL_KEYS: Record<string, string> = { project: 'CmdOrCtrl+Shift+T', pdf: 'CmdOrCtrl+Shift+P', comments: 'CmdOrCtrl+Shift+C' }
+
 function panelsMenu(): void {
   const r = $('btn-panels').getBoundingClientRect()
   const ids = layout.ids().filter((id) => !/^files:/.test(id) || id === 'files')
   const row = (id: string): MenuItem => ({
-    label: layout.title(id),
+    label: layout.title(id).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, ''), // a plugin's emoji stays on its own panel, not in this list
     checked: layout.isShown(id),
+    keys: PANEL_KEYS[id] && keys(PANEL_KEYS[id]),
     run: () => (layout.isShown(id) ? layout.hide(id) : layout.show(id))
   })
   const grouped = new Set(PANEL_GROUPS.flat())
@@ -2576,6 +2886,14 @@ const FORMAT_NAMES: Record<RefFormat, string> = { 'endnote-xml': 'EndNote XML', 
 function modal(html: string, setup?: (d: HTMLDialogElement) => void): Promise<string> {
   const d = $<HTMLDialogElement>('modal')
   d.innerHTML = html
+  // The dialog is named by its heading (or, without one, by its first bold line).
+  const title = d.querySelector<HTMLElement>('.modal-title')
+  d.removeAttribute('aria-label')
+  d.removeAttribute('aria-labelledby')
+  if (title) {
+    title.id = 'modal-title'
+    d.setAttribute('aria-labelledby', 'modal-title')
+  } else d.setAttribute('aria-label', d.querySelector('b')?.textContent ?? 'OpenTex')
   setup?.(d)
   return new Promise((resolve) => {
     let value = ''
@@ -2587,19 +2905,21 @@ function modal(html: string, setup?: (d: HTMLDialogElement) => void): Promise<st
     )
     whenClosed(d, () => resolve(value)) // not the previous dialog's late close event
     d.showModal()
+    // A dialog with nothing to fill in starts on its main action, not on whichever button comes first.
+    if (document.activeElement?.closest('.modal-actions')) d.querySelector<HTMLElement>('.modal-actions .primary:not(:disabled)')?.focus()
   })
 }
 
 async function importRefs(file?: { name: string; text: string }): Promise<void> {
   if (!project) {
-    await ask('Open your paper’s folder first (File → Open Folder…), then import references into it.', ['OK'])
+    if ((await ask('Open your paper’s folder first, then import references into it.', ['Open Folder…', 'Cancel'])) === 0) await chooseFolder()
     return
   }
   if (!file) {
     const go = await modal(`<div class="modal-body import">
-      <p><b>Import references</b></p>
+      <h2 class="modal-title">Import References</h2>
       <p>Choose a reference library exported from EndNote, Zotero, Mendeley, Web of Science or PubMed. OpenTex adds the references to your <code>.bib</code> file so you can cite them with <code>\\cite{…}</code>.</p>
-      <div class="howto"><b>From EndNote</b><ol><li>Select all references (<kbd>Ctrl/Cmd</kbd>+<kbd>A</kbd>).</li><li>Choose <b>File → Export…</b></li><li>Set <b>Save as type</b> (Windows) or <b>Format</b> (Mac) to <b>XML</b>, and save.</li></ol></div>
+      <div class="howto"><b>From EndNote</b><ol><li>Select all references (<kbd>${MOD}A</kbd>).</li><li>Choose <b>File → Export…</b></li><li>Set <b>Save as type</b> (Windows) or <b>Format</b> (Mac) to <b>XML</b>, and save.</li></ol></div>
       <div class="howto"><b>From Zotero or Mendeley</b><ol><li>Select the references or collection.</li><li>Choose <b>Export…</b> and pick <b>BibTeX</b> or <b>RIS</b>.</li></ol></div>
       <p class="hint">You can also drag the exported file onto the OpenTex window.</p>
     </div><div class="modal-actions"><button data-value="">Cancel</button><button class="primary" data-value="choose">Choose file…</button></div>`)
@@ -2666,6 +2986,7 @@ async function importRefs(file?: { name: string; text: string }): Promise<void> 
 }
 
 const doi = setupDoi({
+  chooseFolder,
   view: () => (active?.endsWith('.tex') ? view : null),
   active: () => active,
   project: () => project,
@@ -2689,7 +3010,7 @@ async function importWordDoc(docx?: string): Promise<void> {
   let parent = docx.replace(/[\\/][^\\/]+$/, '')
   let keepComments = true
   const go = await modal(
-    `<div class="modal-body import"><p><b>Import <span data-name></span></b></p>
+    `<div class="modal-body import"><h2 class="modal-title">Import <span data-name></span></h2>
      <p>OpenTex makes a new project folder laid out like the example paper: <code>main.tex</code>, one file per section in <code>sections</code>, the pictures in <code>figures</code>, a copy of your Word file in <code>original</code> and, if the document has Zotero, Mendeley or EndNote citations, a <code>refs.bib</code>. Your Word file isn’t changed.</p>
      <p>New folder goes in: <code data-parent></code> <button class="link" data-change>Change…</button></p>
      <p><label><input type="checkbox" data-comments checked /> Keep Word comments as OpenTex comments</label></p>
@@ -2731,7 +3052,7 @@ async function importWordDoc(docx?: string): Promise<void> {
   await switchProject(() => api.openProject(r.folder))
   const parts = [`${r.images} figure${r.images === 1 ? '' : 's'}`, `${r.comments} comment${r.comments === 1 ? '' : 's'}`, `${r.citations} reference${r.citations === 1 ? '' : 's'}`]
   let msg = `Imported ${name}: ${parts.join(', ')}. OpenTex will compile it now. Look over the result, especially tables and figure placement.`
-  if (!r.citations) msg += '\n\nNo linked citations were found. If the document cites from EndNote, use File → Import References to bring in the library.'
+  if (!r.citations) msg += '\n\nNo linked citations were found. If the document cites from EndNote, use Citations → Import References to bring in the library.'
   if (r.unsupportedImages.length) msg += `\n\n${r.unsupportedImages.length} picture(s) are in a Windows-only format LaTeX can’t use (${r.unsupportedImages.join(', ')}). In Word, right-click each one → Save as Picture → PNG, and save it in the figures folder with the same name (for example fig3.png for fig3.emf).`
   await ask(msg, ['OK'])
   compile()
@@ -2750,7 +3071,7 @@ async function ensurePandoc(): Promise<boolean> {
     return false
   }
   if (r !== 0) return false
-  const ok = await withProgress('Getting Pandoc', () => api.installPandoc())
+  const ok = await withProgress('Getting Pandoc', () => api.installPandoc(), { cancel: () => api.cancelInstall() })
   if (!ok) await ask('Pandoc could not be downloaded (your network may block it). You can install it from pandoc.org instead, then try again.', ['OK'])
   return ok
 }
@@ -2783,7 +3104,7 @@ document.addEventListener(
       const path = api.pathForFile(f)
       // A coworker's returned copy opens the review; any other .docx, the Word import.
       if (path) void droppedDocx(wordReviewHost, path)
-      else ask('Save the Word file to your computer first, then drag it from Finder or File Explorer (or use File → Import Word Document…).', ['OK'])
+      else ask('Save the Word file to your computer first, then drag it from Finder or File Explorer (or use Home → Import Word).', ['OK'])
     }
     else if (/\.(xml|ris|bib|json|txt|nbib|enw)$/i.test(f.name)) importRefs({ name: f.name, text: await f.text() })
     else if (/\.doc$/i.test(f.name)) ask('Old .doc files can’t be imported. In Word, use File → Save As → Word Document (.docx) first.', ['OK'])
@@ -2793,6 +3114,7 @@ document.addEventListener(
 
 // ---------- Sending to coworkers and their Word files coming back (word-review.ts) ----------
 const wordReviewHost: WordReviewHost = {
+  chooseFolder,
   project: () => project,
   settings: () => settings,
   saveSettings: updateSettings,
@@ -2839,6 +3161,8 @@ async function showWelcome(): Promise<void> {
   $('welcome').classList.remove('hidden')
   const list = $('wl-recent')
   const recent = await api.recentProjects()
+  $('wl-example').classList.toggle('wl-main', !recent.length)
+  $('btn-open').classList.toggle('wl-main', recent.length > 0)
   if (!recent.length) {
     list.innerHTML = '<li class="empty">Folders you open will appear here.</li>'
     return
@@ -2846,12 +3170,14 @@ async function showWelcome(): Promise<void> {
   list.replaceChildren(
     ...recent.map((r) => {
       const li = document.createElement('li')
-      li.innerHTML = `<button class="open"><span class="name"></span><span class="path"></span></button><button class="side" data-act="window" title="Open in a new window">New window</button><button class="side" data-act="forget" title="Remove from this list">✕</button>`
+      li.innerHTML = `<button class="open"><span class="name"></span><span class="path"></span></button><button class="side" data-act="window" title="Open in a new window">New window</button><button class="side" data-act="forget" title="Remove from this list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>`
       li.querySelector('.name')!.textContent = r.name
       li.querySelector('.path')!.textContent = r.parent
       li.title = r.path
       li.querySelector<HTMLButtonElement>('.open')!.onclick = async () => switchProject(() => api.openProject(r.path))
       li.querySelector<HTMLButtonElement>('[data-act=window]')!.onclick = () => api.newWindow(r.path)
+      li.querySelector<HTMLElement>('[data-act=forget]')!.setAttribute('aria-label', `Remove ${r.name} from this list`)
+      li.querySelector<HTMLElement>('[data-act=window]')!.setAttribute('aria-label', `Open ${r.name} in a new window`)
       li.querySelector<HTMLButtonElement>('[data-act=forget]')!.onclick = async () => {
         await api.forgetRecent(r.path)
         showWelcome()
@@ -2882,7 +3208,7 @@ async function newProject(preset: 'blank' | 'example-paper' = 'blank'): Promise<
   let template: 'blank' | 'example-paper' = preset
   let name = preset === 'blank' ? 'My Paper' : 'Example Paper'
   const go = await modal(
-    `<div class="modal-body import"><p><b>New project</b></p>
+    `<div class="modal-body import"><h2 class="modal-title">New Project</h2>
      <div class="np-grid">
        <label for="np-name">Name</label><input type="text" id="np-name" />
        <span>Location</span><span><code data-parent></code> <button class="link" data-change>Change…</button></span>
@@ -2947,7 +3273,7 @@ function keys(accel: string): string {
 /** A first-steps sheet for someone new to OpenTex (or to LaTeX), naming the buttons to press. */
 function gettingStarted(): void {
   const k = (a: string): string => `<kbd>${keys(a)}</kbd>`
-  void modal(`<div class="modal-body help"><p><b>Getting started</b></p>
+  void modal(`<div class="modal-body help"><h2 class="modal-title">Getting Started</h2>
     <ol class="help-steps">
       <li><b>Write</b> in the editor (the Files panel). Your paper is in the main file (<b>Main file</b> in the status bar); each section may sit in a file of its own under Project, pulled in with <code>\\input{…}</code>.</li>
       <li><b>Compile</b> (the blue button, or ${k('CmdOrCtrl+Return')}) turns the text into the PDF on the right. With live preview on, the PDF also follows your typing.</li>
@@ -2966,19 +3292,56 @@ function gettingStarted(): void {
 const SHORTCUTS: [string, [string, string][]][] = [
   ['File', [['New file', 'CmdOrCtrl+N'], ['Open folder', 'CmdOrCtrl+O'], ['Save', 'CmdOrCtrl+S'], ['Close tab', 'CmdOrCtrl+W'], ['New window', 'CmdOrCtrl+Shift+N'], ['Close window', 'CmdOrCtrl+Shift+W'], ['Settings', 'CmdOrCtrl+,']]],
   ['Edit', [['Undo', 'CmdOrCtrl+Z'], ['Redo', isMac ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y'], ['Cut', 'CmdOrCtrl+X'], ['Copy', 'CmdOrCtrl+C'], ['Paste', 'CmdOrCtrl+V'], ['Select all', 'CmdOrCtrl+A'], ['Find in this file', 'CmdOrCtrl+F'], ['Find in all files', 'CmdOrCtrl+Shift+F'], ['Take the highlighted autocomplete choice', 'Tab']]],
-  ['Write', [['Bold', 'CmdOrCtrl+B'], ['Italic', 'CmdOrCtrl+I'], ['Grow font', 'CmdOrCtrl+Shift+.'], ['Shrink font', 'CmdOrCtrl+Shift+,'], ['Show or hide the ribbon', 'CmdOrCtrl+Shift+I']]],
+  ['Write', [['Bold', 'CmdOrCtrl+B'], ['Italic', 'CmdOrCtrl+I'], ['Grow font', 'CmdOrCtrl+Shift+.'], ['Shrink font', 'CmdOrCtrl+Shift+,']]],
   ['Styles', [['Normal text', 'CmdOrCtrl+Alt+0'], ['Section (Heading 1)', 'CmdOrCtrl+Alt+1'], ['Subsection (Heading 2)', 'CmdOrCtrl+Alt+2'], ['Subsubsection (Heading 3)', 'CmdOrCtrl+Alt+3']]],
   ['Build', [['Compile', 'CmdOrCtrl+Return'], ['Show the log', 'CmdOrCtrl+Shift+L'], ['Show this line in the PDF', 'CmdOrCtrl+J']]],
   ['Review', [['Add comment', 'CmdOrCtrl+Shift+M'], ['Next change', 'CmdOrCtrl+Alt+]'], ['Previous change', 'CmdOrCtrl+Alt+['], ['Accept change', 'CmdOrCtrl+Alt+Return'], ['Reject change', 'CmdOrCtrl+Alt+Backspace']]],
-  ['View', [['Focus mode', 'CmdOrCtrl+Shift+D'], ['Leave focus mode', 'Esc'], ['Project files', 'CmdOrCtrl+Shift+T'], ['Comments', 'CmdOrCtrl+Shift+C'], ['PDF', 'CmdOrCtrl+Shift+P'], ['Bigger interface', 'CmdOrCtrl+='], ['Smaller interface', 'CmdOrCtrl+-'], ['Actual size', 'CmdOrCtrl+0']]]
+  ['View', [['Show or hide the ribbon', 'CmdOrCtrl+Shift+I'], ['Focus mode', 'CmdOrCtrl+Shift+D'], ['Leave focus mode', 'Esc'], ['Project files', 'CmdOrCtrl+Shift+T'], ['Comments', 'CmdOrCtrl+Shift+C'], ['PDF', 'CmdOrCtrl+Shift+P'], ['Bigger interface', 'CmdOrCtrl+='], ['Smaller interface', 'CmdOrCtrl+-'], ['Actual size', 'CmdOrCtrl+0']]]
 ]
 
 function keyboardShortcuts(): void {
   const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-  const rows = SHORTCUTS.map(([group, list]) => `<h4>${group}</h4>${list.map(([what, accel]) => `<span>${esc(what)}</span><kbd>${esc(keys(accel))}</kbd>`).join('')}`).join('')
-  void modal(`<div class="modal-body help"><p><b>Keyboard shortcuts</b></p><div class="help-keys">${rows}</div>
+  const sections = SHORTCUTS.map(([group, list]) => `<section><h3>${group}</h3>${list.map(([what, accel]) => `<div class="help-key"><span>${esc(what)}</span><kbd>${esc(keys(accel))}</kbd></div>`).join('')}</section>`)
+  // Two columns of about the same height, filled in order (CSS columns would spill a third one out of view).
+  const half = SHORTCUTS.reduce((n, [, list]) => n + list.length + 2, 0) / 2
+  let used = 0
+  const cols: [string[], string[]] = [[], []]
+  SHORTCUTS.forEach(([, list], i) => {
+    cols[used + (list.length + 2) / 2 <= half ? 0 : 1].push(sections[i])
+    used += list.length + 2
+  })
+  const rows = cols.map((c) => `<div class="help-col">${c.join('')}</div>`).join('')
+  void modal(
+    `<div class="modal-body help help-wide"><h2 class="modal-title">Keyboard Shortcuts</h2>
+    <input type="search" class="help-filter" placeholder="Filter (try “comment” or “PDF”)" aria-label="Filter the shortcuts" />
+    <div class="help-keys" tabindex="0" role="group" aria-label="Shortcuts">${rows}</div>
+    <p class="help-none muted hidden" role="status">No shortcut matches.</p>
     <p class="muted">Double-click a word in the PDF to jump to its line in the text.</p></div>
-    <div class="modal-actions"><button class="primary" data-value="ok">Done</button></div>`)
+    <div class="modal-actions"><button class="primary" data-value="ok">Done</button></div>`,
+    (d) => {
+      const input = d.querySelector<HTMLInputElement>('.help-filter')!
+      input.oninput = () => {
+        const q = input.value.trim().toLowerCase()
+        let any = false
+        d.querySelectorAll<HTMLElement>('.help-keys section').forEach((sec) => {
+          let n = 0
+          sec.querySelectorAll<HTMLElement>('.help-key').forEach((row) => {
+            const on = !q || `${sec.querySelector('h3')!.textContent} ${row.textContent}`.toLowerCase().includes(q)
+            row.classList.toggle('hidden', !on)
+            if (on) n++
+          })
+          sec.classList.toggle('hidden', !n)
+          any ||= n > 0
+        })
+        d.querySelector('.help-none')!.classList.toggle('hidden', any)
+      }
+    }
+  )
+}
+
+/** "Ctrl/Cmd+Shift+T" in a tooltip, written this computer's way (⇧⌘T on a Mac, Ctrl+Shift+T elsewhere). */
+function platformKeys(text: string): string {
+  return text.replace(/Ctrl\/Cmd\+((?:(?:Shift|Alt)\+)*)(Enter|[A-Za-z0-9,.[\]\\/=-])/g, (_m, mods: string, key: string) => keys(`CmdOrCtrl+${mods}${key === 'Enter' ? 'Return' : key.toUpperCase()}`))
 }
 
 // ---------- Wiring ----------
@@ -3000,7 +3363,7 @@ const actions: Record<string, (...args: any[]) => unknown> = {
   'close-tab': () => focused.active && closeTab(focused.active),
   history: () => versions.open(active),
   'changes-since': () => versions.changes(),
-  settings: () => openSettings(settings, themes, tex, { ...api, report: reportProblem, openFile: (rel: string) => void openFile(rel) }, updateSettings, allPlugins),
+  settings: () => showSettings(),
   'report-bug': () => reportProblem('bug'),
   'getting-started': () => gettingStarted(),
   'keyboard-shortcuts': () => keyboardShortcuts(),
@@ -3107,14 +3470,34 @@ function wire(): void {
     else api.closeCancel() // the user chose Cancel: stop quitting too
   })
   $('btn-open').onclick = chooseFolder
+  $('ws-empty-text').onclick = () => layout.show('files')
+  $('ws-empty-reset').onclick = () => resetLayout()
   $('btn-import-word').onclick = () => importWordDoc()
   $('wl-new').onclick = () => newProject()
   $('wl-example').onclick = () => openExample()
-  $('wl-window').onclick = () => api.newWindow()
+  $('wl-help').onclick = () => gettingStarted()
+  $('wl-keys').onclick = () => keyboardShortcuts()
+  $('wl-settings').onclick = () => showSettings()
+  $('st-tex').onclick = () => showSettings({ focus: 'texPath' })
+  // The notice under the ribbon: it waits while the pointer or the focus is on it.
+  const notice = $('notice')
+  notice.querySelector<HTMLElement>('.notice-close')!.onclick = restoreStatus
+  const hold = (): void => clearTimeout(statusTimer)
+  const letGo = (): void => {
+    clearTimeout(statusTimer)
+    if (noticeLife && !notice.matches(':hover, :focus-within')) statusTimer = window.setTimeout(restoreStatus, 3000)
+  }
+  notice.addEventListener('pointerenter', hold)
+  notice.addEventListener('focusin', hold)
+  notice.addEventListener('pointerleave', letGo)
+  notice.addEventListener('focusout', letGo)
+  setupFocusTips()
+  // Shortcuts in the page's own tooltips, written this computer's way.
+  document.querySelectorAll<HTMLElement>('[title*="Ctrl/Cmd+"]').forEach((el) => (el.title = platformKeys(el.title)))
   // Show the right shortcut for this system.
   const newWindowKeys = navigator.platform.startsWith('Mac') ? '⇧⌘N' : 'Ctrl+Shift+N'
   document.querySelectorAll('[data-keys=new-window]').forEach((el) => (el.textContent = newWindowKeys))
-  $('btn-compile').onclick = () => compile()
+  $('btn-compile').onclick = () => (compiling ? void api.cancelCompile() : void compile())
   $('btn-focus').onclick = () => actions.focus()
   $('focus-exit').onclick = () => setFocus(false)
   $('btn-sidebar').onclick = actions['toggle-sidebar']
@@ -3127,6 +3510,7 @@ function wire(): void {
       contextMenu(x, y, [
         ['Open Folder…', () => actions['open-folder']()],
         ['-', () => {}],
+        { heading: 'Recent' },
         ...(recent.length ? recent.map((r) => [`${r.name}   ·   ${r.parent}`, async () => switchProject(() => api.openProject(r.path))] as [string, () => void]) : [['No recent folders', () => {}] as [string, () => void]]),
         ['-', () => {}],
         ['Example Paper', () => actions['open-example']()],
@@ -3151,7 +3535,13 @@ function wire(): void {
     addPictures: paste.addPictures,
     labels: () => completion.labels,
     view: () => (active?.endsWith('.tex') ? view : null),
-    images: () => (project ? allFiles(project.tree, (p) => /\.(png|jpe?g|eps|pdf)$/i.test(p) && p !== lastPdf && !isOutputPdf(p)) : []),
+    // (isOutputPdf is async: asked only of PDFs, and awaited. Unawaited, it hid every picture.)
+    images: async () => {
+      if (!project) return []
+      const all = allFiles(project.tree, (p) => /\.(png|jpe?g|eps|pdf)$/i.test(p) && p !== lastPdf)
+      const output = await Promise.all(all.map((p) => (/\.pdf$/i.test(p) ? isOutputPdf(p) : false)))
+      return all.filter((_, i) => !output[i])
+    },
     hasPackage,
     mainText,
     ensurePackage,
@@ -3189,7 +3579,7 @@ function wire(): void {
       ul.tabIndex = -1
       ul.focus({ preventScroll: true })
       ul.firstElementChild?.scrollIntoView({ block: 'nearest' })
-    } else if (!statusTransient && compileStatus.cls === 'err' && lastLog) actions['show-log']()
+    } else if (compileStatus.cls === 'err' && lastLog) actions['show-log']()
   }
   $('st-changes').onclick = () => changes.showPanel()
   $('pdf-zoom-in').onclick = () => pdf.zoomBy(1.2)
@@ -3202,6 +3592,10 @@ function wire(): void {
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => (b.closest('dialog') as HTMLDialogElement).close()))
 }
 
+function showSettings(open: SettingsOpen = {}): void {
+  openSettings(settings, themes, tex, { ...api, report: reportProblem, openFile: (rel: string) => void openFile(rel) }, updateSettings, allPlugins, open)
+}
+
 async function init(): Promise<void> {
   settings = await api.getSettings()
   themes = [...BUILT_IN, ...((await api.userThemes()) as Theme[])]
@@ -3210,6 +3604,7 @@ async function init(): Promise<void> {
   wire()
   allPlugins = await api.listPlugins()
   setupPanels(settings.layout)
+  if (layout.isShown('problems')) layout.hide('problems') // a window starts with nothing to report
   plugins.setPlugins(allPlugins, settings.disabledPlugins ?? [])
   await refreshTex()
   if (!tex.found) {
@@ -3219,7 +3614,7 @@ async function init(): Promise<void> {
       'Not now'
     ])
     if (r === 0) await installTinyTex()
-    if (r === 1) openSettings(settings, themes, tex, { ...api, report: reportProblem, openFile: (rel: string) => void openFile(rel) }, updateSettings, allPlugins)
+    if (r === 1) showSettings({ focus: 'texPath' }) // straight to the one field, not the whole of Settings
   }
   // A window opened for a specific folder (File → Open Folder in New Window, Recent → New window).
   const open = new URLSearchParams(location.search).get('open')

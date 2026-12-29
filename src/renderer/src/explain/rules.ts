@@ -7,7 +7,7 @@
 import { BIB_STYLES, COMMAND_PACKAGES, ALSO_FROM, ENV_PACKAGES, FONT_SERIES, FONT_SHAPES, INTERNAL_NAMES, INVISIBLE, KERNEL_COMMANDS, KNOWN_ENVS, KNOWN_PACKAGES, MATH_ONLY, SI_UNITS, THEOREM_LIKE, UNICODE } from './data'
 import { joinPath } from '../references'
 import { enableBibliography, hasBibliography, inputsOf } from '../refs-import'
-import { addToPreamble, closest, compileFix, Ctx, deleteLine, Explanation, Fix, insertLines, orderedTexFiles, packageFix, reEsc, replaceAllInFile, replaceAt, replaceInLine, searchProject, Spot, stripComment, tick } from './tools'
+import { addToPreamble, closest, compileFix, Ctx, deleteLine, Explanation, Fix, insertLines, moveLineUp, orderedTexFiles, packageFix, reEsc, replaceAllInFile, replaceAt, replaceInLine, searchProject, Spot, stripComment, tick } from './tools'
 
 export interface Rule {
   /** The message, as TeX writes it (for people reading this table). */
@@ -176,6 +176,84 @@ async function printsBibliography(c: Ctx, main: string, text: string): Promise<b
   return false
 }
 
+/** The names that count as loading a package (mathtools loads amsmath), as host.hasPackage sees it. */
+const loaders = (pkg: string): string[] => (pkg === 'amsmath' ? ['amsmath', 'mathtools'] : [pkg])
+
+/** The first line (1-based) of a file that loads a package with \usepackage, not counting comments. */
+export function packageLine(text: string, pkg: string): number | null {
+  const names = loaders(pkg)
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i++)
+    for (const m of stripComment(lines[i]).matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g)) if (m[1].split(',').some((n) => names.includes(n.trim()))) return i + 1
+  return null
+}
+
+/** A \documentclass or \usepackage that is whole on its line: a new line can safely go right after it. */
+const WHOLE_LOAD = /^\s*\\(?:documentclass|usepackage)(?:\[[^\]]*\])?\{[^{}]*\}\s*$/
+
+/**
+ * How to move a package's \usepackage line above the line that uses one of its commands, when
+ * that is safe: the line holds that one \usepackage and nothing else, and there is a whole
+ * \documentclass or \usepackage line above the use (in the preamble) to put it after.
+ * `near` is the line TeX reported; the use may have shifted a few lines since the compile.
+ */
+export function moveUpPlan(text: string, pkg: string, cs: string, near: number): { from: number; before: number; text: string; use: number } | null {
+  const lines = text.split('\n')
+  const from = packageLine(text, pkg)
+  if (from == null) return null
+  const own = new RegExp(`^\\s*\\\\usepackage(?:\\[[^\\]]*\\])?\\{\\s*(?:${loaders(pkg).map(reEsc).join('|')})\\s*\\}\\s*$`)
+  if (!own.test(stripComment(lines[from - 1]))) return null
+  const uses = (k: number): boolean => k >= 1 && k <= lines.length && stripComment(lines[k - 1]).includes(cs)
+  let use = uses(near) ? near : 0
+  for (let d = 1; !use && d <= 5; d++) for (const k of [near - d, near + d]) if (!use && uses(k)) use = k
+  if (!use || from <= use) return null
+  const begin = lines.findIndex((l) => /^\s*\\begin\{document\}/.test(stripComment(l)))
+  const end = Math.min(use - 1, begin < 0 ? lines.length : begin) // the lines above the use that are in the preamble
+  let after = -1
+  for (let i = 0; i < end; i++) if (WHOLE_LOAD.test(stripComment(lines[i]))) after = i
+  if (after < 0 || !lines.slice(0, after + 1).some((l) => /^\s*\\documentclass\b/.test(stripComment(l)))) return null
+  return { from, before: after + 2, text: lines[from - 1], use }
+}
+
+/**
+ * A command whose package the paper does load, but further down the same file than the line
+ * that uses it: TeX reads top to bottom, so the command doesn't exist yet at that line.
+ */
+async function usedBeforeLoaded(c: Ctx, cs: string, pkg: string, at: Spot | undefined): Promise<Explanation | null> {
+  // Only when the command really is on the line TeX named (it can name the \input line of another file).
+  if (!c.file || !c.line || !at) return null
+  const file = c.file
+  const line = c.line
+  const text = await c.read(file)
+  const loaded = text == null ? null : packageLine(text, pkg)
+  if (text == null || loaded == null || loaded <= line) return null
+  const lines = text.split('\n')
+  const stmt = stripComment(lines[loaded - 1]).match(/\\usepackage(?:\[[^\]]*\])?\{[^}]*\}/)?.[0] ?? `\\usepackage{${pkg}}`
+  const begin = lines.findIndex((l) => /^\s*\\begin\{document\}/.test(stripComment(l)))
+  const inBody = begin >= 0 && line > begin + 1 // the command is in the text, not in the preamble
+  const fixes: Fix[] = []
+  if (moveUpPlan(text, pkg, cs, line))
+    fixes.push({
+      label: `Move ${tick(stmt)} up`,
+      run: async () => {
+        // Plan again from the text as it is now: an earlier fix may have added or removed lines.
+        const now = await c.host.readText(file)
+        const plan = now == null ? null : moveUpPlan(now, pkg, cs, line)
+        if (!plan || !(await moveLineUp(c.host, file, plan.from, plan.before, plan.text))) return false
+        c.host.status(`Moved ${stmt} up to line ${plan.before} of ${file}`, 'ok')
+        return true
+      }
+    })
+  return {
+    text: `${tick(cs)} comes from the ${pkg} package. Line ${line} uses it before the package is loaded on line ${loaded}, and TeX reads from the top down. Move ${tick(stmt)} ${
+      inBody ? `up into the preamble (the part before ${tick('\\begin{document}')})` : `above line ${line}`
+    }.`,
+    short: `${cs} is used before ${pkg} is loaded`,
+    fixes,
+    at
+  }
+}
+
 const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.pdf', '.eps']
 
 // ---------- The rules ----------
@@ -185,7 +263,7 @@ export const RULES: Rule[] = [
   {
     name: 'Undefined control sequence.',
     match: /^Undefined control sequence/,
-    explain(_m, c) {
+    async explain(_m, c) {
       const cs = undefinedName(c)
       if (!cs) return { text: 'TeX met a command it doesn’t know. Check the spelling of the commands on this line, or whether a `\\usepackage{…}` is missing.', short: 'Unknown command' }
       const name = cs.slice(1)
@@ -205,8 +283,11 @@ export const RULES: Rule[] = [
       }
       if (pkg) {
         const also = ALSO_FROM[name] ? ` (${ALSO_FROM[name]})` : ''
-        if (c.host.hasPackage(pkg))
+        if (c.host.hasPackage(pkg)) {
+          const early = await usedBeforeLoaded(c, cs, pkg, at)
+          if (early) return early
           return { text: `${tick(cs)} comes from the ${pkg} package${also}. Your paper loads it, so check the spelling and that ${tick(cs)} is used the way the package expects.`, short: `Problem with ${cs}`, at }
+        }
         if (pkg === 'biblatex' && c.host.hasPackage('natbib')) {
           return { text: `${tick(cs)} is a biblatex command, but your paper uses natbib. With natbib, write ${tick('\\citep{…}')} (in brackets) or ${tick('\\citet{…}')} (in the sentence).`, short: `${cs} is a biblatex command`, at }
         }
